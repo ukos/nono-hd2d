@@ -255,7 +255,7 @@
 <div id="splash">
   <div class="logoframe"><img src="assets/logo.jpg" alt="NONO Blade of the Dawn HD-2D ver."></div>
   <div class="hint">タップで音楽スタート</div>
-  <div class="ver">HD-2D lite ver. A.88</div>
+  <div class="ver">HD-2D lite ver. A.89</div>
 </div>
 <script>
   (function () {
@@ -3506,7 +3506,7 @@ const BGM = (() => {
     try {
       try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} // iOSの消音スイッチONでも鳴らす
       ctx = new (window.AudioContext || window.webkitAudioContext)();
-      if (ctx.state === 'suspended') ctx.resume();
+      ctx.resume(); // 生成直後に必ず resume する（iOS の解錠作法、A.89）。以降も各ジェスチャで init が resume を再試行する
       if (!inBattle) { const fk = fieldSong(); if (SONGS[fk]) cur = fk; } // 開始地方の曲で始める
       master = ctx.createGain(); master.gain.value = muted ? 0 : 0.9; master.connect(ctx.destination);
       const dly = ctx.createDelay(1.0); dly.delayTime.value = 0.23;
@@ -3522,6 +3522,8 @@ const BGM = (() => {
   }
   window.addEventListener('pointerdown', init);
   window.addEventListener('keydown', init); // キー操作でも音声を開始できるようにする（タイトル画面の1回目のキー対応）
+  window.addEventListener('touchend', init); // iOS Safari は pointerdown を音声解錠のジェスチャとして扱わないため、touchend／click でも初期化する（A.89、MESH v5.59 の実証作法）
+  window.addEventListener('click', init);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) init(); });
   return {
     fanfare() {
