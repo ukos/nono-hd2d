@@ -261,7 +261,7 @@
     <button id="startBtn" type="button">▶ はじめる</button>
     <button id="resumeBtn" type="button">▶ つづける</button>
   </div>
-  <div class="ver">HD-2D lite ver. A.90</div>
+  <div class="ver">HD-2D lite ver. A.91</div>
 </div>
 <div id="errbox" style="display:none; position:fixed; left:8px; right:8px; bottom:8px; z-index:20;
   color:#ffd7d7; background:rgba(80,10,10,.88); font:12px/1.5 monospace; padding:8px 10px;
@@ -3508,6 +3508,7 @@ const BGM = (() => {
   window.addEventListener('touchend', init); // iOS Safari は pointerdown を音声解錠のジェスチャとして扱わないため、touchend／click でも初期化する（A.89、MESH v5.59 の実証作法）
   window.addEventListener('click', init);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) init(); });
+  try { init(); } catch (e) {} // 開いた時点での自動再生を試みる（許可された環境ではそのまま鳴る。止められる環境では suspended のまま残り、最初の操作で解錠される）
   return {
     fanfare() {
       if (!ctx) return;
