@@ -254,21 +254,30 @@
 <div id="loading">読み込み中…</div>
 <div id="splash">
   <div class="logoframe"><img src="assets/logo.jpg" alt="NONO Blade of the Dawn HD-2D ver."></div>
-  <div class="hint">タップではじめる</div>
-  <div class="ver">HD-2D lite ver. A.87</div>
+  <div class="hint">タップで音楽スタート</div>
+  <div class="ver">HD-2D lite ver. A.88</div>
 </div>
 <script>
   (function () {
     var sp = document.getElementById('splash');
-    var done = false;
+    var hint = sp.querySelector('.hint');
+    var stage = 0, done = false;
     function dismiss() {
       if (done) return; done = true;
       sp.style.opacity = '0';
       setTimeout(function () { sp.style.display = 'none'; }, 650);
     }
-    window.addEventListener('pointerdown', dismiss);
-    window.addEventListener('keydown', dismiss);
-    setTimeout(dismiss, 6000); // 操作がなくても6秒で自動で閉じる
+    function advance() {
+      if (done) return;
+      if (stage === 0) { // 1回目のタップ／キー：BGM を開始するだけ（エンジン側の init が同じ操作で走る）。タイトル画面はそのまま
+        stage = 1;
+        hint.textContent = 'タップではじめる';
+        return;
+      }
+      dismiss(); // 2回目でゲーム開始
+    }
+    window.addEventListener('pointerdown', advance);
+    window.addEventListener('keydown', advance);
   })();
 </script>
 <div id="errbox" style="display:none; position:fixed; left:8px; right:8px; bottom:8px; z-index:20;
@@ -3512,6 +3521,7 @@ const BGM = (() => {
     } catch (e) { /* 音が出ない環境では無音で続行 */ }
   }
   window.addEventListener('pointerdown', init);
+  window.addEventListener('keydown', init); // キー操作でも音声を開始できるようにする（タイトル画面の1回目のキー対応）
   document.addEventListener('visibilitychange', () => { if (!document.hidden) init(); });
   return {
     fanfare() {
