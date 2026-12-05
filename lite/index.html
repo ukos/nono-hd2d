@@ -261,7 +261,7 @@
     <button id="startBtn" type="button">▶ はじめる</button>
     <button id="resumeBtn" type="button">▶ つづける</button>
   </div>
-  <div class="ver">HD-2D lite ver. A.91</div>
+  <div class="ver">HD-2D lite ver. A.92</div>
 </div>
 <div id="errbox" style="display:none; position:fixed; left:8px; right:8px; bottom:8px; z-index:20;
   color:#ffd7d7; background:rgba(80,10,10,.88); font:12px/1.5 monospace; padding:8px 10px;
@@ -3473,12 +3473,13 @@ const BGM = (() => {
     }
   }
   let badTaps = 0, watchdog = null;
-  function init() {
+  function init(canCreate) {
     if (ctx) {
       if (ctx.state === 'running') return;
       ctx.resume(); // suspended だけでなく iOS の interrupted でも復帰を試みる
       badTaps++;
       if (badTaps < 4) return;
+      if (!canCreate) return; // 作り直しも解錠ジェスチャの中でだけ行う
       // 何度試しても復帰しない場合は AudioContext ごと作り直す
       badTaps = 0;
       const old = ctx;
@@ -3486,6 +3487,7 @@ const BGM = (() => {
       if (timer) { clearInterval(timer); timer = null; }
       old.close().catch(() => {});
     }
+    if (!ctx && !canCreate) return; // 生成は解錠ジェスチャのハンドラ内でのみ（A.92）。読み込み時や pointerdown で作ると iOS で固まる
     try {
       try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} // iOSの消音スイッチONでも鳴らす
       ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -3503,12 +3505,11 @@ const BGM = (() => {
       if (!watchdog) watchdog = setInterval(() => { if (ctx && !document.hidden && ctx.state !== 'running') ctx.resume(); }, 1500); // 定期的に復帰を試みる
     } catch (e) { /* 音が出ない環境では無音で続行 */ }
   }
-  window.addEventListener('pointerdown', init);
-  window.addEventListener('keydown', init); // キー操作でも音声を開始できるようにする（タイトル画面の1回目のキー対応）
-  window.addEventListener('touchend', init); // iOS Safari は pointerdown を音声解錠のジェスチャとして扱わないため、touchend／click でも初期化する（A.89、MESH v5.59 の実証作法）
-  window.addEventListener('click', init);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) init(); });
-  try { init(); } catch (e) {} // 開いた時点での自動再生を試みる（許可された環境ではそのまま鳴る。止められる環境では suspended のまま残り、最初の操作で解錠される）
+  window.addEventListener('pointerdown', () => init(false)); // pointerdown では生成しない（iOS では解錠ジェスチャにならない）。止まっている場合の resume 再試行だけ行う
+  window.addEventListener('keydown', () => init(false)); // キー操作も生成はしない（開始はボタンの click 経由）
+  window.addEventListener('touchend', () => init(true)); // 解錠ジェスチャ：このハンドラ内でのみ AudioContext を生成し、その場で resume する（A.92、実績のある形）
+  window.addEventListener('click', () => init(true));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) init(false); });
   return {
     fanfare() {
       if (!ctx) return;
@@ -3545,6 +3546,7 @@ const BGM = (() => {
     has(name) { return !!SONGS[name]; },
     set(name) { if (SONGS[name] && name !== cur) { cur = name; step = 0; if (echoWet && ctx) echoWet.gain.setTargetAtTime(SONGS[name].echo || 0, ctx.currentTime, 0.1); } },
     toggle() { muted = !muted; if (ctx && ctx.state !== 'running') ctx.resume(); if (master) master.gain.value = muted ? 0 : 0.9; return muted; },
+    unlock() { init(true); }, // ボタンの click ハンドラから直接呼ぶ解錠口（生成＋resume をその場で行う）
   };
 })();
 document.getElementById('bgmBtn').addEventListener('click', (e) => {
@@ -4306,6 +4308,7 @@ function dismissSplash() {
   setTimeout(() => { splashEl.style.display = 'none'; }, 650);
 }
 if (startBtn) startBtn.addEventListener('click', () => {
+  BGM.unlock(); // この click の中で音声を生成／resume する（window のリスナー任せにしない、A.92）
   if (titleHasSave()) { // セーブがあるときだけ3回確認してから記録を消し、最初から始める（無いときはそのまま開始）
     if (!confirm('セーブデータがあります。はじめから始めると、今の記録（倒したライバル・お宝）は消えます。よいですか？')) return;
     if (!confirm('本当によいですか？消えた記録は元に戻せません。')) return;
@@ -4317,7 +4320,7 @@ if (startBtn) startBtn.addEventListener('click', () => {
   }
   dismissSplash();
 });
-if (resumeBtn) resumeBtn.addEventListener('click', () => { if (titleHasSave()) dismissSplash(); });
+if (resumeBtn) resumeBtn.addEventListener('click', () => { BGM.unlock(); if (titleHasSave()) dismissSplash(); });
 // ---------- タイトル画面の配線ここまで ----------
 function attachHeldSword(unitEl, hPx) { attachHeldWeapon(unitEl, 'nono', hPx); }
 // nono の持ち剣は段階ごとに柄の位置が違うので、段階別の [幅係数, left, bottom]（単位はキャラ高さ）
