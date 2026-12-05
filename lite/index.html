@@ -261,7 +261,7 @@
     <button id="startBtn" type="button">▶ はじめる</button>
     <button id="resumeBtn" type="button">▶ つづける</button>
   </div>
-  <div class="ver">HD-2D lite ver. A.92</div>
+  <div class="ver">HD-2D lite ver. A.93</div>
 </div>
 <div id="errbox" style="display:none; position:fixed; left:8px; right:8px; bottom:8px; z-index:20;
   color:#ffd7d7; background:rgba(80,10,10,.88); font:12px/1.5 monospace; padding:8px 10px;
@@ -3491,7 +3491,7 @@ const BGM = (() => {
     try {
       try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} // iOSの消音スイッチONでも鳴らす
       ctx = new (window.AudioContext || window.webkitAudioContext)();
-      ctx.resume(); // 生成直後に必ず resume する（iOS の解錠作法、A.89）。以降も各ジェスチャで init が resume を再試行する
+      if (ctx.state !== 'running') ctx.resume(); // 生成直後に resume する（解錠ジェスチャの呼び出しの中でのみ生成される）。以降も各ジェスチャで init が resume を再試行する
       if (!inBattle) { const fk = fieldSong(); if (SONGS[fk]) cur = fk; } // 開始地方の曲で始める
       master = ctx.createGain(); master.gain.value = muted ? 0 : 0.9; master.connect(ctx.destination);
       const dly = ctx.createDelay(1.0); dly.delayTime.value = 0.23;
@@ -3547,6 +3547,7 @@ const BGM = (() => {
     set(name) { if (SONGS[name] && name !== cur) { cur = name; step = 0; if (echoWet && ctx) echoWet.gain.setTargetAtTime(SONGS[name].echo || 0, ctx.currentTime, 0.1); } },
     toggle() { muted = !muted; if (ctx && ctx.state !== 'running') ctx.resume(); if (master) master.gain.value = muted ? 0 : 0.9; return muted; },
     unlock() { init(true); }, // ボタンの click ハンドラから直接呼ぶ解錠口（生成＋resume をその場で行う）
+    isMuted() { return muted; }, // タイトル画面の開始ゲート（A.93）が BGM のオン／オフを参照する
   };
 })();
 document.getElementById('bgmBtn').addEventListener('click', (e) => {
@@ -4302,12 +4303,29 @@ const startBtn = document.getElementById('startBtn');
 const resumeBtn = document.getElementById('resumeBtn');
 function titleHasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (e) { return false; } }
 if (resumeBtn) resumeBtn.disabled = !titleHasSave(); // セーブが無いときは「つづける」を無効にする（共通仕様）
+// 開始ゲート（A.93、全タイトル共通仕様）：タイトル画面では1回目のタップは場所を問わず音楽を鳴らすだけで、ゲームは始まらない。
+// 2回目にボタンを押して初めて開始する。BGM がオフのときはゲートを通さず、ボタンは1回目から通常どおり動作する。
+let titleGatePassed = false, titleDone = false;
+function titleGatePass() { // true を返したときだけ開始処理に進む
+  if (titleGatePassed) return true;
+  if (BGM.isMuted()) return true; // オフのときは空振りさせない
+  BGM.unlock(); // 1回目：音楽だけ
+  titleGatePassed = true;
+  return false;
+}
+window.addEventListener('click', () => { // ボタン以外の場所への1回目のタップでも音楽を開始し、ゲートを通す（画面は遷移しない）
+  if (titleDone || titleGatePassed || BGM.isMuted()) return;
+  BGM.unlock();
+  titleGatePassed = true;
+});
 function dismissSplash() {
   if (!splashEl || splashEl.style.display === 'none') return;
+  titleDone = true;
   splashEl.style.opacity = '0';
   setTimeout(() => { splashEl.style.display = 'none'; }, 650);
 }
 if (startBtn) startBtn.addEventListener('click', () => {
+  if (!titleGatePass()) return; // 1回目は音楽のみ（タイトル維持）。確認3回は2回目のタップで開始処理に入った後に行う
   BGM.unlock(); // この click の中で音声を生成／resume する（window のリスナー任せにしない、A.92）
   if (titleHasSave()) { // セーブがあるときだけ3回確認してから記録を消し、最初から始める（無いときはそのまま開始）
     if (!confirm('セーブデータがあります。はじめから始めると、今の記録（倒したライバル・お宝）は消えます。よいですか？')) return;
@@ -4320,7 +4338,7 @@ if (startBtn) startBtn.addEventListener('click', () => {
   }
   dismissSplash();
 });
-if (resumeBtn) resumeBtn.addEventListener('click', () => { BGM.unlock(); if (titleHasSave()) dismissSplash(); });
+if (resumeBtn) resumeBtn.addEventListener('click', () => { if (!titleGatePass()) return; BGM.unlock(); if (titleHasSave()) dismissSplash(); });
 // ---------- タイトル画面の配線ここまで ----------
 function attachHeldSword(unitEl, hPx) { attachHeldWeapon(unitEl, 'nono', hPx); }
 // nono の持ち剣は段階ごとに柄の位置が違うので、段階別の [幅係数, left, bottom]（単位はキャラ高さ）
