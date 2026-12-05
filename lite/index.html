@@ -50,7 +50,7 @@
       radial-gradient(130vmin 105vmin at 50% 46%, #282633 0%, #23212c 52%, #1c1a25 100%);
     display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px;
     box-sizing:border-box; padding-bottom:calc(72px + env(safe-area-inset-bottom));
-    transition:opacity .6s; cursor:pointer; }
+    transition:opacity .6s; }
   #splash .ver { position:absolute; right:14px; bottom:calc(10px + env(safe-area-inset-bottom));
     color:#ffe9c9; font-size:11px; letter-spacing:.08em;
     font-family:"Yu Gothic", "游ゴシック", YuGothic, "メイリオ", Meiryo, sans-serif; }
@@ -58,10 +58,13 @@
   /* タイトルロゴのウインドウ枠: 本編タイトル画面の .card と同じ仕様（白枠3px＋外側に bg 色と line 色の二重リング、内側の絵には line 色2pxの縁） */
   #splash .logoframe { background:#151922; border:3px solid #ece6d6; border-radius:16px;
     box-shadow:0 0 0 3px #0c0e13, 0 0 0 6px #2a3242; padding:12px; }
-  #splash .hint { color:#ffe9c9; font-size:13px; letter-spacing:.14em;
+  /* タイトル画面の開始ボタン（共通仕様：サイズを揃えて枠いっぱい・折り返しなし・左詰め） */
+  #splash .titleBtns { display:flex; flex-direction:column; gap:10px; width:min(calc(82vmin + 30px), 570px); }
+  #splash .titleBtns button { width:100%; box-sizing:border-box; padding:13px 18px; text-align:left; white-space:nowrap;
     font-family:"Yu Gothic", "游ゴシック", YuGothic, "メイリオ", Meiryo, sans-serif;
-    animation: splashBlink 1.6s ease-in-out infinite; }
-  @keyframes splashBlink { 0%,100% { opacity:.45; } 50% { opacity:.9; } }
+    font-size:16px; letter-spacing:.1em; color:#ffe9c9;
+    background:#232838; border:2px solid #ece6d6; border-radius:10px; cursor:pointer; }
+  #splash .titleBtns button:disabled { opacity:.38; cursor:default; }
   /* ---------- バトル ---------- */
   #battle { position:fixed; inset:0; z-index:13; overflow:hidden; background:#101018;
     font-family:inherit; opacity:1; transition:opacity .45s; }
@@ -254,32 +257,12 @@
 <div id="loading">読み込み中…</div>
 <div id="splash">
   <div class="logoframe"><img src="assets/logo.jpg" alt="NONO Blade of the Dawn HD-2D ver."></div>
-  <div class="hint">タップで音楽スタート</div>
-  <div class="ver">HD-2D lite ver. A.89</div>
+  <div class="titleBtns">
+    <button id="startBtn" type="button">▶ はじめる</button>
+    <button id="resumeBtn" type="button">▶ つづける</button>
+  </div>
+  <div class="ver">HD-2D lite ver. A.90</div>
 </div>
-<script>
-  (function () {
-    var sp = document.getElementById('splash');
-    var hint = sp.querySelector('.hint');
-    var stage = 0, done = false;
-    function dismiss() {
-      if (done) return; done = true;
-      sp.style.opacity = '0';
-      setTimeout(function () { sp.style.display = 'none'; }, 650);
-    }
-    function advance() {
-      if (done) return;
-      if (stage === 0) { // 1回目のタップ／キー：BGM を開始するだけ（エンジン側の init が同じ操作で走る）。タイトル画面はそのまま
-        stage = 1;
-        hint.textContent = 'タップではじめる';
-        return;
-      }
-      dismiss(); // 2回目でゲーム開始
-    }
-    window.addEventListener('pointerdown', advance);
-    window.addEventListener('keydown', advance);
-  })();
-</script>
 <div id="errbox" style="display:none; position:fixed; left:8px; right:8px; bottom:8px; z-index:20;
   color:#ffd7d7; background:rgba(80,10,10,.88); font:12px/1.5 monospace; padding:8px 10px;
   border-radius:6px; white-space:pre-wrap; word-break:break-all;"></div>
@@ -4310,6 +4293,31 @@ let SAVE = { beaten: [], treasures: {}, holyEquip: false };
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && Array.isArray(s.beaten)) SAVE = s; } catch (e) {}
 SAVE.treasures = SAVE.treasures || {}; SAVE.holyEquip = !!SAVE.holyEquip;
 function persistSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch (e) {} }
+// ---------- タイトル画面（A.90：共通仕様の2ボタン式。「はじめる」「つづける」を押したときだけ開始する） ----------
+const splashEl = document.getElementById('splash');
+const startBtn = document.getElementById('startBtn');
+const resumeBtn = document.getElementById('resumeBtn');
+function titleHasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (e) { return false; } }
+if (resumeBtn) resumeBtn.disabled = !titleHasSave(); // セーブが無いときは「つづける」を無効にする（共通仕様）
+function dismissSplash() {
+  if (!splashEl || splashEl.style.display === 'none') return;
+  splashEl.style.opacity = '0';
+  setTimeout(() => { splashEl.style.display = 'none'; }, 650);
+}
+if (startBtn) startBtn.addEventListener('click', () => {
+  if (titleHasSave()) { // セーブがあるときだけ3回確認してから記録を消し、最初から始める（無いときはそのまま開始）
+    if (!confirm('セーブデータがあります。はじめから始めると、今の記録（倒したライバル・お宝）は消えます。よいですか？')) return;
+    if (!confirm('本当によいですか？消えた記録は元に戻せません。')) return;
+    if (!confirm('最終確認です。はじめから始めますか？')) return;
+    SAVE = { beaten: [], treasures: {}, holyEquip: false };
+    try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+    applySwordAtk(); buildSwordBox(); buildTreasureBox();
+    if (resumeBtn) resumeBtn.disabled = true;
+  }
+  dismissSplash();
+});
+if (resumeBtn) resumeBtn.addEventListener('click', () => { if (titleHasSave()) dismissSplash(); });
+// ---------- タイトル画面の配線ここまで ----------
 function attachHeldSword(unitEl, hPx) { attachHeldWeapon(unitEl, 'nono', hPx); }
 // nono の持ち剣は段階ごとに柄の位置が違うので、段階別の [幅係数, left, bottom]（単位はキャラ高さ）
 const NONO_HELD_POS = [
