@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>{{{ PRODUCT_NAME }}}</title>
+<link rel="icon" type="image/png" sizes="32x32" href="icons/appicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/appicon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/appicon-180.png">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #3b2b52; color: #ffead0; font-family: sans-serif; }
+  #unity-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; -webkit-user-select: none; user-select: none; }
+  #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+  #bar { width: 60%; max-width: 320px; height: 8px; border: 1px solid #ffead0; }
+  #fill { width: 0; height: 100%; background: #ffb36b; }
+  #stats { position: fixed; top: env(safe-area-inset-top, 0); left: 0; padding: 4px 8px; background: rgba(0,0,0,.6); font: 12px monospace; display: none; pointer-events: none; }
+</style>
+</head>
+<body>
+<canvas id="unity-canvas" tabindex="-1"></canvas>
+<div id="loading"><div>読み込み中…</div><div id="bar"><div id="fill"></div></div></div>
+<div id="stats"></div>
+<script src="Build/{{{ LOADER_FILENAME }}}"></script>
+<script>
+  var canvas = document.getElementById('unity-canvas');
+  var config = {
+    dataUrl: 'Build/{{{ DATA_FILENAME }}}',
+    frameworkUrl: 'Build/{{{ FRAMEWORK_FILENAME }}}',
+    codeUrl: 'Build/{{{ CODE_FILENAME }}}',
+    streamingAssetsUrl: 'StreamingAssets',
+    companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+    productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+    productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+    // 高解像度端末で描画が重くなりすぎないよう、lite と同じく最大2倍にする
+    devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2)
+  };
+
+  // ?stats を付けると、読み込み時間（ページ表示から起動完了まで）と fps を左上に表示する
+  function showStats(loadSeconds) {
+    var box = document.getElementById('stats');
+    box.style.display = 'block';
+    var frames = 0, last = performance.now(), min = Infinity, warmup = 3;
+    (function tick(now) {
+      requestAnimationFrame(tick);
+      frames++;
+      if (now - last < 1000) return;
+      var fps = frames * 1000 / (now - last);
+      if (warmup > 0) warmup--; else min = Math.min(min, fps);
+      box.textContent = 'load ' + loadSeconds.toFixed(1) + 's / fps ' + fps.toFixed(0) +
+        ' (min ' + (min === Infinity ? '-' : min.toFixed(0)) + ')';
+      frames = 0; last = now;
+    })(performance.now());
+  }
+
+  createUnityInstance(canvas, config, function (p) {
+    document.getElementById('fill').style.width = (p * 100) + '%';
+  }).then(function () {
+    document.getElementById('loading').remove();
+    if (new URLSearchParams(location.search).has('stats')) showStats(performance.now() / 1000);
+    canvas.focus();
+  }).catch(function (message) {
+    document.getElementById('loading').textContent = '起動に失敗しました: ' + message;
+  });
+</script>
+</body>
+</html>

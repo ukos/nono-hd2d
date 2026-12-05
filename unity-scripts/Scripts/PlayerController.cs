@@ -2,15 +2,17 @@ using UnityEngine;
 
 // 試作用プレイヤー：8方向歩行のみ（攻撃・ジャンプ等は入れない）
 // 入力はキーボード（矢印/WASD）と VirtualJoystick の合算。
-// 移動は XZ 平面。見た目（スプライト）は SpriteFrameAnimator 側が担当する。
+// 移動は XZ 平面。数値は lite 版（lite/index.html の animate）に合わせている。
+// 見た目（スプライト）は SpriteFrameAnimator 側が担当する。
 [RequireComponent(typeof(CharacterController))]
 public class PlayerController : MonoBehaviour
 {
-    [SerializeField] float moveSpeed = 3.2f;
-    [SerializeField] VirtualJoystick joystick; // 任意。未設定ならキーボードのみ
+    [SerializeField] float moveSpeed = 2.5f;        // 最高速度[m/s]
+    [SerializeField] VirtualJoystick joystick;      // 任意。未設定ならキーボードのみ
 
     CharacterController cc;
     SpriteFrameAnimator anim;
+    Vector2 velocity; // XZ 平面の速度（x=右、y=奥）
 
     // 他のスクリプト（波紋など）が参照する現在の状態
     public Vector2 MoveInput { get; private set; }
@@ -24,22 +26,33 @@ public class PlayerController : MonoBehaviour
 
     void Update()
     {
+        float dt = Mathf.Min(Time.deltaTime, 0.05f);
+
         Vector2 input = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
         if (joystick != null && joystick.InputVector.sqrMagnitude > input.sqrMagnitude)
             input = joystick.InputVector;
         input = Vector2.ClampMagnitude(input, 1f);
-
         MoveInput = input;
-        IsMoving = input.sqrMagnitude > 0.001f;
 
-        if (IsMoving)
+        // 目標速度へ指数追随（立ち上がり・停止をなめらかに）
+        float accel = 1f - Mathf.Pow(0.0025f, dt);
+        velocity += (input * moveSpeed - velocity) * accel;
+        float speed = velocity.magnitude;
+
+        // 歩幅は「実際に進んだ距離」で進める（壁に当たっている間は足踏みしない）
+        float moved = 0f;
+        if (speed > 0.02f)
         {
-            // カメラが固定角（斜め見下ろし）前提なので、入力をそのまま XZ に写す
-            Vector3 move = new Vector3(input.x, 0f, input.y) * moveSpeed * Time.deltaTime;
-            cc.Move(move);
+            Vector3 before = transform.position;
+            // カメラが固定角（斜め見下ろし）前提なので、そのまま XZ に写す
+            cc.Move(new Vector3(velocity.x, 0f, velocity.y) * dt);
+            Vector3 delta = transform.position - before;
+            delta.y = 0f;
+            moved = delta.magnitude;
         }
+        IsMoving = speed > 0.4f;
 
         if (anim != null)
-            anim.SetMoveState(input, IsMoving);
+            anim.Tick(velocity, moved, dt);
     }
 }

@@ -7,7 +7,7 @@ using UnityEngine;
 public class FootstepRipple : MonoBehaviour
 {
     [SerializeField] Material rippleMaterial; // NONO/RippleRing を使ったマテリアル
-    [SerializeField] float spawnInterval = 0.28f;
+    [SerializeField] float spawnInterval = 0.26f;
     [SerializeField] float lifeTime = 0.9f;
     [SerializeField] float maxRadius = 0.55f;
     [SerializeField] int poolSize = 12;
@@ -28,9 +28,11 @@ public class FootstepRipple : MonoBehaviour
     {
         player = GetComponent<PlayerController>();
         if (rippleMaterial == null) { enabled = false; return; }
-        var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
-        Mesh quadMesh = quad.GetComponent<MeshFilter>().sharedMesh;
-        Destroy(quad);
+        // CreatePrimitive は WebGL のコード削除で失敗しうるので、自前でクアッドを作る
+        var quadMesh = new Mesh { name = "RippleQuad" };
+        quadMesh.vertices = new[] { new Vector3(-0.5f, -0.5f), new Vector3(0.5f, -0.5f), new Vector3(-0.5f, 0.5f), new Vector3(0.5f, 0.5f) };
+        quadMesh.uv = new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 1), new Vector2(1, 1) };
+        quadMesh.triangles = new[] { 0, 2, 1, 2, 3, 1 };
         for (int i = 0; i < poolSize; i++)
         {
             var go = new GameObject("Ripple");

@@ -37,12 +37,15 @@ Shader "NONO/ShadowOnly"
             Tags { "LightMode" = "ShadowCaster" }
             ZWrite On
             ZTest LEqual
+            Cull Off
             ColorMask 0
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/CommonMaterial.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
+            float3 _LightDirection; // URP の影パスが設定する値。各シェーダー側で宣言が必要
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
             float4 _MainTex_ST;
             float _Cutoff;

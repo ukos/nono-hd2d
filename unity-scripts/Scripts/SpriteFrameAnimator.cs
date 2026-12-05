@@ -1,91 +1,124 @@
 using UnityEngine;
 
-// 既存ドット絵シートのフレームを方向別に切り替える軽量アニメーター。
-// Animator/AnimationClip を作らず、Sprite 配列を時間で送るだけにして
-// 「素材流用の工数」を測りやすくする（試作仕様 §5）。
-// 向きは4方向（下=手前 / 上=奥 / 左 / 右）。左右は反転で兼用も可。
+// 歩行シート（3列×N行のアトラス）を実行時に切り分けて表示する軽量アニメーター。
+// Animator/AnimationClip も Sprite Editor での手作業分割も使わない。
+// 8方向の行順：0=南(正面) 1=南東 2=東 3=北東 4=北(背面) 5=北西 6=西 7=南西。
+// 数値と切り替えの挙動は lite 版（lite/index.html）に合わせている。
+[RequireComponent(typeof(SpriteRenderer))]
 public class SpriteFrameAnimator : MonoBehaviour
 {
-    [Header("フレーム（各方向の歩行コマ列。先頭を待機コマとして使う）")]
-    [SerializeField] Sprite[] down;
-    [SerializeField] Sprite[] up;
-    [SerializeField] Sprite[] left;
-    [SerializeField] Sprite[] right; // 空なら left を左右反転して使う
-    [SerializeField] float framesPerSecond = 8f;
+    const int Columns = 3;
+    static readonly int[] WalkSeq = { 0, 1, 2, 1 };
+    static readonly float[] StepLens = { 0.42f, 0.40f, 0.42f, 0.38f, 0.42f, 0.38f, 0.42f, 0.40f };
+    static readonly float[] BobAmps = { 0.035f, 0.035f, 0.035f, 0.04f, 0.06f, 0.04f, 0.035f, 0.035f };
+
+    [Header("シート")]
+    [SerializeField] Texture2D sheet;
+    [SerializeField] int rows = 8;               // nono は 8、クロガネは 3
+    [SerializeField] float worldHeight = 1.18f;  // 1セルの高さ[m]（nono 1.18 / クロガネ 1.12）
+
+    [Header("見た目の調整")]
+    [SerializeField] float sideSlim = 0.9f;      // 東西の行だけ横幅を細く（8行シートのみ）
+    [SerializeField] float turnHold = 0.15f;     // 向き切り替えの保留[秒]
+
+    [Header("静止配置（PlayerController が無いキャラ）")]
+    [SerializeField] int idleRow = 0;
+    [SerializeField] float idleFps = 0f;         // 0 = 中間コマで静止
 
     SpriteRenderer sr;
     SpriteShadowCaster shadowCaster;
-    Sprite[] currentSet;
-    float timer;
-    int frameIndex;
-    bool moving;
+    Sprite[] frames; // 行優先（row * Columns + col）
+    Vector3 baseScale;
+    float baseY;
+    int dirRow, pendRow;
+    float pendTime, walkPhase;
+    bool driven;
 
     void Awake()
     {
         sr = GetComponent<SpriteRenderer>();
         shadowCaster = GetComponentInChildren<SpriteShadowCaster>();
-        currentSet = down;
-        ApplyFrame(0);
+        baseScale = transform.localScale;
+        baseY = transform.localPosition.y;
+        dirRow = pendRow = idleRow;
+        if (sheet == null) { Debug.LogError($"{name}: 歩行シートが未設定です"); enabled = false; return; }
+        BuildFrames();
     }
 
-    public void SetMoveState(Vector2 input, bool isMoving)
+    void Start() { if (!driven) Show(dirRow, 1, 0f); }
+
+    void BuildFrames()
     {
-        moving = isMoving;
-        if (isMoving)
-        {
-            Sprite[] next = PickSet(input);
-            if (next != null && next != currentSet)
+        float cw = sheet.width / (float)Columns;
+        float ch = sheet.height / (float)rows;
+        float ppu = ch / worldHeight;
+        frames = new Sprite[rows * Columns];
+        for (int r = 0; r < rows; r++)
+            for (int c = 0; c < Columns; c++)
             {
-                currentSet = next;
-                frameIndex = 0;
-                timer = 0f;
+                // テクスチャ座標は下が原点なので、行は上下を入れ替える
+                var rect = new Rect(c * cw, sheet.height - (r + 1) * ch, cw, ch);
+                frames[r * Columns + c] = Sprite.Create(sheet, rect, new Vector2(0.5f, 0f), ppu, 0, SpriteMeshType.FullRect);
             }
-        }
     }
 
-    Sprite[] PickSet(Vector2 input)
+    // PlayerController から毎フレーム呼ぶ。velocity は XZ 平面（x=右、y=奥）、moved は実移動距離。
+    public void Tick(Vector2 velocity, float moved, float dt)
     {
-        bool hasRight = right != null && right.Length > 0;
-        bool hasLeft = left != null && left.Length > 0;
-        if (Mathf.Abs(input.x) > Mathf.Abs(input.y))
+        if (frames == null) return;
+        driven = true;
+        float speed = velocity.magnitude;
+        if (speed <= 0.02f) { Show(dirRow, 1, 0f); return; }
+
+        if (speed > 0.35f)
         {
-            if (input.x > 0f) // 右向き
+            int want = RowFromVelocity(velocity);
+            if (want == dirRow) pendTime = 0f;
+            else if (want == pendRow)
             {
-                if (hasRight) { sr.flipX = false; return right; }
-                sr.flipX = true; return left; // 左コマを反転して代用
+                pendTime += dt;
+                if (pendTime > turnHold) { dirRow = want; pendTime = 0f; }
             }
-            // 左向き
-            if (hasLeft) { sr.flipX = false; return left; }
-            sr.flipX = true; return right; // 右コマを反転して代用
+            else { pendRow = want; pendTime = 0f; }
         }
-        sr.flipX = false;
-        return input.y > 0f ? up : down;
+
+        walkPhase += moved / StepLens[dirRow];
+        if (speed > 0.25f)
+        {
+            int col = WalkSeq[Mathf.FloorToInt(walkPhase) % WalkSeq.Length];
+            Show(dirRow, col, Mathf.Abs(Mathf.Sin(walkPhase * Mathf.PI)) * BobAmps[dirRow]);
+        }
+        else Show(dirRow, 1, 0f);
+    }
+
+    // 上下左右は広めに取る（右入力が少し上にずれただけで斜めに化けないように）
+    static int RowFromVelocity(Vector2 v)
+    {
+        float ax = Mathf.Abs(v.x), ay = Mathf.Abs(v.y);
+        if (ax > ay * 1.6f) return v.x > 0f ? 2 : 6;
+        if (ay > ax * 1.6f) return v.y < 0f ? 0 : 4; // 手前(-Z)が南＝正面
+        if (v.x > 0f) return v.y < 0f ? 1 : 3;
+        return v.y < 0f ? 7 : 5;
     }
 
     void Update()
     {
-        if (currentSet == null || currentSet.Length == 0) return;
-        if (!moving)
-        {
-            ApplyFrame(0); // 待機は先頭コマ
-            return;
-        }
-        timer += Time.deltaTime;
-        float interval = 1f / Mathf.Max(1f, framesPerSecond);
-        if (timer >= interval)
-        {
-            timer -= interval;
-            frameIndex = (frameIndex + 1) % currentSet.Length;
-            ApplyFrame(frameIndex);
-        }
+        if (driven || idleFps <= 0f) return;
+        int col = WalkSeq[Mathf.FloorToInt(Time.time * idleFps) % WalkSeq.Length];
+        Show(idleRow, col, 0f);
     }
 
-    void ApplyFrame(int i)
+    void Show(int row, int col, float bob)
     {
-        if (currentSet == null || i >= currentSet.Length) return;
-        Sprite s = currentSet[i];
-        if (s == null) return;
+        Sprite s = frames[row * Columns + col];
         sr.sprite = s;
-        if (shadowCaster != null) shadowCaster.SetFrame(s, sr.flipX);
+
+        bool slim = rows == 8 && (row == 2 || row == 6);
+        transform.localScale = new Vector3(baseScale.x * (slim ? sideSlim : 1f), baseScale.y, baseScale.z);
+        Vector3 p = transform.localPosition;
+        p.y = baseY + bob;
+        transform.localPosition = p;
+
+        if (shadowCaster != null) shadowCaster.SetFrame(s);
     }
 }

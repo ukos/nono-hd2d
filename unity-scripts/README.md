@@ -25,6 +25,53 @@ Editor/
 
 配置先：`Scripts/` と `Shaders/` は `Assets/` 直下（または任意のフォルダ）、`Editor/` の2ファイルは必ず **`Assets/Editor/`** に置くこと。
 
+## 自動組み立て（Unity 6000.3 LTS で確認、2026-12-05）
+
+下の手順 2〜3 は `Editor/BuildLakesideScene.cs`（メニュー **NONO > Build Lakeside Scene**）が自動で行う。
+
+1. URP テンプレートでプロジェクトを作り、`Scripts/`・`Shaders/`・`Editor/` を `Assets/` に置く
+2. キャラシート2枚（`nono_sheet8u.png`・`kurogane_sheet.png`）を `Assets/Art/Sprites/` に置く
+   - `nono_sheet8u.png` は北西の中間コマの頭が逆向きなので、`python Tools/fix_nono_nw_head.py <元画像> <出力先>` で直した版を置く
+3. 背景類を `Assets/Art/Env/` に置く：`lite/assets/` の `far_mountains.jpg`・`far_trees.png`・`shore_grass.png`・`glow_dot.png`・`gtex_grass.png`・`gtex_sand.png`、`assets-src/textures/` の `tree_a.png`・`prop_stones.png`・`prop_driftwood.png`
+4. **Active Input Handling** を `Input Manager (Old)` か `Both` にしてから、メニューを実行する
+
+追加ファイル：`Scripts/Fireflies.cs`・`Scripts/TitleOverlay.cs`・`Shaders/Additive.shader`・`Shaders/Backdrop.shader`・`Editor/CaptureScreenshot.cs`
+
+## 置物の 3D モデル（2026-12-06 追加）
+
+木・岩・小石・葦・茂み・切り株・流木は 3D モデルに置き換えた。**モデルと画像はこのリポジトリに含めない**（Asset Store の規約上、公開リポジトリに置けないため）。自動組み立ての前に、Unity プロジェクトの `Assets/ThirdParty/` に次を用意する。`shore_grass.png`・`tree_a.png`・`prop_*.png` は使わなくなった。
+
+追加ファイル：`Editor/SceneryModels.cs`・`Editor/PlayCheck.cs`・`WebGLTemplates/NONO/index.html`（`Assets/WebGLTemplates/NONO/` に置く）
+
+**Asset Store（無料、Standard Unity Asset Store EULA）**：下の5件をダウンロードしてから
+`python -I Tools/extract_scenery.py "%APPDATA%\Unity\Asset Store-5.x" <プロジェクト>/Assets/ThirdParty`
+
+| パッケージ | 作者 | 用途 |
+|---|---|---|
+| Big Oak Tree FREE | Objective Environment | 手前の木 |
+| Big Poplar Tree FREE | Objective Environment | 手前の木、対岸の森（板） |
+| Realistic Pine Tree Pack | Hipernt | 対岸の針葉樹 |
+| Gen04-Reeds-FREE | Mr Andrew Chapman | 水際の葦 |
+| Yughues Free Bushes | Nobiax / Yughues | 茂み |
+
+**Poly Haven（CC0、1K の FBX と diffuse 画像）**：手で置く。
+
+| 素材（polyhaven.com/a/…） | 置き先 |
+|---|---|
+| rock_07、rock_09、rock_moss_set_02 | `Rock/` |
+| tree_stump_01 | `Stump/` |
+| dead_tree_trunk | `Drift/`（取り込み時に約2千ポリゴンへ間引く） |
+
+**芝・湖岸・タイトル（2026-12-06 追加）**
+
+- `Scripts/GrassField.cs`・`Shaders/Grass.shader`：全面の芝（起動時に生成）
+- `Shaders/ShoreGround.shader`・`Shaders/Meadow.hlsl`：草から水中まで続く地面。水際の形は `GrassField.cs` の `Shore` と `LakeWater.shader` で同じ式
+- タイトルとアイコン：`assets-src/logo-hd2d-full.jpg` と `appicon-512.png` を `Assets/Art/Title/` に置く。favicon などは `WebGLTemplates/NONO/icons/`
+
+**動作確認**：`-executeMethod PlayCheck.Run`（`-quit` は付けない）で、8方向・歩幅・当たり判定・波紋を数値でログに出し、置物に接触した画像を `Screenshots/check/` に保存する。
+
+以下は手作業で組み立てる場合の手順。
+
 ## 1. プロジェクト作成
 
 1. Unity Hub で新規プロジェクト（3D URP テンプレート、LTS版）
@@ -33,9 +80,9 @@ Editor/
 
 ## 2. 素材の取り込み
 
-1. 既存スプライトシートを `Assets/Art/Sprites/` に置く（`SpriteImportSettings` が Point フィルタ・無圧縮を自動適用）
-2. Sprite Editor でフレームを切り分け、各フレームの **Pivot を下中央（0.5, 0）** にする（影プロキシと位置を合わせるため）
-3. 歩行シートから方向別にフレームを控える（下／上／左／右。各列の先頭＝待機コマ）
+1. `lite/assets/` の `nono_sheet8u.png`・`kurogane_sheet.png`・背景素材を `Assets/Art/Sprites/` に置く（`SpriteImportSettings` が Point フィルタ・無圧縮を自動適用）
+2. キャラシートは Sprite Editor で分割しなくてよい（`SpriteFrameAnimator` が実行時に分割し、Pivot を下中央にする）
+3. **Project Settings > Player > Active Input Handling** を `Both` にする（本スクリプトは旧 Input Manager を使う。新規プロジェクトの既定が新 Input System のみの場合、そのままだと実行時に例外になる）
 
 ## 3. シーン「Lakeside」の組み立て
 
@@ -48,18 +95,18 @@ Editor/
 7. **キャラクター（nono）**：
    - 空オブジェクト `Player`（CharacterController、PlayerController、FootstepRipple）
    - 子に `Visual`（CylindricalBillboard、SpriteRenderer、SpriteFrameAnimator）
-   - さらに子に `Shadow`（MeshFilter、MeshRenderer、SpriteShadowCaster）※メッシュは実行時に自動生成
-   - SpriteFrameAnimator の各方向にフレーム配列を設定
+   - さらに子に `Shadow`（MeshFilter、MeshRenderer、SpriteShadowCaster）※メッシュは実行時に自動生成。`shadowShader` に `ShadowOnly.shader` を割り当てる
+   - SpriteFrameAnimator の `sheet` に `nono_sheet8u`、`rows` = 8、`worldHeight` = 1.18
    - FootstepRipple の rippleMaterial に `NONO/RippleRing` のマテリアルを設定
-8. **ライバル1体**：同じ構造で PlayerController だけ外し、静止配置（影と並びの確認用）
-9. **カメラ**：Main Camera に CameraFollow を付け、target に Player、pitch 38° / distance 11 を初期値に
+8. **ライバル1体**：同じ構造で PlayerController だけ外し、静止配置（`sheet` = `kurogane_sheet`、`rows` = 3、`worldHeight` = 1.12、`idleFps` = 1.6）
+9. **カメラ**：Main Camera に CameraFollow を付け、target に Player（距離・高さ・画角の既定値は lite 版と同じ）
 10. **タッチ UI**：Canvas にスティックの外枠 Image（VirtualJoystick）と内側ノブ Image を左下に配置し、PlayerController の joystick に外枠を割り当て
 
 ## 4. ビルドと公開
 
 1. メニュー **NONO > Build WebGL**（またはバッチモードで `BuildWebGL.Run`）
    - Decompression Fallback と Brotli 圧縮が自動で設定される
-2. 出力（`Build/WebGL`）を `nono-playground/hd2d-test/` にコピーして push
+2. 出力（`Build/WebGL`）をリポジトリ `ukos/nono-hd2d` の `unity/` にコピーして push
 3. iPhone Safari で開き、検証リスト §2〜§3（ロード時間、fps、タブ落ち、発熱）を実測して記録
 
 ## 既知の割り切り（試作用）

@@ -7,6 +7,9 @@ using UnityEngine;
 [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
 public class SpriteShadowCaster : MonoBehaviour
 {
+    // インスペクタで割り当てるとビルドから除外されない（Shader.Find だけだと WebGL で消える）
+    [SerializeField] Shader shadowShader;
+
     MeshRenderer mr;
     Material mat;
     static Mesh unitQuad;
@@ -17,7 +20,7 @@ public class SpriteShadowCaster : MonoBehaviour
         if (unitQuad == null) unitQuad = BuildUnitQuad();
         GetComponent<MeshFilter>().sharedMesh = unitQuad;
 
-        Shader sh = Shader.Find("NONO/ShadowOnly");
+        Shader sh = shadowShader != null ? shadowShader : Shader.Find("NONO/ShadowOnly");
         if (sh == null)
         {
             Debug.LogError("NONO/ShadowOnly シェーダーが見つかりません。Shaders/ShadowOnly.shader をプロジェクトに入れてください。");
@@ -27,11 +30,11 @@ public class SpriteShadowCaster : MonoBehaviour
         mat = new Material(sh);
         mr.material = mat;
         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
-        mr.receiveShadow = false;
+        mr.receiveShadows = false;
     }
 
     // フレームが変わるたびに SpriteFrameAnimator から呼ばれる
-    public void SetFrame(Sprite sprite, bool flipX)
+    public void SetFrame(Sprite sprite)
     {
         if (sprite == null || mat == null) return;
         mat.SetTexture("_MainTex", sprite.texture);
@@ -40,7 +43,6 @@ public class SpriteShadowCaster : MonoBehaviour
         Texture t = sprite.texture;
         Vector2 scale = new Vector2(r.width / t.width, r.height / t.height);
         Vector2 offset = new Vector2(r.xMin / t.width, r.yMin / t.height);
-        if (flipX) { offset.x += scale.x; scale.x = -scale.x; }
         mat.SetTextureScale("_MainTex", scale);
         mat.SetTextureOffset("_MainTex", offset);
 

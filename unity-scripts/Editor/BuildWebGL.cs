@@ -19,6 +19,21 @@ public static class BuildWebGL
         PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Brotli;
         PlayerSettings.WebGL.decompressionFallback = true;
         PlayerSettings.WebGL.dataCaching = true;
+        PlayerSettings.companyName = "nono";
+        PlayerSettings.productName = "NONO HD-2D";
+        // 専用テンプレート（全画面、解像度倍率の上限、?stats で計測表示）があれば使う
+        if (Directory.Exists("Assets/WebGLTemplates/NONO"))
+            PlayerSettings.WebGL.template = "PROJECT:NONO";
+
+        // アプリアイコン
+        const string icon = "Assets/Art/Title/appicon-512.png";
+        var importer = (TextureImporter)AssetImporter.GetAtPath(icon);
+        if (importer == null) throw new FileNotFoundException(icon);
+        importer.mipmapEnabled = false;
+        importer.textureCompression = TextureImporterCompression.Uncompressed;
+        importer.SaveAndReimport();
+        PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown,
+            new[] { AssetDatabase.LoadAssetAtPath<Texture2D>(icon) }, IconKind.Any);
 
         string[] scenes = { "Assets/Scenes/Lakeside.unity" };
         foreach (string s in scenes)

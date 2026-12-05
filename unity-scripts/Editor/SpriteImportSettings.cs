@@ -14,7 +14,8 @@ public class SpriteImportSettings : AssetPostprocessor
         importer.filterMode = FilterMode.Point;
         importer.textureCompression = TextureImporterCompression.Uncompressed;
         importer.mipmapEnabled = false;
-        // Pivot 下中央（0.5, 0）はスプライト単位の設定のため、複数スプライト時は
-        // Sprite Editor で各フレームに設定すること（README 参照）。
+        importer.npotScale = TextureImporterNPOTScale.None; // 528x1792 等を引き伸ばさない
+        importer.alphaIsTransparency = true;
+        // キャラシートの分割と Pivot（下中央）は SpriteFrameAnimator が実行時に行う。
     }
 }
