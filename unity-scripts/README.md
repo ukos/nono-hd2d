@@ -49,8 +49,8 @@ Editor/
 | パッケージ | 作者 | 用途 |
 |---|---|---|
 | Big Oak Tree FREE | Objective Environment | 手前の木 |
-| Big Poplar Tree FREE | Objective Environment | 手前の木、対岸の森（板） |
-| Realistic Pine Tree Pack | Hipernt | 対岸の針葉樹 |
+| Big Poplar Tree FREE | Objective Environment | 手前の木 |
+| Realistic Pine Tree Pack | Hipernt | 現在のシーンでは未使用（対岸は背景写真に置き換えた） |
 | Gen04-Reeds-FREE | Mr Andrew Chapman | 水際の葦 |
 | Yughues Free Bushes | Nobiax / Yughues | 茂み |
 
@@ -61,12 +61,21 @@ Editor/
 | rock_07、rock_09、rock_moss_set_02 | `Rock/` |
 | tree_stump_01 | `Stump/` |
 | dead_tree_trunk | `Drift/`（取り込み時に約2千ポリゴンへ間引く） |
+| rock_07、rock_moss_set_02 の nor_gl（jpg） | `Rock/` |
+| gravelly_sand（テクスチャ。diff と nor_gl の 1K jpg） | `Ground/` |
 
 **芝・湖岸・タイトル（2026-12-06 追加）**
 
 - `Scripts/GrassField.cs`・`Shaders/Grass.shader`：全面の芝（起動時に生成）
 - `Shaders/ShoreGround.shader`・`Shaders/Meadow.hlsl`：草から水中まで続く地面。水際の形は `GrassField.cs` の `Shore` と `LakeWater.shader` で同じ式
 - タイトルとアイコン：`assets-src/logo-hd2d-full.jpg` と `appicon-512.png` を `Assets/Art/Title/` に置く。favicon などは `WebGLTemplates/NONO/icons/`
+
+**対岸の背景・水の映り込み・泡（2026-12-06 追加）**
+
+- `Assets/Art/Env/backdrop_evening.jpg`：Poly Haven の全天写真 [bell_park_pier](https://polyhaven.com/a/bell_park_pier)（CC0）の一部を左右反転し、夕景の色に加工したもの
+- `Assets/Art/Env/foam_lace.png`：波打ち際の泡の模様。写真ではなく、計算で生成したもの
+- 作り方：Poly Haven から tonemapped JPG を取得して `python -I Tools/make_art.py bell_park_pier.jpg <プロジェクト>/Assets/Art/Env`（numpy と Pillow が必要）
+- `LakeWater.shader` は背景の板と同じ画像を映す。`far_mountains.jpg` は使わなくなった
 
 **動作確認**：`-executeMethod PlayCheck.Run`（`-quit` は付けない）で、8方向・歩幅・当たり判定・波紋を数値でログに出し、置物に接触した画像を `Screenshots/check/` に保存する。
 

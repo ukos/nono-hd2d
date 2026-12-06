@@ -5,6 +5,7 @@ Shader "NONO/ShoreGround"
     {
         _GrassMap ("Grass", 2D) = "white" {}
         _SandMap ("Sand", 2D) = "white" {}
+        _SandNormal ("Sand Normal (linear)", 2D) = "bump" {}
     }
     SubShader
     {
@@ -20,6 +21,7 @@ Shader "NONO/ShoreGround"
 
             TEXTURE2D(_GrassMap); SAMPLER(sampler_GrassMap);
             TEXTURE2D(_SandMap); SAMPLER(sampler_SandMap);
+            TEXTURE2D(_SandNormal); SAMPLER(sampler_SandNormal);
 
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; half4 color : COLOR; };
             struct Varyings
@@ -27,7 +29,7 @@ Shader "NONO/ShoreGround"
                 float4 positionHCS : SV_POSITION;
                 float3 positionWS : TEXCOORD0;
                 float3 normalWS : TEXCOORD1;
-                half2 blend : TEXCOORD2;
+                half3 blend : TEXCOORD2;
                 half fog : TEXCOORD3;
             };
 
@@ -37,7 +39,7 @@ Shader "NONO/ShoreGround"
                 OUT.positionWS = TransformObjectToWorld(IN.positionOS.xyz);
                 OUT.positionHCS = TransformWorldToHClip(OUT.positionWS);
                 OUT.normalWS = TransformObjectToWorldNormal(IN.normalOS);
-                OUT.blend = IN.color.rg;
+                OUT.blend = IN.color.rgb;
                 OUT.fog = ComputeFogFactor(OUT.positionHCS.z);
                 return OUT;
             }
@@ -46,12 +48,19 @@ Shader "NONO/ShoreGround"
             {
                 float2 p = IN.positionWS.xz;
                 half3 grass = SAMPLE_TEXTURE2D(_GrassMap, sampler_GrassMap, p / float2(2.14, 1.5)).rgb * GrassBalance;
-                half3 sand = SAMPLE_TEXTURE2D(_SandMap, sampler_SandMap, p / float2(1.9, 1.7)).rgb;
-                // 砂は彩度を落として自然な色に寄せる
-                sand = lerp(dot(sand, half3(0.3, 0.55, 0.15)).xxx, sand, 0.6) * 0.85;
+                half3 sand = SAMPLE_TEXTURE2D(_SandMap, sampler_SandMap, p / 1.8).rgb;
+                float2 bump = SAMPLE_TEXTURE2D(_SandNormal, sampler_SandNormal, p / 1.8).rg * 2.0 - 1.0;
+                // 素材は赤土寄りなので、色味を抜いて明るい砂の色にする
+                sand = dot(sand, half3(0.3, 0.55, 0.15)) * half3(1.42, 1.30, 1.02);
+                // 土がのぞく所は茶色の地肌
+                half3 soil = dot(sand, half3(0.3, 0.55, 0.15)) * half3(0.62, 0.42, 0.25);
+                grass = lerp(grass, soil, IN.blend.b);
                 half3 albedo = lerp(grass, sand, smoothstep(0.1, 0.9, IN.blend.r));
                 albedo *= lerp(1.0, 0.55, IN.blend.g);
-                return MeadowLight(IN.positionWS, IN.positionHCS, normalize(IN.normalWS), albedo, IN.fog);
+                // 砂と土の所は凹凸を付ける（低い夕日で小石の陰が出る）
+                float rough = max(smoothstep(0.1, 0.9, IN.blend.r), IN.blend.b);
+                float3 normal = normalize(IN.normalWS + float3(bump.x, 0.0, bump.y) * 1.4 * rough);
+                return MeadowLight(IN.positionWS, IN.positionHCS, normal, albedo, IN.fog);
             }
             ENDHLSL
         }

@@ -37,10 +37,13 @@ public static class BuildLakesideScene
         BuildWater(root);
         BuildBackdrop(root);
         BuildProps(root);
+        BuildForeground(root);
+        BuildPebbles(root);
         BuildBounds(root);
         BuildFireflies();
 
         var player = BuildPlayer();
+        Set(Object.FindFirstObjectByType<GrassField>(), "walker", p => p.objectReferenceValue = player.transform);
         BuildRival();
         BuildCamera(player.transform);
         BuildPostProcess();
@@ -59,19 +62,19 @@ public static class BuildLakesideScene
         RenderSettings.skybox = null;
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.Linear;
-        RenderSettings.fogColor = Hex(0x463257);
-        RenderSettings.fogStartDistance = 20f;
-        RenderSettings.fogEndDistance = 52f;
+        RenderSettings.fogColor = Hex(0x6b5078);
+        RenderSettings.fogStartDistance = 22f;
+        RenderSettings.fogEndDistance = 58f;
         // lite の半球光の代わりに3色の環境光
         RenderSettings.ambientMode = AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor = Hex(0x8a6bb8);
-        RenderSettings.ambientEquatorColor = Hex(0x5c5578);
-        RenderSettings.ambientGroundColor = Hex(0x2e4038);
+        RenderSettings.ambientSkyColor = Hex(0xa992d0);
+        RenderSettings.ambientEquatorColor = Hex(0x81799c);
+        RenderSettings.ambientGroundColor = Hex(0x4d6652);
 
         var sun = new GameObject("Sun").AddComponent<Light>();
         sun.type = LightType.Directional;
         sun.color = Hex(0xffb36b);
-        sun.intensity = 1.35f;
+        sun.intensity = 1.55f;
         sun.shadows = LightShadows.Soft;
         sun.transform.rotation = Quaternion.LookRotation(new Vector3(14f, -11f, -5f));
         RenderSettings.sun = sun;
@@ -89,40 +92,47 @@ public static class BuildLakesideScene
     {
         var mat = new Material(Shader.Find("NONO/ShoreGround"));
         mat.SetTexture("_GrassMap", Tex(Env + "gtex_grass.png", true, FilterMode.Bilinear));
-        mat.SetTexture("_SandMap", Tex(Env + "gtex_sand.png", true, FilterMode.Bilinear));
+        mat.SetTexture("_SandMap", Tex("Assets/ThirdParty/Ground/gravelly_sand_diff_1k.jpg", true, FilterMode.Bilinear));
+        mat.SetTexture("_SandNormal", LinearTex("Assets/ThirdParty/Ground/gravelly_sand_nor_gl_1k.jpg"));
         MeshObject(parent, "Ground", ShoreMesh(), Save(mat, "ShoreGround"), false, true);
 
         var grass = new GameObject("GrassField").AddComponent<GrassField>();
         grass.transform.SetParent(parent);
         var blades = Save(new Material(Shader.Find("NONO/Grass")), "Grass");
         Set(grass, "material", p => p.objectReferenceValue = blades);
-
-        Flat(parent, "FarShore", 110f, 16f, new Vector3(0f, -0.06f, 32f), Lit("FarShore", null, Hex(0x1d2b33)), false);
     }
 
-    // 草地から水の中へ下っていく一枚の地面。境目の線は Shore の式でうねらせる。
+    // 草地から水の中へ下っていく一枚の地面。草地には起伏と土の部分があり、境目の線は Shore の式でうねる。
     static Mesh ShoreMesh()
     {
         const int Columns = 361; // x は -45〜45 を 0.25m 刻み
-        const int Rows = 10;
+        const int Field = 48;    // 草地の奥行き方向の分割
+        const int Rows = Field + 8;
         var vertices = new Vector3[Columns * Rows];
         var colors = new Color[Columns * Rows];
         for (int i = 0; i < Columns; i++)
         {
             float x = -45f + i * 0.25f;
             float edge = Shore.GrassEdge(x), water = Shore.WaterLine(x);
-            // (z, 高さ, 砂の割合, 濡れ具合)
-            var rows = new[]
+            for (int j = 0; j < Field; j++)
             {
-                new Vector4(-14.4f, 0f, 0f, 0f), new Vector4(-2f, 0f, 0f, 0f), new Vector4(edge - 0.35f, 0f, 0f, 0f),
-                new Vector4(edge, 0f, 0.5f, 0f), new Vector4(edge + 0.25f, 0f, 1f, 0f), new Vector4(water - 0.45f, 0f, 1f, 0f),
-                new Vector4(water - 0.2f, -0.05f, 1f, 0.75f), new Vector4(water, -0.15f, 1f, 1f),
-                new Vector4(water + 0.25f, -0.24f, 1f, 1f), new Vector4(water + 0.8f, -0.5f, 1f, 1f),
+                float z = Mathf.Lerp(-14.4f, edge - 0.35f, j / (Field - 1f));
+                vertices[i * Rows + j] = new Vector3(x, Meadow.Height(x, z), z);
+                float beach = Meadow.Beach(x, z);
+                colors[i * Rows + j] = new Color(beach, 0f, Meadow.Soil(x, z) * (1f - beach), 1f);
+            }
+            // (z, 高さ, 砂の割合, 濡れ具合)。最後の行は水の色が濃くなる所まで底を延ばす
+            var shore = new[]
+            {
+                new Vector4(edge, 0f, 1f, 0f), new Vector4(edge + 0.25f, 0f, 1f, 0f), new Vector4(water - 0.45f, 0f, 1f, 0f),
+                new Vector4(water - 0.2f, -0.05f, 1f, 0.55f), new Vector4(water, -0.15f, 1f, 0.75f),
+                new Vector4(water + 0.25f, -0.24f, 1f, 0.75f), new Vector4(water + 0.9f, -0.42f, 1f, 0.75f),
+                new Vector4(water + 4f, -0.8f, 1f, 0.75f),
             };
-            for (int j = 0; j < Rows; j++)
+            for (int k = 0; k < shore.Length; k++)
             {
-                vertices[i * Rows + j] = new Vector3(x, rows[j].y, rows[j].x);
-                colors[i * Rows + j] = new Color(rows[j].z, rows[j].w, 0f, 1f);
+                vertices[i * Rows + Field + k] = new Vector3(x, shore[k].y, shore[k].x);
+                colors[i * Rows + Field + k] = new Color(shore[k].z, shore[k].w, 0f, 1f);
             }
         }
         var triangles = new List<int>();
@@ -144,34 +154,91 @@ public static class BuildLakesideScene
     static void BuildWater(Transform parent)
     {
         var water = Save(new Material(Shader.Find("NONO/LakeWater")), "Water");
-        // 手前の端は地面の下に隠れる。水際の線はシェーダーと地面の高さで決まる
-        Flat(parent, "Water", 110f, 36.8f, new Vector3(0f, -0.15f, 20.9f), water, false);
+        // 背景の板と同じ画像を映す。泡は模様の画像を使う
+        water.SetTexture("_BackTex", BackdropTexture());
+        water.SetVector("_BackRect", new Vector4(BackCenterX, BackWidth, BackBottom, BackHeight));
+        water.SetFloat("_BackZ", BackZ);
+        water.SetVector("_BackTint", BackTint.linear);
+        water.SetVector("_SunPos", new Vector4(-11f, 2.6f, BackZ, 0f));
+        water.SetTexture("_FoamTex", FoamTexture());
+        // 波で頂点を上下させるので細かく分割する。手前の端は地面の下に隠れる
+        MeshObject(parent, "Water", WaterMesh(), water, false, false).transform.position = new Vector3(0f, -0.15f, 0f);
+    }
+
+    static Mesh WaterMesh()
+    {
+        var zs = new List<float>();
+        // 奥の端は背景の板の位置まで（板は深度を書かないので、向こう側に水があると板の上に描かれる）
+        for (float z = 2.5f; z < BackZ - 0.3f; z += z < 12f ? 0.3f : 0.9f) zs.Add(z);
+        zs.Add(BackZ);
+        const int Columns = 185; // x は -55〜55 を約 0.6m 刻み
+        var vertices = new List<Vector3>();
+        var triangles = new List<int>();
+        for (int i = 0; i < Columns; i++)
+            foreach (float z in zs)
+                vertices.Add(new Vector3(Mathf.Lerp(-55f, 55f, i / (Columns - 1f)), 0f, z));
+        for (int i = 0; i < Columns - 1; i++)
+            for (int j = 0; j < zs.Count - 1; j++)
+            {
+                int a = i * zs.Count + j, b = a + zs.Count;
+                triangles.AddRange(new[] { a, a + 1, b, a + 1, b + 1, b });
+            }
+        var mesh = new Mesh();
+        mesh.SetVertices(vertices);
+        mesh.SetTriangles(triangles, 0);
+        mesh.RecalculateBounds();
+        string path = Gen + "/LakeWater.asset";
+        AssetDatabase.DeleteAsset(path);
+        AssetDatabase.CreateAsset(mesh, path);
+        return mesh;
     }
 
     // ---------- 遠景 ----------
+    // 対岸・山・雲は夕景に調整した写真1枚（Assets/Art/Env/backdrop_evening.jpg、横180度×縦36度）。
+    // 水面シェーダーも同じ板の位置を使って映り込みを計算する。
+    const float BackZ = 22f, BackWidth = 55f, BackHeight = 11f, BackBottom = -0.5f, BackCenterX = 6f;
+    const float BackSpan = 130f; // 板の幅。写真より外側は左右反転して続ける
+    static readonly Color BackTint = new Color(0.88f, 0.86f, 0.88f);
+
+    static Texture2D BackdropTexture() => Imported(Env + "backdrop_evening.jpg", TextureWrapMode.Mirror, TextureWrapMode.Clamp, 2048, true);
+    static Texture2D FoamTexture() => Imported(Env + "foam_lace.png", TextureWrapMode.Repeat, TextureWrapMode.Repeat, 512, false);
+
+    static Texture2D Imported(string path, TextureWrapMode u, TextureWrapMode v, int size, bool srgb)
+    {
+        var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+        if (importer == null) throw new FileNotFoundException(path);
+        importer.textureType = TextureImporterType.Default;
+        importer.sRGBTexture = srgb;
+        importer.wrapModeU = u;
+        importer.wrapModeV = v;
+        importer.filterMode = FilterMode.Trilinear;
+        importer.mipmapEnabled = true;
+        importer.anisoLevel = 4;
+        importer.maxTextureSize = size;
+        importer.textureCompression = TextureImporterCompression.CompressedHQ;
+        importer.SaveAndReimport();
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+    }
+
     static void BuildBackdrop(Transform parent)
     {
-        var mountains = Unlit("Mountains", Tex(Env + "far_mountains.jpg", false, FilterMode.Bilinear), Color.white, false);
-        NoFog(mountains);
-        Upright(parent, "Mountains", 97f, 48f, new Vector3(23f, 6.2f - 24f, 34f), mountains, false);
-
-        BuildFarTrees(parent);
-
-        // 夕日：光暈（加算）＋芯の円
-        var glowTex = Tex(Env + "glow_dot.png", false, FilterMode.Bilinear);
-        var glow = Additive("SunGlow", glowTex, WithAlpha(Hex(0xff8f3a), 0.55f));
-        Upright(parent, "SunGlow", 7.4f, 7.4f, new Vector3(-11f, 3.15f - 3.7f, 33f), glow, false);
-
-        var disc = new Texture2D(128, 128, TextureFormat.RGBA32, false);
-        for (int y = 0; y < 128; y++)
-            for (int x = 0; x < 128; x++)
-            {
-                float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(64f, 64f));
-                disc.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01(63f - d)));
-            }
-        var core = Unlit("SunCore", SavePng(disc, "disc", false), Hex(0xffd9a0), true);
-        NoFog(core);
-        Upright(parent, "SunCore", 2.24f, 2.24f, new Vector3(-11f, 3.15f - 1.12f, 32.9f), core, false);
+        var mat = Unlit("Backdrop", BackdropTexture(), BackTint, false);
+        NoFog(mat);
+        float left = -BackSpan / 2f, right = BackSpan / 2f;
+        float u0 = (left - BackCenterX) / BackWidth + 0.5f, u1 = (right - BackCenterX) / BackWidth + 0.5f;
+        float top = BackBottom + BackHeight;
+        var mesh = new Mesh
+        {
+            vertices = new[] { new Vector3(left, BackBottom), new Vector3(right, BackBottom), new Vector3(left, top), new Vector3(right, top) },
+            uv = new[] { new Vector2(u0, 0f), new Vector2(u1, 0f), new Vector2(u0, 1f), new Vector2(u1, 1f) },
+            triangles = new[] { 0, 2, 1, 2, 3, 1 },
+        };
+        mesh.RecalculateNormals();
+        mesh.RecalculateBounds();
+        string path = Gen + "/Backdrop.asset";
+        AssetDatabase.DeleteAsset(path);
+        AssetDatabase.CreateAsset(mesh, path);
+        MeshObject(parent, "Backdrop", mesh, mat, false, false).transform.position = new Vector3(0f, 0f, BackZ);
     }
 
     // ---------- 置物（3D モデル）。位置と当たり判定はビルボード版と同じ ----------
@@ -206,7 +273,7 @@ public static class BuildLakesideScene
         var trees = new[]
         {
             new Vector4(-6.2f, -1.0f, 1.3f, 0), new Vector4(-11.5f, 1.0f, 1.1f, 1), new Vector4(8.6f, 1.6f, 1.5f, 0),
-            new Vector4(13.2f, -0.6f, 1.18f, 1), new Vector4(-3.4f, 3.2f, 1.0f, 0), new Vector4(11.8f, 3.6f, 1.07f, 0),
+            new Vector4(13.2f, -0.6f, 1.18f, 1), new Vector4(-10.8f, 3.8f, 1.0f, 0), new Vector4(11.8f, 3.6f, 1.07f, 0),
             new Vector4(-14.4f, -1.5f, 1.2f, 0), new Vector4(-9.0f, -1.6f, 1.05f, 1), new Vector4(5.4f, -1.7f, 0.95f, 1),
             new Vector4(10.8f, -1.5f, 1.05f, 0), new Vector4(-14.6f, 3.8f, 1.1f, 0), new Vector4(15.0f, 3.0f, 1.15f, 1),
         };
@@ -286,6 +353,93 @@ public static class BuildLakesideScene
         }
     }
 
+    // 手前の見せ場：左に苔むした大岩、右に茂み
+    static void BuildForeground(Transform parent)
+    {
+        const string Moss = "Rock/rock_moss_set_02_1k.fbx";
+        var rocks = new Vector3(-4.0f, 0f, -1.2f);
+        SceneryModels.Place(parent, Moss, "rock_moss_set_02_rock07", rocks, 2.1f, 25f, byWidth: true, centerXZ: true);
+        SceneryModels.Place(parent, Moss, "rock_moss_set_02_rock09", rocks + new Vector3(1.05f, -0.05f, -0.5f), 1.2f, 140f, byWidth: true, centerXZ: true);
+        SceneryModels.Place(parent, Moss, "rock_moss_set_02_rock11", rocks + new Vector3(-1.05f, 0f, -0.6f), 1.0f, 260f, byWidth: true, centerXZ: true);
+        Obstacle(parent, rocks, 0.95f);
+        Obstacle(parent, rocks + new Vector3(1.05f, 0f, -0.5f), 0.55f);
+        Obstacle(parent, rocks + new Vector3(-1.05f, 0f, -0.6f), 0.5f);
+
+        var shrubs = new Vector3(4.4f, 0f, -1.7f);
+        SceneryModels.Place(parent, "Bush/Bush04.FBX", "Bush04_LOD1", shrubs, 1.35f, 40f, byWidth: true);
+        SceneryModels.Place(parent, "Bush/Bush04.FBX", "Bush04_LOD1", shrubs + new Vector3(0.7f, 0f, -0.6f), 1.05f, 160f, byWidth: true);
+        SceneryModels.Place(parent, "Bush/Bush04.FBX", "Bush04_LOD1", shrubs + new Vector3(0.8f, 0f, 0.35f), 0.85f, 300f, byWidth: true);
+        SceneryModels.Place(parent, Moss, "rock_moss_set_02_rock12", shrubs + new Vector3(-0.5f, 0f, -0.55f), 0.6f, 80f, byWidth: true, centerXZ: true);
+        Obstacle(parent, shrubs + new Vector3(0.2f, 0f, -0.1f), 0.75f);
+        Obstacle(parent, shrubs + new Vector3(-0.5f, 0f, -0.55f), 0.3f);
+    }
+
+    // 砂地の小石。1個20面の不ぞろいな石をまとめて1枚のメッシュにする
+    static void BuildPebbles(Transform parent)
+    {
+        float t = (1f + Mathf.Sqrt(5f)) / 2f;
+        var ico = new[]
+        {
+            V(-1, t, 0), V(1, t, 0), V(-1, -t, 0), V(1, -t, 0), V(0, -1, t), V(0, 1, t),
+            V(0, -1, -t), V(0, 1, -t), V(t, 0, -1), V(t, 0, 1), V(-t, 0, -1), V(-t, 0, 1),
+        };
+        int[] faces =
+        {
+            0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8,
+            3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1,
+        };
+        var rng = new System.Random(23);
+        float Next(float a, float b) => Mathf.Lerp(a, b, (float)rng.NextDouble());
+        var vertices = new List<Vector3>();
+        var uvs = new List<Vector2>();
+        var triangles = new List<int>();
+        for (int n = 0; n < 1100; n++)
+        {
+            float x = Next(-22f, 22f);
+            float z = Next(-0.4f, Shore.WaterLine(x) - 0.1f);
+            if (Meadow.Beach(x, z) < 0.5f) continue;
+            float size = rng.NextDouble() < 0.06 ? Next(0.07f, 0.12f) : Next(0.018f, 0.05f);
+            var turn = Quaternion.Euler(Next(-15f, 15f), Next(0f, 360f), Next(-15f, 15f));
+            var stretch = new Vector3(Next(0.8f, 1.4f), Next(0.45f, 0.75f), Next(0.8f, 1.2f));
+            var shape = new Vector3[ico.Length];
+            for (int i = 0; i < ico.Length; i++)
+                shape[i] = turn * Vector3.Scale(ico[i].normalized * (size * Next(0.75f, 1.2f)), stretch);
+            var at = new Vector3(x, Meadow.Height(x, z) + size * 0.2f, z);
+            var offset = new Vector2(Next(0f, 1f), Next(0f, 1f));
+            for (int f = 0; f < faces.Length; f++) // 面ごとに頂点を分けて、角ばった陰影にする
+            {
+                var v = shape[faces[f]];
+                triangles.Add(vertices.Count);
+                vertices.Add(at + v);
+                uvs.Add(offset + new Vector2(v.x, v.z + v.y) * 1.5f);
+            }
+        }
+        var mesh = new Mesh { indexFormat = IndexFormat.UInt32 };
+        mesh.SetVertices(vertices);
+        mesh.SetUVs(0, uvs);
+        mesh.SetTriangles(triangles, 0);
+        mesh.RecalculateNormals();
+        mesh.RecalculateBounds();
+        string path = Gen + "/Pebbles.asset";
+        AssetDatabase.DeleteAsset(path);
+        AssetDatabase.CreateAsset(mesh, path);
+        var mat = Lit("Pebbles", Tex("Assets/ThirdParty/Rock/rock_09_diff_1k.jpg", true, FilterMode.Bilinear), new Color(1.6f, 1.5f, 1.4f));
+        MeshObject(parent, "Pebbles", mesh, mat, false, true);
+    }
+
+    static Texture2D LinearTex(string path)
+    {
+        var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+        if (importer == null) throw new FileNotFoundException(path);
+        importer.textureType = TextureImporterType.Default;
+        importer.sRGBTexture = false; // 凹凸の向きを数値のまま読む
+        importer.wrapMode = TextureWrapMode.Repeat;
+        importer.mipmapEnabled = true;
+        importer.maxTextureSize = 1024;
+        importer.SaveAndReimport();
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+    }
+
     static void BuildBounds(Transform parent)
     {
         // 歩ける範囲：x ±15.5、z -6.2〜3.05（CharacterController の半径ぶん外側に壁を置く）
@@ -336,8 +490,10 @@ public static class BuildLakesideScene
         var ripple = player.AddComponent<FootstepRipple>();
         Set(ripple, "rippleMaterial", p => p.objectReferenceValue = Save(new Material(Shader.Find("NONO/RippleRing")), "Ripple"));
 
-        Character(player.transform, Sprites + "nono_sheet8u.png", 8, 1.18f, 0f);
-        Blob(player.transform, 0.75f, player.transform.position, BlobMaterial(), 1f);
+        var body = new GameObject("Body").transform; // 起伏に合わせて上下する見た目の親
+        body.SetParent(player.transform, false);
+        Character(body, Sprites + "nono_sheet8u.png", 8, 1.18f, 0f);
+        Blob(body, 0.75f, player.transform.position, BlobMaterial(), 1f);
 
         // 提灯のような暖色の光（lite の partyLight）
         var lantern = new GameObject("Lantern").AddComponent<Light>();
@@ -353,7 +509,7 @@ public static class BuildLakesideScene
     static void BuildRival()
     {
         var rival = new GameObject("Kurogane");
-        rival.transform.position = new Vector3(2.6f, 0f, 0.4f);
+        rival.transform.position = new Vector3(2.6f, Meadow.Height(2.6f, 0.4f), 0.4f);
         Character(rival.transform, Sprites + "kurogane_sheet.png", 3, 1.12f, 1.6f);
         Blob(rival.transform, 0.75f, rival.transform.position, BlobMaterial(), 1f);
         Obstacle(rival.transform, rival.transform.position, 0.3f);
@@ -388,7 +544,7 @@ public static class BuildLakesideScene
         var go = new GameObject("Main Camera") { tag = "MainCamera" };
         var cam = go.AddComponent<Camera>();
         cam.clearFlags = CameraClearFlags.SolidColor;
-        cam.backgroundColor = Hex(0x3b2b52);
+        cam.backgroundColor = Hex(0x666f9f); // 背景写真の上端の色
         cam.fieldOfView = 36f;
         cam.nearClipPlane = 0.1f;
         cam.farClipPlane = 200f;
@@ -418,9 +574,9 @@ public static class BuildLakesideScene
         bloom.scatter.Override(0.6f);
         AddEffect<Tonemapping>(profile).mode.Override(TonemappingMode.ACES);
         var grade = AddEffect<ColorAdjustments>(profile);
-        grade.postExposure.Override(0.1f);
+        grade.postExposure.Override(0.55f);
         var vignette = AddEffect<Vignette>(profile);
-        vignette.intensity.Override(0.28f);
+        vignette.intensity.Override(0.2f);
         vignette.smoothness.Override(0.5f);
         EditorUtility.SetDirty(profile);
 
@@ -792,7 +948,7 @@ public static class BuildLakesideScene
 
     static void Blob(Transform parent, float w, Vector3 pos, Material mat, float scale)
     {
-        var go = Flat(parent, "Blob", w * scale, w * 0.45f * scale, new Vector3(pos.x, 0.02f, pos.z), mat, false);
+        var go = Flat(parent, "Blob", w * scale, w * 0.45f * scale, new Vector3(pos.x, pos.y + 0.02f, pos.z), mat, false);
         go.transform.SetParent(parent, true);
     }
 
@@ -803,7 +959,7 @@ public static class BuildLakesideScene
         go.transform.SetParent(parent, true);
         var c = go.AddComponent<CapsuleCollider>();
         c.radius = radius;
-        c.height = 3f;
+        c.height = 3f + 2f * radius; // 太い判定でも丸い端に乗り上げないように長くする
         c.center = new Vector3(0f, 1f, 0f);
     }
 

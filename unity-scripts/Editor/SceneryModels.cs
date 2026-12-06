@@ -29,14 +29,21 @@ public static class SceneryModels
             { "Tree_0Mat", ("Pine/pine_branch.png", true, new Color(0.55f, 0.6f, 0.62f)) },
             { "Material #25", ("Bush/T_Bush01_d.png", true, new Color(1.5f, 1.45f, 1.2f)) },
             { "Material #26", ("Bush/T_Bush02_d.png", true, new Color(1.15f, 1.15f, 1.0f)) },
-            { "Material #28", ("Bush/T_Bush04_d.png", true, new Color(1.5f, 1.45f, 1.2f)) },
+            { "Material #28", ("Bush/T_Bush04_d.png", true, new Color(1.1f, 1.8f, 1.15f)) },
             { "defaultMat", ("Reeds/VL1X8_002.png", true, new Color(1.2f, 1.15f, 0.9f)) },
             { "rock_07", ("Rock/rock_07_diff_1k.jpg", false, new Color(1.5f, 1.4f, 1.35f)) },
             { "rock_09", ("Rock/rock_09_diff_1k.jpg", false, new Color(1.7f, 1.6f, 1.55f)) },
-            { "rock_moss_set_02", ("Rock/rock_moss_set_02_diff_1k.jpg", false, new Color(1.4f, 1.35f, 1.3f)) },
+            { "rock_moss_set_02", ("Rock/rock_moss_set_02_diff_1k.jpg", false, new Color(1.2f, 1.5f, 1.15f)) },
             { "tree_stump_01", ("Stump/tree_stump_01_diff_1k.jpg", false, Color.white) },
             { "dead_tree_trunk", ("Drift/dead_tree_trunk_diff_1k.jpg", false, new Color(1.5f, 1.4f, 1.3f)) },
         };
+
+    // 凹凸の画像（あるものだけ）
+    static readonly Dictionary<string, string> Normals = new Dictionary<string, string>
+    {
+        { "rock_07", "Rock/rock_07_nor_gl_1k.jpg" },
+        { "rock_moss_set_02", "Rock/rock_moss_set_02_nor_gl_1k.jpg" },
+    };
 
     static readonly Dictionary<string, Material> materials = new Dictionary<string, Material>();
 
@@ -59,13 +66,21 @@ public static class SceneryModels
             var importer = (TextureImporter)AssetImporter.GetAtPath(path);
             if (importer == null) throw new FileNotFoundException(path);
             importer.textureType = TextureImporterType.Default;
-            importer.maxTextureSize = entry.foliage ? 1024 : 512;
+            importer.maxTextureSize = entry.foliage || path.Contains("rock_moss") ? 1024 : 512;
             importer.mipmapEnabled = true;
             importer.alphaIsTransparency = entry.foliage;
             // 遠くで葉が痩せて消えないように、縮小しても透過の面積を保つ
             importer.mipMapsPreserveCoverage = entry.foliage;
             importer.alphaTestReferenceValue = Cutoff;
             importer.anisoLevel = 2;
+            importer.SaveAndReimport();
+        }
+        foreach (var normal in Normals.Values)
+        {
+            var importer = (TextureImporter)AssetImporter.GetAtPath(Root + normal);
+            if (importer == null) throw new FileNotFoundException(Root + normal);
+            importer.textureType = TextureImporterType.NormalMap;
+            importer.maxTextureSize = 512;
             importer.SaveAndReimport();
         }
     }
@@ -91,6 +106,11 @@ public static class SceneryModels
             m.SetFloat("_Cull", (float)CullMode.Off);
             m.renderQueue = (int)RenderQueue.AlphaTest;
         }
+        if (Normals.TryGetValue(name, out var bump))
+        {
+            m.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Root + bump));
+            m.EnableKeyword("_NORMALMAP");
+        }
         m.enableInstancing = true;
 
         string path = $"{Gen}/Scenery_{name.Replace(" ", "").Replace("#", "")}.mat";
@@ -110,6 +130,10 @@ public static class SceneryModels
         var renderers = asset.GetComponentsInChildren<MeshRenderer>(true);
         var source = renderers.Length == 1 ? renderers[0] : renderers.First(r => r.name == mesh);
         var sharedMesh = source.GetComponent<MeshFilter>().sharedMesh;
+
+        // 起伏に合わせて置く（傾いた所で浮かないように少し沈める）
+        float ground = Meadow.Height(pos.x, pos.z);
+        if (ground != 0f) pos.y += ground - 0.05f;
 
         var holder = new GameObject(Path.GetFileNameWithoutExtension(model));
         var child = new GameObject("Mesh");

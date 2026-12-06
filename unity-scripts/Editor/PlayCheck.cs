@@ -79,10 +79,11 @@ public static class PlayCheck
                 foreach (int i in mesh.GetTriangles(s))
                 {
                     var w = mr.transform.TransformPoint(vertices[i]);
-                    if (w.y < 0.05f || w.y > 1.2f) continue;
+                    float above = w.y - Meadow.Height(w.x, w.z);
+                    if (above < 0.05f || above > 1.2f) continue;
                     float outside = capsules.Min(c => Vector2.Distance(new Vector2(w.x, w.z), new Vector2(c.transform.position.x, c.transform.position.z)) - c.radius);
                     worst = Mathf.Max(worst, outside);
-                    if (w.y < 0.4f) foot = Mathf.Max(foot, outside);
+                    if (above < 0.4f) foot = Mathf.Max(foot, outside);
                 }
             }
             Debug.Log($"CHECK footprint {name} at ({b.center.x:F2},{b.center.z:F2}) width={Mathf.Max(b.size.x, b.size.z):F2} max_outside={worst:F2} foot_outside={foot:F2}");
@@ -174,7 +175,7 @@ public static class PlayCheck
         {
             var center = new Vector2(o.transform.position.x, o.transform.position.z);
             float contact = o.radius + cc.radius;
-            float worst = float.PositiveInfinity;
+            float worst = float.PositiveInfinity, gap = 0f;
             int tried = 0;
             for (int d = 0; d < 8; d++)
             {
@@ -192,10 +193,11 @@ public static class PlayCheck
                     yield return null;
                     p = new Vector2(player.transform.position.x, player.transform.position.z);
                     worst = Mathf.Min(worst, Vector2.Distance(p, center));
+                    gap = Mathf.Max(gap, Mathf.Abs(player.transform.Find("Body").position.y - Meadow.Height(p.x, p.y)));
                 }
                 Push(Vector2.zero);
             }
-            Debug.Log($"CHECK collide ({center.x:F2},{center.y:F2}) contact={contact:F3} closest={worst:F3} tried={tried} height={player.transform.position.y:F3}");
+            Debug.Log($"CHECK collide ({center.x:F2},{center.y:F2}) contact={contact:F3} closest={worst:F3} tried={tried} off_ground={gap:F3}");
         }
 
         // 3) 波紋：草 → 水際 → 草 と歩いて出入りする（瞬間移動ではトリガーの出入りが起きないため）

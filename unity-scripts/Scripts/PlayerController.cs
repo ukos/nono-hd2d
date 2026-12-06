@@ -12,6 +12,7 @@ public class PlayerController : MonoBehaviour
 
     CharacterController cc;
     SpriteFrameAnimator anim;
+    Transform body;
     Vector2 velocity; // XZ 平面の速度（x=右、y=奥）
 
     // 他のスクリプト（波紋など）が参照する現在の状態
@@ -21,6 +22,7 @@ public class PlayerController : MonoBehaviour
     void Awake()
     {
         cc = GetComponent<CharacterController>();
+        body = transform.Find("Body");
         anim = GetComponentInChildren<SpriteFrameAnimator>();
     }
 
@@ -51,6 +53,10 @@ public class PlayerController : MonoBehaviour
             moved = delta.magnitude;
         }
         IsMoving = speed > 0.4f;
+
+        // 起伏：当たり判定は平らな面のまま、見た目（Body）だけ高さを合わせる
+        if (body != null)
+            body.localPosition = new Vector3(0f, Meadow.Height(transform.position.x, transform.position.z) - transform.position.y, 0f);
 
         if (anim != null)
             anim.Tick(velocity, moved, dt);
