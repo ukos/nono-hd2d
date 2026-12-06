@@ -261,7 +261,7 @@
     <button id="startBtn" type="button">▶ はじめる</button>
     <button id="resumeBtn" type="button">▶ つづける</button>
   </div>
-  <div class="ver">HD-2D lite ver. A.97</div>
+  <div class="ver">HD-2D lite ver. A.98</div>
 </div>
 <div id="errbox" style="display:none; position:fixed; left:8px; right:8px; bottom:8px; z-index:20;
   color:#ffd7d7; background:rgba(80,10,10,.88); font:12px/1.5 monospace; padding:8px 10px;
@@ -1079,7 +1079,7 @@ scene.add(partyGlow);
 const vel = new THREE.Vector2(0, 0); // 現在の移動速度（慣性つき）
 let dirRow = 0; // 0=S,1=SE,2=E,3=NE,4=N,5=NW,6=W,7=SW（アトラスの行と一致）
 let pendRow = 0, pendT = 0; // 向き変更の保留（短い入力の乱れで絵が反転しないよう、少し続いた向きだけ採用する）
-let walkPhase = 0, rippleTimer = 0;
+let walkPhase = 0, rippleTimer = 0, lastStepInt = 0;
 let walkBounds = { minX: -15.5, maxX: 15.5, minZ: -3.05, maxZ: 6.2 };
 const camTarget = new THREE.Vector3(0, 0, 0.6);
 const camPos = new THREE.Vector3(0, 4.6, 9.0);
@@ -2845,6 +2845,7 @@ function buildLabFloor(f, where) {
 function gotoLabFloor(f, where) {
   if (transitioning) return;
   transitioning = true;
+  sfx('doorStone', { vol: 0.55 });
   const fade = document.getElementById('fade');
   fade.style.opacity = '1';
   setTimeout(() => {
@@ -2858,6 +2859,7 @@ function gotoLabFloor(f, where) {
 function enterLabyrinth(seed) {
   if (transitioning) return;
   transitioning = true;
+  sfx('creak', { vol: 0.6 }); sfx('doorOpen', { vol: 0.75 });
   const fade = document.getElementById('fade');
   fade.style.opacity = '1';
   setTimeout(() => {
@@ -2873,6 +2875,7 @@ function enterLabyrinth(seed) {
 function exitLabyrinth() {
   if (transitioning) return;
   transitioning = true;
+  sfx('doorClose', { vol: 0.75 });
   const fade = document.getElementById('fade');
   fade.style.opacity = '1';
   setTimeout(() => {
@@ -2919,6 +2922,7 @@ function obtainTreasure(tr) {
   SAVE.treasures[tr.id] = true; persistSave();
   if (lab) lab.treasures = (lab.treasures || []).filter((o) => o !== tr);
   if (tr.group.parent) { tr.group.parent.remove(tr.group); disposeLabGroup(tr.group); }
+  sfx('chest', { vol: 0.8 }); sfx('coins', { vol: 0.35 }); sfx('shimmer', { vol: 0.45 });
   if (BGM.fanfare) BGM.fanfare();
   if (tr.id === 'seiken') openDialog({ name: '大迷宮', lines: ['岩に刺さった 聖剣「天羽々斬」を 抜いた！', '設定画面の「お宝」から装備できる。装備すると nono の こうげき・とくぎ が 中ボス・ボスに 2倍になる。'] });
   else openDialog({ name: '大迷宮', lines: ['星座のオブジェ「オリオン座」を 手に入れた！', '星の光が そっと瞬いている。'] });
@@ -2931,6 +2935,7 @@ function labDamageParty(n, msg) {
   }
 }
 function triggerLabTrap(tr) {
+  sfx('trap', { vol: 0.55 });
   if (!tr.shown) { tr.shown = true; if (tr.mesh) tr.mesh.visible = true; }
   const name = { spike: 'トゲの床', arrow: '矢の仕掛け', pit: '落とし穴', warp: 'ワープの床' }[tr.kind];
   if (tr.kind === 'spike') labDamageParty(5, `${name}だ！ パーティに 5 のダメージ`);
@@ -2989,6 +2994,7 @@ function labTick(t) {
     lab.springUsed = true;
     for (const m of Object.values(PARTY)) { m.hp = m.maxhp; m.mp = m.maxmp; }
     if (BGM.sfx && BGM.sfx.heal) BGM.sfx.heal();
+    sfx('shimmer', { vol: 0.35 });
     openDialog({ name: '大迷宮', lines: ['温泉だ！', 'パーティ全員の HP・MP が 全回復した。'] });
     return;
   }
@@ -3138,6 +3144,7 @@ function teleportTo(x, z, faceRow, trailSign, cx) {
 function startTransition(exit) {
   if (transitioning) return;
   transitioning = true;
+  sfx('whoosh', { vol: 0.4 });
   const fade = document.getElementById('fade');
   fade.style.opacity = '1';
   setTimeout(() => {
@@ -3194,6 +3201,7 @@ function nearestNPC() {
   return best;
 }
 function openDialog(npc) {
+  sfx('talk', { vol: 0.5 });
   dialog.open = true;
   dialog.idx = 0;
   dialog.npc = npc;
@@ -3212,8 +3220,10 @@ function advanceDialog() {
     dialog.npc = null;
     dialog.onClose = null;
     dialogEl.style.display = 'none';
+    sfx('back', { vol: 0.35 });
     if (cb) cb();
   } else {
+    sfx('page', { vol: 0.4 });
     dialogText.textContent = dialog.npc.lines[dialog.idx];
   }
 }
@@ -3304,6 +3314,102 @@ window.addEventListener('resize', () => {
 // ---------- メインループ ----------
 const clock = new THREE.Clock();
 
+
+// ================= 効果音（NONO GAMES 標準 nono-sfx v1、2026-12-07 採用。BGM の master に流すので ♪ OFF で一緒に止まる） =================
+/* NONO GAMES 標準の効果音モジュール（nono-sfx v1, 2026-12-07）
+   - 録音素材: Kenney の CC0 パック（Impact Sounds / RPG Audio / Interface Sounds）を MP3 にしたもの。
+     ゲームは使う分だけ assets/sfx/ に写し、SFX_FILES に「名前: [ファイル, ...]」で並べる（複数なら毎回ランダム）。
+   - 合成音: 動物の声など素材にないものは Web Audio で作る（SFX_SYNTH）。
+   - 音はゲームの AudioContext（AC）と主音量（master）に流す。BGM の ON/OFF がそのまま効く。
+   使い方: sfxInit(AC, master, "assets/sfx/") を音の解錠後に1回、あとは sfx("名前", {vol, rate, pan})。 */
+const SFX = { ac:null, out:null, base:"", buf:{}, loading:{}, last:{} };
+const SFX_FILES = {};   // the game fills this: name -> [file, ...]
+const SFX_SYNTH = {};   // name -> function(ac, out, t, opt)
+function sfxInit(ac, master, base){
+  if(SFX.ac || !ac) return;
+  SFX.ac = ac; SFX.base = base || "assets/sfx/";
+  SFX.out = ac.createGain(); SFX.out.gain.value = 0.8; SFX.out.connect(master || ac.destination);
+  for(const k in SFX_FILES) for(const f of SFX_FILES[k]) sfxLoad(f);
+}
+function sfxLoad(f){
+  if(SFX.buf[f] || SFX.loading[f] || !SFX.ac) return;
+  SFX.loading[f] = true;
+  fetch(SFX.base + f).then(r=>r.arrayBuffer()).then(a=>new Promise((ok,ng)=>SFX.ac.decodeAudioData(a, ok, ng)))
+    .then(b=>{ SFX.buf[f]=b; }).catch(()=>{}).finally(()=>{ SFX.loading[f]=false; });
+}
+function sfx(name, opt){
+  const ac=SFX.ac; if(!ac || ac.state!=="running") return;
+  const o=opt||{}, t=ac.currentTime;
+  // the same sound at most every 40 ms (footsteps and hits pile up otherwise)
+  if(SFX.last[name] && t-SFX.last[name] < (o.gap||0.04)) return; SFX.last[name]=t;
+  let node = SFX.out;
+  if(o.pan && ac.createStereoPanner){ const p=ac.createStereoPanner(); p.pan.value=Math.max(-1,Math.min(1,o.pan)); p.connect(node); node=p; }
+  if(SFX_SYNTH[name]){ SFX_SYNTH[name](ac, node, t, o); return; }
+  const list=SFX_FILES[name]; if(!list) return;
+  const f=list[(Math.random()*list.length)|0], b=SFX.buf[f]; if(!b){ sfxLoad(f); return; }
+  const s=ac.createBufferSource(), g=ac.createGain();
+  s.buffer=b; s.playbackRate.value=(o.rate||1)*(1+(Math.random()-0.5)*(o.vary===undefined?0.08:o.vary));
+  g.gain.value=o.vol===undefined?1:o.vol; s.connect(g); g.connect(node); s.start(t);
+}
+/* ---- synth helpers ---- */
+function sfxNoise(ac, sec){
+  const n=Math.floor(ac.sampleRate*sec), b=ac.createBuffer(1,n,ac.sampleRate), d=b.getChannelData(0);
+  for(let i=0;i<n;i++) d[i]=Math.random()*2-1; return b;
+}
+function sfxEnv(g, t, a, peak, hold, rel){
+  g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(peak,t+a);
+  g.gain.setValueAtTime(peak,t+a+hold); g.gain.exponentialRampToValueAtTime(0.0001,t+a+hold+rel);
+}
+// a voiced animal cry: a buzzy tone through two formant filters, pitch following a contour [[time, Hz], ...]
+function sfxVoice(ac, out, t, contour, o){
+  const osc=ac.createOscillator(), vib=ac.createOscillator(), vg=ac.createGain(), f1=ac.createBiquadFilter(), f2=ac.createBiquadFilter(), g=ac.createGain(), mix=ac.createGain();
+  osc.type="sawtooth"; f1.type="bandpass"; f1.frequency.value=o.f1||700; f1.Q.value=4; f2.type="bandpass"; f2.frequency.value=o.f2||1500; f2.Q.value=6;
+  vib.frequency.value=o.vibHz||5; vg.gain.value=o.vib||6; vib.connect(vg); vg.connect(osc.frequency);
+  osc.frequency.setValueAtTime(contour[0][1], t);
+  for(const [dt,hz] of contour.slice(1)) osc.frequency.exponentialRampToValueAtTime(hz, t+dt);
+  const end=contour[contour.length-1][0];
+  osc.connect(f1); osc.connect(f2); f1.connect(mix); f2.connect(mix); mix.connect(g); g.connect(out);
+  sfxEnv(g, t, o.att||0.05, o.vol||0.35, Math.max(0,end-(o.att||0.05)-(o.rel||0.3)), o.rel||0.3);
+  if(o.breath){ const n=ac.createBufferSource(), nf=ac.createBiquadFilter(), ng=ac.createGain(); n.buffer=sfxNoise(ac,end+0.1);
+    nf.type="bandpass"; nf.frequency.value=o.f1||700; nf.Q.value=1.5; n.connect(nf); nf.connect(ng); ng.connect(out); sfxEnv(ng,t,0.02,o.breath,Math.max(0,end-0.2),0.15); n.start(t); n.stop(t+end+0.1); }
+  osc.start(t); vib.start(t); osc.stop(t+end+0.05); vib.stop(t+end+0.05);
+}
+function sfxPuff(ac, out, t, sec, hz, q, vol){
+  const n=ac.createBufferSource(), f=ac.createBiquadFilter(), g=ac.createGain(); n.buffer=sfxNoise(ac,sec);
+  f.type="bandpass"; f.frequency.value=hz; f.Q.value=q; n.connect(f); f.connect(g); g.connect(out); sfxEnv(g,t,0.01,vol,sec*0.3,sec*0.6); n.start(t); n.stop(t+sec);
+}
+/* ---- standard synth voices ---- */
+SFX_SYNTH.howl   = (ac,out,t,o)=>sfxVoice(ac,out,t,[[0,380],[0.35,640],[1.3,600],[1.9,430]],{f1:800,f2:1600,vib:9,vibHz:5.5,att:0.25,rel:0.6,vol:0.3*(o.vol||1),breath:0.04});
+SFX_SYNTH.bark   = (ac,out,t,o)=>{ for(let k=0;k<(o.times||2);k++) sfxVoice(ac,out,t+k*0.22,[[0,330],[0.05,420],[0.14,260]],{f1:650,f2:1400,vib:0,att:0.01,rel:0.08,vol:0.45*(o.vol||1),breath:0.12}); };
+SFX_SYNTH.growl  = (ac,out,t,o)=>sfxVoice(ac,out,t,[[0,90],[0.4,110],[0.9,85]],{f1:350,f2:900,vib:20,vibHz:28,att:0.08,rel:0.25,vol:0.4*(o.vol||1),breath:0.1});
+SFX_SYNTH.roar   = (ac,out,t,o)=>sfxVoice(ac,out,t,[[0,140],[0.25,220],[0.9,170],[1.3,110]],{f1:500,f2:1100,vib:25,vibHz:22,att:0.06,rel:0.4,vol:0.45*(o.vol||1),breath:0.2});
+SFX_SYNTH.yelp   = (ac,out,t,o)=>sfxVoice(ac,out,t,[[0,700],[0.08,1000],[0.25,600]],{f1:900,f2:2000,vib:0,att:0.01,rel:0.12,vol:0.3*(o.vol||1)});
+SFX_SYNTH.sniff  = (ac,out,t,o)=>{ for(let k=0;k<3;k++) sfxPuff(ac,out,t+k*0.13,0.09,2600,2,0.25*(o.vol||1)); };
+SFX_SYNTH.breath = (ac,out,t,o)=>sfxPuff(ac,out,t,0.5,900,0.8,0.12*(o.vol||1));
+SFX_SYNTH.whoosh = (ac,out,t,o)=>{ const n=ac.createBufferSource(), f=ac.createBiquadFilter(), g=ac.createGain(); n.buffer=sfxNoise(ac,0.3);
+  f.type="bandpass"; f.Q.value=3; f.frequency.setValueAtTime(600,t); f.frequency.exponentialRampToValueAtTime(3000,t+0.22);
+  n.connect(f); f.connect(g); g.connect(out); sfxEnv(g,t,0.04,0.3*(o.vol||1),0.06,0.18); n.start(t); n.stop(t+0.3); };
+SFX_SYNTH.shimmer= (ac,out,t,o)=>{ [0,0.07,0.14,0.21].forEach((d,i)=>{ const s=ac.createOscillator(), g=ac.createGain(); s.type="triangle";
+  s.frequency.value=[660,880,990,1320][i]*(o.low?0.5:1); s.connect(g); g.connect(out); sfxEnv(g,t+d,0.01,0.08*(o.vol||1),0.05,0.5); s.start(t+d); s.stop(t+d+0.7); }); };
+
+/* lite の割り当て（使う音だけ assets/sfx/ に写してある） */
+Object.assign(SFX_FILES, {
+  step_grass: ['footstep_grass_000.mp3', 'footstep_grass_001.mp3', 'footstep_grass_002.mp3'],
+  step_snow: ['footstep_snow_000.mp3', 'footstep_snow_001.mp3', 'footstep_snow_002.mp3'],
+  step_stone: ['footstep_concrete_000.mp3', 'footstep_concrete_001.mp3', 'footstep_concrete_002.mp3'],
+  step_sand: ['footstep_carpet_000.mp3', 'footstep_carpet_001.mp3', 'footstep_carpet_002.mp3'],
+  slash: ['knifeSlice.mp3', 'knifeSlice2.mp3'],
+  draw: ['drawKnife1.mp3'],
+  hit: ['impactPunch_medium_000.mp3', 'impactPunch_medium_001.mp3', 'impactPunch_medium_002.mp3'],
+  hitHeavy: ['impactPunch_heavy_000.mp3', 'impactPunch_heavy_001.mp3'],
+  thud: ['impactSoft_heavy_000.mp3', 'impactSoft_heavy_001.mp3'],
+  doorOpen: ['doorOpen_1.mp3'], doorClose: ['doorClose_1.mp3'], doorStone: ['doorClose_2.mp3'],
+  creak: ['creak1.mp3'], chest: ['metalLatch.mp3'], coins: ['handleCoins2.mp3'], trap: ['metalClick.mp3'],
+  click: ['click_001.mp3'], talk: ['click_002.mp3'], page: ['scroll_001.mp3'],
+  select: ['select_001.mp3'], confirm: ['confirmation_001.mp3'], back: ['back_001.mp3'],
+  open: ['open_001.mp3'], close: ['close_001.mp3'], switch: ['switch_001.mp3'], error: ['error_001.mp3'],
+});
+const STEP_BY_AREA = { hakurei: 'step_snow', hyouga: 'step_snow', shakusa: 'step_sand', gunjou: 'step_sand', umisoko: 'step_sand', tasogare: 'step_stone', kikai: 'step_stone', shumatsu: 'step_stone', kouren: 'step_stone', daikeikoku: 'step_stone', reihou: 'step_stone' };
 
 // ================= BGM（WebAudioの簡易シーケンサー。フィールドとバトルで曲を切り替える） =================
 const BGM = (() => {
@@ -3494,6 +3600,7 @@ const BGM = (() => {
       if (ctx.state !== 'running') ctx.resume(); // 生成直後に resume する（解錠ジェスチャの呼び出しの中でのみ生成される）。以降も各ジェスチャで init が resume を再試行する
       if (!inBattle) { const fk = fieldSong(); if (SONGS[fk]) cur = fk; } // 開始地方の曲で始める
       master = ctx.createGain(); master.gain.value = muted ? 0 : 0.9; master.connect(ctx.destination);
+      try { if (SFX.ac && SFX.ac !== ctx) { SFX.ac = null; SFX.buf = {}; SFX.loading = {}; } sfxInit(ctx, master, 'assets/sfx/'); } catch (e) { /* 効果音が無くても続行 */ }
       const dly = ctx.createDelay(1.0); dly.delayTime.value = 0.23;
       const fb = ctx.createGain(); fb.gain.value = 0.34;
       const flt = ctx.createBiquadFilter(); flt.type = 'lowpass'; flt.frequency.value = 1800;
@@ -3517,7 +3624,8 @@ const BGM = (() => {
       [72, 76, 79, 84, 79, 84, 88].forEach((n, i) => tone(n, t0 + i * 0.11, 0.34, 'square', 0.05));
     },
     sfx: { // バトルの効果音（BGMと同じマスター経由なので ♪ OFF で一緒に消える）
-      attack() { // こうげき：ズバッという斬撃（風切り→切り裂き＋衝撃の胴。金属音は入れない）
+      attack() { // こうげき：標準の録音（刃物の切り音＋当たる音）。読み込みが済んでいない間は従来の合成音で鳴らす
+        if (SFX.ac && SFX.buf['knifeSlice.mp3']) { sfx('slash', { vol: 0.9 }); sfx('hit', { vol: 0.45 }); return; }
         if (!ctx) return; const t = ctx.currentTime + 0.01;
         bpNoise(t, 0.14, 0.1, 700, 2900);
         bpNoise(t + 0.12, 0.18, 0.24, 3400, 480);
@@ -3638,7 +3746,7 @@ async function hitFoe(att, f, dmg, opt = {}) {
       refreshBattleUI();
       bMsg('大悪魔・蚩尤 が 真の姿 を あらわした！');
       await bSleep(1400);
-    } else { f.dead = true; el.classList.add('dead'); bMsg(f.name + ' を たおした！'); await bSleep(620); }
+    } else { f.dead = true; el.classList.add('dead'); sfx('thud', { vol: 0.65 }); bMsg(f.name + ' を たおした！'); await bSleep(620); }
   }
 }
 async function hitMember(att, id, dmg, opt = {}) {
@@ -3648,6 +3756,7 @@ async function hitMember(att, id, dmg, opt = {}) {
   await bSleep(opt.fx ? 340 : 190);
   if (m.defending) dmg = Math.max(1, Math.floor(dmg / 2));
   m.hp -= dmg;
+  sfx(dmg >= 14 ? 'hitHeavy' : 'hit', { vol: 0.75 });
   hurtFx(el); dmgNumber(el, dmg, opt.crit ? 'crit' : '');
   refreshBattleUI();
   await bSleep(430);
@@ -3757,7 +3866,7 @@ function pickTarget(units, els) {
     const clean = () => units.forEach((u, i) => { els[i].classList.remove('targetable'); els[i].onclick = null; });
     units.forEach((u, i) => {
       els[i].classList.add('targetable');
-      els[i].onclick = () => { clean(); resolve(u); };
+      els[i].onclick = () => { sfx('confirm', { vol: 0.5 }); clean(); resolve(u); };
     });
   });
 }
@@ -3767,7 +3876,7 @@ function showCommands(buttons) {
     for (const b of buttons) {
       const btn = document.createElement('button');
       btn.textContent = b.label; btn.disabled = !!b.disabled;
-      btn.onclick = () => { box.innerHTML = ''; resolve(b.id); };
+      btn.onclick = () => { sfx('select', { vol: 0.5 }); box.innerHTML = ''; resolve(b.id); };
       box.appendChild(btn);
     }
   });
@@ -4336,9 +4445,10 @@ if (startBtn) startBtn.addEventListener('click', () => {
     applySwordAtk(); buildSwordBox(); buildTreasureBox();
     if (resumeBtn) resumeBtn.disabled = true;
   }
+  sfx('confirm', { vol: 0.6 });
   dismissSplash();
 });
-if (resumeBtn) resumeBtn.addEventListener('click', () => { if (!titleGatePass()) return; BGM.unlock(); if (titleHasSave()) dismissSplash(); });
+if (resumeBtn) resumeBtn.addEventListener('click', () => { if (!titleGatePass()) return; BGM.unlock(); if (titleHasSave()) { sfx('confirm', { vol: 0.6 }); dismissSplash(); } });
 // ---------- タイトル画面の配線ここまで ----------
 function attachHeldSword(unitEl, hPx) { attachHeldWeapon(unitEl, 'nono', hPx); }
 // nono の持ち剣は段階ごとに柄の位置が違うので、段階別の [幅係数, left, bottom]（単位はキャラ高さ）
@@ -4386,7 +4496,7 @@ function buildSwordBox() {
     '<div class="swDesc">到達済みの剣はタップすると説明を見られます</div>' +
     (remain.length ? '<div class="swRemain">まだ勝っていないライバル：' + remain.join('、') + '</div>' : '<div class="swRemain">全ライバルに勝利済み</div>');
   document.querySelectorAll('#swordBox .swStages span.tap').forEach((el) => {
-    el.addEventListener('click', () => { swordViewStage = +el.dataset.st; buildSwordBox(); });
+    el.addEventListener('click', () => { sfx('select', { vol: 0.45 }); swordViewStage = +el.dataset.st; buildSwordBox(); });
   });
 }
 function buildTreasureBox() {
@@ -4402,7 +4512,7 @@ function buildTreasureBox() {
     '<div class="swDesc">星の光を集めた置物。集めるお宝。</div>' +
     '<div class="swDesc">' + (hasStar ? '入手済み' : '未入手（大迷宮の最奥に眠る）') + '</div></div></div>';
   const btn = document.getElementById('holyToggle');
-  if (btn) btn.addEventListener('click', () => { SAVE.holyEquip = !SAVE.holyEquip; persistSave(); buildTreasureBox(); });
+  if (btn) btn.addEventListener('click', () => { sfx('switch', { vol: 0.6 }); SAVE.holyEquip = !SAVE.holyEquip; persistSave(); buildTreasureBox(); });
 }
 const MAP_GRID = [ // 全体マップの配置は出口（exits）の接続どおり＝2D版と同じ4×4（上が北）
   ['reihou', 'shumatsu', 'tasogare', 'hyouga'],
@@ -4440,6 +4550,7 @@ function syncCamUI() {
   set('camDist', CAMSET.dist, 'camDistV'); set('camHeight', CAMSET.height, 'camHeightV'); set('camLook', CAMSET.look, 'camLookV');
 }
 function openSettings() {
+  sfx('open', { vol: 0.5 });
   settingsOpen = true;
   swordViewStage = -1;
   buildSwordBox(); buildTreasureBox(); drawMap(); syncCamUI();
@@ -4453,14 +4564,14 @@ function openSettings() {
     } catch (e) { pvRenderer = null; }
   }
 }
-function closeSettings() { settingsOpen = false; document.getElementById('settings').classList.remove('open'); }
+function closeSettings() { sfx('close', { vol: 0.5 }); settingsOpen = false; document.getElementById('settings').classList.remove('open'); }
 document.getElementById('setBtn').addEventListener('click', openSettings);
 document.getElementById('setClose').addEventListener('click', closeSettings);
 document.getElementById('settings').addEventListener('click', (e) => { if (e.target.id === 'settings') closeSettings(); });
 for (const [id, key] of [['camDist', 'dist'], ['camHeight', 'height'], ['camLook', 'look']]) {
   document.getElementById(id).addEventListener('input', (e) => { CAMSET[key] = parseFloat(e.target.value); saveCam(); syncCamUI(); });
 }
-document.getElementById('camReset').addEventListener('click', () => { CAMSET = { ...CAM_DEFAULTS }; saveCam(); syncCamUI(); });
+document.getElementById('camReset').addEventListener('click', () => { sfx('confirm', { vol: 0.4 }); CAMSET = { ...CAM_DEFAULTS }; saveCam(); syncCamUI(); });
 function applySwordAtk() { PARTY.nono.atk = 11 + SWORDS[swordStage()][1]; }
 applySwordAtk();
 // 本編 swordIcon の描画ロジックを Canvas に移植（8x16 ドットで剣を描く）
@@ -4627,6 +4738,7 @@ async function startRivalBattle(name) {
   el.style.display = 'block'; el.style.opacity = '0';
   requestAnimationFrame(() => { el.style.opacity = '1'; });
   bMsg(name + ' との 勝負が はじまった！');
+  sfx('draw', { vol: 0.65 });
   await bSleep(900);
   await battleLoop();
   await endBattle();
@@ -4670,6 +4782,17 @@ function animate() {
       } else pendT = 0;
     }
     walkPhase += moved / STEP_LENS[dirRow];
+    { // 足音（歩行のコマが切り替わるたびに、地面に合った音を鳴らす）
+      const si = Math.floor(walkPhase);
+      if (si !== lastStepInt) {
+        lastStepInt = si;
+        if (spd > 0.25) {
+          if (area === 'labyrinth') sfx('step_stone', { vol: 0.3 });
+          else if (wadeZ !== null && player.position.z < wadeZ) sfx('step_sand', { vol: 0.28, rate: 0.8 });
+          else sfx(STEP_BY_AREA[area] || 'step_grass', { vol: 0.3 });
+        }
+      }
+    }
     if (spd > 0.25) {
       const col = WALK_SEQ[Math.floor(walkPhase) % 4];
       setFrameC(player, dirRow, col);
