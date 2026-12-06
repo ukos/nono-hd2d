@@ -8,6 +8,7 @@ Shader "NONO/Foliage"
         _BaseColor ("Color", Color) = (1, 1, 1, 1)
         _Cutoff ("Alpha Cutoff", Range(0, 1)) = 0.28
         _Leaf ("Leaf (0=幹, 1=葉)", Range(0, 1)) = 1
+        _Snow ("Snow (0=なし, 1=雪をかぶる)", Range(0, 1)) = 0
         _Cull ("Cull", Float) = 0
     }
     SubShader
@@ -20,7 +21,7 @@ Shader "NONO/Foliage"
         TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseColor;
-            float _Cutoff, _Leaf, _Cull;
+            float _Cutoff, _Leaf, _Cull, _Snow;
         CBUFFER_END
         // 立体的なむら（葉の茂みごとの明暗）
         float Hash3(float3 p) { return frac(sin(dot(p, float3(127.1, 311.7, 74.7))) * 43758.5453); }
@@ -80,8 +81,16 @@ Shader "NONO/Foliage"
                 half3 albedo = tex.rgb * _BaseColor.rgb;
 
                 float3 N = normalize(IN.normalWS) * IS_FRONT_VFACE(face, 1.0, -1.0);
+                float3 N0 = N;
                 // 葉は1枚ごとの向きをならして、まだらな明暗を抑える
                 N = normalize(lerp(N, N * 0.45 + float3(0.0, 0.75, -0.45), _Leaf));
+
+                // 雪：上を向いた面（と葉の上側）に積もる。場所ごとにむらを付け、葉は全体にうっすら霜が付く
+                half clump = smoothstep(0.3, 0.72, Noise3(IN.positionWS * 1.7));
+                half3 snowColor = half3(0.86, 0.90, 1.0);
+                half upward = lerp(N0.y, N0.y * 0.5 + 0.3, _Leaf) + (Noise3(IN.positionWS * 3.1 + 7.0) - 0.5) * 0.55;
+                half cover = _Snow * smoothstep(0.32, 0.62, upward);
+                albedo = lerp(albedo, snowColor, saturate(cover + _Snow * _Leaf * 0.22 * clump));
                 float3 V = GetWorldSpaceNormalizeViewDir(IN.positionWS);
 
                 Light sun = GetMainLight(TransformWorldToShadowCoord(IN.positionWS));
@@ -96,9 +105,8 @@ Shader "NONO/Foliage"
                             + SampleSH(N) * 0.85
                             + half3(0.16, 0.16, 0.19) * front;
                 // 茂みの塊ごとに明暗を付けて奥行きを出す。明るい塊は夕日の色を少し帯びる
-                half clump = smoothstep(0.3, 0.72, Noise3(IN.positionWS * 1.7));
                 half3 shade = lerp(half3(0.55, 0.60, 0.70), half3(1.28, 1.14, 0.90), clump);
-                half3 color = albedo * light * lerp(1.0, shade, _Leaf);
+                half3 color = albedo * light * lerp(1.0, shade, _Leaf * (1.0 - 0.5 * _Snow));
 
                 // 逆光で葉が透ける
                 half back = pow(saturate(dot(-V, sun.direction) * 0.5 + 0.5), 3.0);

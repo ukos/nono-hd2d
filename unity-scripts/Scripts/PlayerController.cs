@@ -33,6 +33,7 @@ public class PlayerController : MonoBehaviour
         Vector2 input = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
         if (joystick != null && joystick.InputVector.sqrMagnitude > input.sqrMagnitude)
             input = joystick.InputVector;
+        if (RegionTransition.Busy) input = Vector2.zero;
         input = Vector2.ClampMagnitude(input, 1f);
         MoveInput = input;
 

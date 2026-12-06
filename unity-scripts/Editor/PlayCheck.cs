@@ -113,8 +113,77 @@ public static class PlayCheck
 
     const BindingFlags Private = BindingFlags.NonPublic | BindingFlags.Instance;
 
+    // 地方の切り替え：湖畔の東端から白嶺へ、白嶺の西端から湖畔へ、歩いて往復する
+    static IEnumerator Trip()
+    {
+        PlayerController player = null; VirtualJoystick stick = null; CharacterController cc = null;
+        var velocity = typeof(PlayerController).GetField("velocity", Private);
+        var input = typeof(VirtualJoystick).GetProperty("InputVector");
+        void Refind()
+        {
+            player = UnityEngine.Object.FindFirstObjectByType<PlayerController>();
+            stick = UnityEngine.Object.FindFirstObjectByType<VirtualJoystick>(FindObjectsInactive.Include);
+            cc = player.GetComponent<CharacterController>();
+        }
+        void Push(Vector2 v) => input.SetValue(stick, v);
+        void Warp(float x, float z)
+        {
+            cc.enabled = false;
+            player.transform.position = new Vector3(x, 0f, z);
+            cc.enabled = true;
+            velocity.SetValue(player, Vector2.zero);
+            Physics.SyncTransforms();
+        }
+        IEnumerator Walk(Vector2 dir, string target, string label)
+        {
+            string before = RegionTransition.CurrentScene;
+            var b = player.transform.position;
+            int n = 0;
+            while (n++ < 3000 && !(RegionTransition.CurrentScene == target && !RegionTransition.Busy && n > 2))
+            {
+                if (stick != null) Push(dir);
+                yield return null;
+            }
+            // 読み込み直後はプレイヤーとスティックが新しくなる
+            yield return null; yield return null;
+            Refind();
+            Push(Vector2.zero);
+            var a = player.transform.position;
+            Debug.Log($"CHECK trip {label}: {before} ({b.x:F2},{b.z:F2}) -> {RegionTransition.CurrentScene} ({a.x:F2},{a.z:F2}) frames={n} busy={RegionTransition.Busy}");
+        }
+
+        Refind();
+        for (int round = 1; round <= 2; round++)
+        {
+            Warp(13.0f, -0.6f);
+            for (int i = 0; i < 20; i++) yield return null;
+            { var w = Walk(Vector2.right, "Hakurei", $"round{round} lake->hakurei"); while (w.MoveNext()) yield return null; }
+            for (int i = 0; i < 30; i++) yield return null;
+            // 到着後に動けること（東へ少し歩く）と、出現位置が出口の外であること
+            var s0 = player.transform.position; Push(Vector2.right);
+            for (int i = 0; i < 30; i++) yield return null;
+            Push(Vector2.zero);
+            Debug.Log($"CHECK trip walk_after_arrival dx={player.transform.position.x - s0.x:F2} scene={RegionTransition.CurrentScene}");
+            // 東の壁まで歩いて止まること
+            Warp(16.0f, -0.4f); Push(Vector2.right);
+            for (int i = 0; i < 90; i++) yield return null;
+            Push(Vector2.zero);
+            Debug.Log($"CHECK trip hakurei_east_wall x={player.transform.position.x:F2} scene={RegionTransition.CurrentScene}");
+            Warp(-12.5f, -0.4f);
+            for (int i = 0; i < 20; i++) yield return null;
+            { var w = Walk(Vector2.left, "Lakeside", $"round{round} hakurei->lake"); while (w.MoveNext()) yield return null; }
+            for (int i = 0; i < 30; i++) yield return null;
+        }
+    }
+
     static IEnumerator Scenario()
     {
+        if (Environment.GetEnvironmentVariable("NONO_TRIP") == "1")
+        {
+            var trip = Trip();
+            while (trip.MoveNext()) yield return trip.Current;
+            yield break;
+        }
         var player = UnityEngine.Object.FindFirstObjectByType<PlayerController>();
         var stick = UnityEngine.Object.FindFirstObjectByType<VirtualJoystick>(FindObjectsInactive.Include);
         var cc = player.GetComponent<CharacterController>();
@@ -181,7 +250,7 @@ public static class PlayCheck
             {
                 float a = 45f * d * Mathf.Deg2Rad;
                 var from = center + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * (contact + 0.5f);
-                if (Mathf.Abs(from.x) > 15.4f || from.y < -6.1f || from.y > 2.95f) continue;
+                if (Mathf.Abs(from.x) > 15.4f || from.y < -8.5f || from.y > 2.95f) continue;
                 Warp(from.x, from.y);
                 if (Physics.OverlapCapsule(new Vector3(from.x, 0.32f, from.y), new Vector3(from.x, 0.92f, from.y), cc.radius,
                         ~0, QueryTriggerInteraction.Ignore).Any(h => h != cc)) continue;
@@ -199,6 +268,8 @@ public static class PlayCheck
             }
             Debug.Log($"CHECK collide ({center.x:F2},{center.y:F2}) contact={contact:F3} closest={worst:F3} tried={tried} off_ground={gap:F3}");
         }
+
+        if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name != "Lakeside") yield break; // 以降は湖畔専用
 
         // 3) 波紋：草 → 水際 → 草 と歩いて出入りする（瞬間移動ではトリガーの出入りが起きないため）
         Warp(-2.6f, -1.0f);

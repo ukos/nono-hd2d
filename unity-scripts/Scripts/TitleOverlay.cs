@@ -8,7 +8,11 @@ public class TitleOverlay : MonoBehaviour
     CanvasGroup group;
     bool closing;
 
-    void Awake() { group = GetComponent<CanvasGroup>(); }
+    void Awake()
+    {
+        group = GetComponent<CanvasGroup>();
+        if (RegionTransition.HasTransitioned) gameObject.SetActive(false); // 別の地方から戻ってきたとき
+    }
 
     void Update()
     {

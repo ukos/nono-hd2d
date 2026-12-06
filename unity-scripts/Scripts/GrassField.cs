@@ -19,8 +19,13 @@ public static class Meadow
     static float Noise(float x, float z) => Mathf.PerlinNoise(x, z) - 0.5f;
 
     // 地面の高さ。水際の手前では 0 にならして、湖岸の形を崩さない。
+    // 雪原の地形（白嶺の雪山）。RegionArrival がシーンの読み込み時に切り替える
+    public static bool Snow;
+
     public static float Height(float x, float z)
     {
+        if (Snow)
+            return (Noise(x * 0.16f + 31.7f, z * 0.2f + 17.3f) * 0.9f + Noise(x * 0.5f + 5.1f, z * 0.55f + 9.7f) * 0.22f) * 0.9f;
         float fade = Mathf.SmoothStep(0f, 1f, (Shore.GrassEdge(x) - 0.2f - z) / 1.8f);
         if (fade <= 0f) return 0f;
         return (Noise(x * 0.19f + 107.3f, z * 0.26f + 103.1f) * 0.85f + Noise(x * 0.55f + 121f, z * 0.6f + 111f) * 0.2f) * fade;

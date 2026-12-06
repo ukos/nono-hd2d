@@ -62,6 +62,14 @@ public class SpriteFrameAnimator : MonoBehaviour
             }
     }
 
+    // 地方の切り替え直後など、向きを指定する（行：0=南 1=南東 2=東 … 6=西）
+    public void Face(int row)
+    {
+        dirRow = pendRow = Mathf.Clamp(row, 0, rows - 1);
+        pendTime = 0f;
+        if (frames != null) Show(dirRow, 1, 0f);
+    }
+
     // PlayerController から毎フレーム呼ぶ。velocity は XZ 平面（x=右、y=奥）、moved は実移動距離。
     public void Tick(Vector2 velocity, float moved, float dt)
     {

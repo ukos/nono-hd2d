@@ -86,6 +86,40 @@ Editor/
 
 以下は手作業で組み立てる場合の手順。
 
+## 地方を1つ足す手順（フェーズ2、2026-12-06）
+
+地方は **1シーン1地方**。端の出口（Trigger）に入ると暗転して隣のシーンを読み込み、出口に決めた位置へ置く。
+地方の中身は `Editor/RegionData.cs` のデータ（`RegionDef`）から、共通ビルダー `Editor/BuildRegionScene.cs` が作る。
+湖畔（`Lakeside`）だけは湖と夕日の専用景観なので `BuildLakesideScene` が作る（lite の `custom:'lake'` に相当）。
+
+1. **データを足す**：`RegionDefs` に `RegionDef` を1つ足し、`All` に入れる。
+   - 歩ける範囲（minX/maxX/minZ/maxZ）、霧、環境光、背景色、露出、出現位置
+   - `exits`：端（west/east）・出口の位置・行き先シーン名・行き先での出現位置と向き（2=東向き、6=西向き）。まだ無い地方へは `toScene = null`（壁のまま）
+   - `npcs`：シート（3列×3行）・高さ・位置。クロガネと同じ静止スプライト
+   - `scatter`：置物（pine / rock / frost / forest）の数・乱数の種・範囲・大きさ
+   - lite の座標は `x - centerX`、`z` は符号を反転して写す
+2. **素材を置く**：地面の画像は `Assets/ThirdParty/<名前>/`、遠景は `Assets/Art/Env/`、NPC は `Assets/Art/Sprites/`。ライセンスと出典を記録する（Asset Store の原本は公開リポジトリに入れない）
+3. **相手側の出口**：隣の地方の `exits` に、こちらへ来る出口を足す（双方向）
+4. **ビルド**：メニュー **NONO > Build Region Scenes**（バッチは `-executeMethod BuildRegionScene.Run`）。続けて `BuildLakesideScene.Run` で既存地方の出口も更新し、`BuildWebGL.Run`（シーン一覧は `RegionDefs.All` から作る）
+5. **確認**：`CaptureScreenshot`（環境変数 `NONO_SCENE`、`NONO_AT="x,z"`。画面内の三角形数も出る）、`PlayCheck`（`NONO_SCENE=Assets/Scenes/X.unity`で8方向・当たり判定、`NONO_TRIP=1` で地方の往復）、実ブラウザでの往復は `Tools/web_trip_check.mjs`
+
+注意：
+- `MonoBehaviour` は**ファイル名とクラス名を一致**させる（`Region.cs` に複数入れると、シーンに保存したとき「スクリプトが見つからない」になる）
+- 雪の地方は `Meadow.Snow`（地形の式）と `SceneryModels.Snow`（木・岩・草を `NONO/Foliage` の `_Snow` で雪かぶりにする）で切り替える。他の地形の地方は、同様に `Meadow.Height` の式とマテリアルを足す
+- 遠景の写真は `Tools/make_snow_backdrop.py` のように、写真から空と稜線を検出して色を整える
+
+### 実績：白嶺の雪山（目安。厳密な計測ではなく作業の体感）
+
+| 工程 | 内容 | 所要の目安 |
+|---|---|---|
+| 素材探し | Poly Haven の雪（snow_02）、遠景のパノラマ写真（lago_disola）を選定 | 約0.5時間 |
+| 取り込み・加工 | 雪の画像を取り込み、遠景写真を加工（空の置き換え・稜線検出） | 約1.5時間 |
+| 仕組みづくり（初回のみ） | 地方切り替え、雪のシェーダー、データ駆動ビルダー | 約4時間 |
+| 配置・調整 | 置物、光、霧、NPC、出口、歩ける範囲 | 約1.5時間 |
+| ビルド・検証 | シーン生成、自動歩行、WebGL ビルド、実ブラウザ確認 | 約1時間 |
+
+次の地方は「仕組みづくり」が不要なので、素材が決まっていれば半日以内が目安。
+
 ## 1. プロジェクト作成
 
 1. Unity Hub で新規プロジェクト（3D URP テンプレート、LTS版）

@@ -25,8 +25,8 @@ public static class SceneryModels
             { "BarkPoplar001_ALP", ("Poplar/Poplar_Bark001.png", false, new Color(1.4f, 1.3f, 1.2f)) },
             { "BranchesPoplar001_ALP", ("Poplar/BranchesPoplar001.png", true, new Color(0.85f, 0.98f, 0.72f)) },
             { "BranchesPoplar001_Billboard_ALP", ("Poplar/PoplarTree001_Billboard.png", true, new Color(0.45f, 0.45f, 0.55f)) },
-            { "Tree_1Mat", ("Pine/bark01.png", false, new Color(0.6f, 0.55f, 0.55f)) },
-            { "Tree_0Mat", ("Pine/pine_branch.png", true, new Color(0.55f, 0.6f, 0.62f)) },
+            { "Tree_0Mat", ("Pine/bark01.png", false, new Color(0.6f, 0.55f, 0.55f)) },
+            { "Tree_1Mat", ("Pine/pine_branch.png", true, new Color(0.55f, 0.6f, 0.62f)) },
             { "Material #25", ("Bush/T_Bush01_d.png", true, new Color(1.2f, 1.4f, 1.1f)) },
             { "Material #26", ("Bush/T_Bush02_d.png", true, new Color(0.9f, 1.15f, 0.95f)) },
             { "Material #28", ("Bush/T_Bush04_d.png", true, new Color(0.95f, 1.6f, 1.05f)) },
@@ -49,6 +49,19 @@ public static class SceneryModels
     static readonly HashSet<string> Plants = new HashSet<string>
     {
         "Trunk01", "Branches001", "BarkPoplar001_ALP", "BranchesPoplar001_ALP", "Material #25", "Material #26", "Material #28",
+    };
+
+    // 雪の地方（白嶺の雪山）では、木・岩・草も NONO/Foliage で雪をかぶせる。(雪の量, 色味の上書き)
+    public static bool Snow;
+    static readonly Dictionary<string, (float amount, Color? tint)> SnowLook = new Dictionary<string, (float, Color?)>
+    {
+        { "Tree_0Mat", (0.5f, new Color(1.25f, 1.15f, 1.1f)) },
+        { "Tree_1Mat", (0.9f, new Color(0.8f, 1.15f, 0.95f)) },
+        { "rock_07", (0.85f, null) }, { "rock_09", (0.85f, null) }, { "rock_moss_set_02", (0.85f, new Color(1.5f, 1.4f, 1.3f)) },
+        { "defaultMat", (0.55f, new Color(1.7f, 1.8f, 1.9f)) },
+        { "tree_stump_01", (0.7f, null) }, { "dead_tree_trunk", (0.7f, null) },
+        { "Material #25", (0.8f, null) }, { "Material #26", (0.8f, null) }, { "Material #28", (0.8f, new Color(1.2f, 1.5f, 1.3f)) },
+        { "Trunk01", (0.5f, null) }, { "Branches001", (0.9f, null) }, { "BarkPoplar001_ALP", (0.5f, null) }, { "BranchesPoplar001_ALP", (0.9f, null) },
     };
 
     static readonly Dictionary<string, Material> materials = new Dictionary<string, Material>();
@@ -93,15 +106,19 @@ public static class SceneryModels
 
     static Material MaterialFor(string name)
     {
-        if (materials.TryGetValue(name, out var cached)) return cached;
+        string key = Snow ? name + "@snow" : name;
+        if (materials.TryGetValue(key, out var cached)) return cached;
         if (!Table.TryGetValue(name, out var entry)) throw new System.ArgumentException("未登録のマテリアル名: " + name);
 
-        var m = new Material(Shader.Find(Plants.Contains(name) ? "NONO/Foliage" : "Universal Render Pipeline/Lit"));
-        if (Plants.Contains(name))
+        bool snowy = Snow && SnowLook.TryGetValue(name, out _);
+        var m = new Material(Shader.Find(Plants.Contains(name) || snowy ? "NONO/Foliage" : "Universal Render Pipeline/Lit"));
+        if (Plants.Contains(name) || snowy)
         {
             m.SetFloat("_Leaf", entry.foliage ? 1f : 0f);
             m.SetFloat("_Cutoff", 0f);
             m.SetFloat("_Cull", (float)CullMode.Back);
+            m.SetFloat("_Snow", snowy ? SnowLook[name].amount : 0f);
+            if (snowy && SnowLook[name].tint.HasValue) entry.tint = SnowLook[name].tint.Value;
         }
         m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Root + entry.texture));
         m.SetColor("_BaseColor", entry.tint);
@@ -125,10 +142,10 @@ public static class SceneryModels
         }
         m.enableInstancing = true;
 
-        string path = $"{Gen}/Scenery_{name.Replace(" ", "").Replace("#", "")}.mat";
+        string path = $"{Gen}/Scenery_{key.Replace(" ", "").Replace("#", "").Replace("@", "_")}.mat";
         AssetDatabase.DeleteAsset(path);
         AssetDatabase.CreateAsset(m, path);
-        materials[name] = m;
+        materials[key] = m;
         return m;
     }
 

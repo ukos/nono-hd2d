@@ -15,10 +15,10 @@ using UnityEngine.UI;
 // バッチモード：-executeMethod BuildLakesideScene.Run
 public static class BuildLakesideScene
 {
-    const string ScenePath = "Assets/Scenes/Lakeside.unity";
-    const string Gen = "Assets/Generated";
-    const string Env = "Assets/Art/Env/";
-    const string Sprites = "Assets/Art/Sprites/";
+    internal const string ScenePath = "Assets/Scenes/Lakeside.unity";
+    internal const string Gen = "Assets/Generated";
+    internal const string Env = "Assets/Art/Env/";
+    internal const string Sprites = "Assets/Art/Sprites/";
 
     [MenuItem("NONO/Build Lakeside Scene")]
     public static void Run()
@@ -48,16 +48,17 @@ public static class BuildLakesideScene
         BuildCamera(player.transform);
         BuildPostProcess();
         BuildUI(player.GetComponent<PlayerController>());
+        RegionBuild.AddRegionParts(RegionDefs.Hajimari);
         ConfigurePipelines();
 
         EditorSceneManager.SaveScene(scene, ScenePath);
-        EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+        RegionDefs.RegisterScenes();
         AssetDatabase.SaveAssets();
         Debug.Log($"NONO: Lakeside scene built, scenery triangles = {SceneryModels.Triangles}");
     }
 
     // ---------- 光と霧 ----------
-    static void SetupLighting()
+    internal static void SetupLighting()
     {
         RenderSettings.skybox = null;
         RenderSettings.fog = true;
@@ -88,7 +89,7 @@ public static class BuildLakesideScene
     }
 
     // ---------- 地面 ----------
-    static void BuildGround(Transform parent)
+    internal static void BuildGround(Transform parent)
     {
         var mat = new Material(Shader.Find("NONO/ShoreGround"));
         mat.SetTexture("_GrassMap", Tex(Env + "gtex_grass.png", true, FilterMode.Bilinear));
@@ -103,7 +104,7 @@ public static class BuildLakesideScene
     }
 
     // 草地から水の中へ下っていく一枚の地面。草地には起伏と土の部分があり、境目の線は Shore の式でうねる。
-    static Mesh ShoreMesh()
+    internal static Mesh ShoreMesh()
     {
         const int Columns = 361; // x は -45〜45 を 0.25m 刻み
         const int Field = 48;    // 草地の奥行き方向の分割
@@ -151,7 +152,7 @@ public static class BuildLakesideScene
         return mesh;
     }
 
-    static void BuildWater(Transform parent)
+    internal static void BuildWater(Transform parent)
     {
         var water = Save(new Material(Shader.Find("NONO/LakeWater")), "Water");
         // 背景の板と同じ画像を映す。泡は模様の画像を使う
@@ -165,7 +166,7 @@ public static class BuildLakesideScene
         MeshObject(parent, "Water", WaterMesh(), water, false, false).transform.position = new Vector3(0f, -0.15f, 0f);
     }
 
-    static Mesh WaterMesh()
+    internal static Mesh WaterMesh()
     {
         var zs = new List<float>();
         // 奥の端は背景の板の位置まで（板は深度を書かないので、向こう側に水があると板の上に描かれる）
@@ -196,14 +197,14 @@ public static class BuildLakesideScene
     // ---------- 遠景 ----------
     // 対岸・山・雲は夕景に調整した写真1枚（Assets/Art/Env/backdrop_evening.jpg、横180度×縦36度）。
     // 水面シェーダーも同じ板の位置を使って映り込みを計算する。
-    const float BackZ = 22f, BackWidth = 55f, BackHeight = 11f, BackBottom = -0.5f, BackCenterX = 6f;
-    const float BackSpan = 130f; // 板の幅。写真より外側は左右反転して続ける
-    static readonly Color BackTint = new Color(0.88f, 0.86f, 0.88f);
+    internal const float BackZ = 22f, BackWidth = 55f, BackHeight = 11f, BackBottom = -0.5f, BackCenterX = 6f;
+    internal const float BackSpan = 130f; // 板の幅。写真より外側は左右反転して続ける
+    internal static readonly Color BackTint = new Color(0.88f, 0.86f, 0.88f);
 
-    static Texture2D BackdropTexture() => Imported(Env + "backdrop_evening.jpg", TextureWrapMode.Mirror, TextureWrapMode.Clamp, 2048, true);
-    static Texture2D FoamTexture() => Imported(Env + "foam_lace.png", TextureWrapMode.Repeat, TextureWrapMode.Repeat, 512, false);
+    internal static Texture2D BackdropTexture() => Imported(Env + "backdrop_evening.jpg", TextureWrapMode.Mirror, TextureWrapMode.Clamp, 2048, true);
+    internal static Texture2D FoamTexture() => Imported(Env + "foam_lace.png", TextureWrapMode.Repeat, TextureWrapMode.Repeat, 512, false);
 
-    static Texture2D Imported(string path, TextureWrapMode u, TextureWrapMode v, int size, bool srgb)
+    internal static Texture2D Imported(string path, TextureWrapMode u, TextureWrapMode v, int size, bool srgb)
     {
         var importer = (TextureImporter)AssetImporter.GetAtPath(path);
         if (importer == null) throw new FileNotFoundException(path);
@@ -220,7 +221,7 @@ public static class BuildLakesideScene
         return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
     }
 
-    static void BuildBackdrop(Transform parent)
+    internal static void BuildBackdrop(Transform parent)
     {
         var mat = Unlit("Backdrop", BackdropTexture(), BackTint, false);
         NoFog(mat);
@@ -242,10 +243,10 @@ public static class BuildLakesideScene
     }
 
     // ---------- 置物（3D モデル）。位置と当たり判定はビルボード版と同じ ----------
-    const string Oak = "Oak/OakBigTree01.fbx", OakMesh = "HQ_OakTree01_LOD3";
-    const string Poplar = "Poplar/PoplarTree001.fbx";
+    internal const string Oak = "Oak/OakBigTree01.fbx", OakMesh = "HQ_OakTree01_LOD3";
+    internal const string Poplar = "Poplar/PoplarTree001.fbx";
 
-    static void BuildFarTrees(Transform parent)
+    internal static void BuildFarTrees(Transform parent)
     {
         var rng = new System.Random(5);
         float Next(float a, float b) => Mathf.Lerp(a, b, (float)rng.NextDouble());
@@ -267,7 +268,7 @@ public static class BuildLakesideScene
                 Next(1.1f, 2.4f), Next(0f, 360f), byWidth: true, shadows: false);
     }
 
-    static void BuildProps(Transform parent)
+    internal static void BuildProps(Transform parent)
     {
         // (x, lite の z, 大きさ, 種類 0=オーク 1=ポプラ)
         var trees = new[]
@@ -363,7 +364,7 @@ public static class BuildLakesideScene
     }
 
     // 手前の見せ場：左に苔むした大岩、右に茂み
-    static void BuildForeground(Transform parent)
+    internal static void BuildForeground(Transform parent)
     {
         const string Moss = "Rock/rock_moss_set_02_1k.fbx";
         var rocks = new Vector3(-4.0f, 0f, -1.2f);
@@ -384,7 +385,7 @@ public static class BuildLakesideScene
     }
 
     // 砂地の小石。1個20面の不ぞろいな石をまとめて1枚のメッシュにする
-    static void BuildPebbles(Transform parent)
+    internal static void BuildPebbles(Transform parent)
     {
         float t = (1f + Mathf.Sqrt(5f)) / 2f;
         var ico = new[]
@@ -436,7 +437,7 @@ public static class BuildLakesideScene
         MeshObject(parent, "Pebbles", mesh, mat, false, true);
     }
 
-    static Texture2D LinearTex(string path)
+    internal static Texture2D LinearTex(string path)
     {
         var importer = (TextureImporter)AssetImporter.GetAtPath(path);
         if (importer == null) throw new FileNotFoundException(path);
@@ -449,13 +450,13 @@ public static class BuildLakesideScene
         return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
     }
 
-    static void BuildBounds(Transform parent)
+    internal static void BuildBounds(Transform parent)
     {
-        // 歩ける範囲：x ±15.5、z -6.2〜3.05（CharacterController の半径ぶん外側に壁を置く）
-        Wall(parent, new Vector3(-16.3f, 1f, -1.5f), new Vector3(1f, 2f, 14f));
-        Wall(parent, new Vector3(16.3f, 1f, -1.5f), new Vector3(1f, 2f, 14f));
+        // 歩ける範囲：x ±15.5、z -8.6〜3.05（CharacterController の半径ぶん外側に壁を置く）
+        Wall(parent, new Vector3(-16.3f, 1f, -2.2f), new Vector3(1f, 2f, 15.4f));
+        Wall(parent, new Vector3(16.3f, 1f, -2.2f), new Vector3(1f, 2f, 15.4f));
         Wall(parent, new Vector3(0f, 1f, 3.85f), new Vector3(34f, 2f, 1f));
-        Wall(parent, new Vector3(0f, 1f, -7.0f), new Vector3(34f, 2f, 1f));
+        Wall(parent, new Vector3(0f, 1f, -9.4f), new Vector3(34f, 2f, 1f));
 
         var shallow = new GameObject("ShallowWater") { tag = "ShallowWater" };
         shallow.transform.SetParent(parent);
@@ -465,7 +466,7 @@ public static class BuildLakesideScene
         box.size = new Vector3(34f, 1f, 2f); // z 2.05 より奥が浅瀬
     }
 
-    static void BuildFireflies()
+    internal static void BuildFireflies()
     {
         var mat = Additive("Firefly", Tex(Env + "glow_dot.png", false, FilterMode.Bilinear), Color.white);
         var root = new GameObject("Fireflies");
@@ -485,10 +486,11 @@ public static class BuildLakesideScene
     }
 
     // ---------- キャラクター ----------
-    static GameObject BuildPlayer()
+    internal static GameObject BuildPlayer(Vector3? spawn = null)
     {
         var player = new GameObject("Player");
-        player.transform.position = new Vector3(0f, 0f, -0.6f);
+        player.transform.position = spawn ?? new Vector3(0f, 0f, -0.6f);
+        player.AddComponent<RegionTraveler>();
         var cc = player.AddComponent<CharacterController>();
         cc.radius = 0.3f;
         cc.height = 1.2f;
@@ -515,7 +517,7 @@ public static class BuildLakesideScene
         return player;
     }
 
-    static void BuildRival()
+    internal static void BuildRival()
     {
         var rival = new GameObject("Kurogane");
         rival.transform.position = new Vector3(2.6f, Meadow.Height(2.6f, 0.4f), 0.4f);
@@ -524,12 +526,12 @@ public static class BuildLakesideScene
         Obstacle(rival.transform, rival.transform.position, 0.3f);
     }
 
-    static void Character(Transform parent, string sheetPath, int rows, float height, float idleFps)
+    internal static void Character(Transform parent, string sheetPath, int rows, float height, float idleFps, Color? tint = null)
     {
         var visual = new GameObject("Visual");
         visual.transform.SetParent(parent, false);
         var sr = visual.AddComponent<SpriteRenderer>();
-        sr.color = new Color(0.93f, 0.86f, 0.9f); // 夕景に馴染ませる色味
+        sr.color = tint ?? new Color(0.93f, 0.86f, 0.9f); // 夕景に馴染ませる色味
         visual.AddComponent<CylindricalBillboard>();
         var anim = visual.AddComponent<SpriteFrameAnimator>();
         var sheet = AssetDatabase.LoadAssetAtPath<Texture2D>(sheetPath);
@@ -548,12 +550,12 @@ public static class BuildLakesideScene
     }
 
     // ---------- カメラとポストプロセス ----------
-    static void BuildCamera(Transform target)
+    internal static void BuildCamera(Transform target, Color? background = null)
     {
         var go = new GameObject("Main Camera") { tag = "MainCamera" };
         var cam = go.AddComponent<Camera>();
         cam.clearFlags = CameraClearFlags.SolidColor;
-        cam.backgroundColor = Hex(0x666f9f); // 背景写真の上端の色
+        cam.backgroundColor = background ?? Hex(0x666f9f); // 背景写真の上端の色
         cam.fieldOfView = 36f;
         cam.nearClipPlane = 0.1f;
         cam.farClipPlane = 200f;
@@ -570,9 +572,9 @@ public static class BuildLakesideScene
         go.transform.LookAt(new Vector3(f.x, 2.0f, f.z + 1.6f));
     }
 
-    static void BuildPostProcess()
+    internal static void BuildPostProcess(float exposure = 0.55f, string name = "LakesideVolume")
     {
-        string path = Gen + "/LakesideVolume.asset";
+        string path = Gen + "/" + name + ".asset";
         AssetDatabase.DeleteAsset(path);
         var profile = ScriptableObject.CreateInstance<VolumeProfile>();
         AssetDatabase.CreateAsset(profile, path);
@@ -583,7 +585,7 @@ public static class BuildLakesideScene
         bloom.scatter.Override(0.6f);
         AddEffect<Tonemapping>(profile).mode.Override(TonemappingMode.ACES);
         var grade = AddEffect<ColorAdjustments>(profile);
-        grade.postExposure.Override(0.55f);
+        grade.postExposure.Override(exposure);
         var vignette = AddEffect<Vignette>(profile);
         vignette.intensity.Override(0.2f);
         vignette.smoothness.Override(0.5f);
@@ -595,7 +597,7 @@ public static class BuildLakesideScene
         volume.sharedProfile = profile;
     }
 
-    static T AddEffect<T>(VolumeProfile profile) where T : VolumeComponent
+    internal static T AddEffect<T>(VolumeProfile profile) where T : VolumeComponent
     {
         var c = profile.Add<T>();
         c.name = typeof(T).Name;
@@ -604,7 +606,7 @@ public static class BuildLakesideScene
     }
 
     // ---------- UI（タッチ用スティックとタイトル） ----------
-    static void BuildUI(PlayerController player)
+    internal static void BuildUI(PlayerController player, bool withTitle = true)
     {
         var canvasGo = new GameObject("Canvas");
         var canvas = canvasGo.AddComponent<Canvas>();
@@ -631,6 +633,7 @@ public static class BuildLakesideScene
         Set(stick, "knob", p => p.objectReferenceValue = knob);
         Set(player, "joystick", p => p.objectReferenceValue = stick);
 
+        if (!withTitle) return;
         var title = SolidBackground(canvasGo.transform, "Title", Hex(0x03153D));
         title.anchorMin = Vector2.zero;
         title.anchorMax = Vector2.one;
@@ -644,7 +647,7 @@ public static class BuildLakesideScene
         hint.sizeDelta = new Vector2(500f, 40f);
     }
 
-    static RectTransform UIImage(Transform parent, string name, Sprite sprite, Color color, Vector2 size)
+    internal static RectTransform UIImage(Transform parent, string name, Sprite sprite, Color color, Vector2 size)
     {
         var go = new GameObject(name, typeof(RectTransform));
         go.transform.SetParent(parent, false);
@@ -657,7 +660,7 @@ public static class BuildLakesideScene
     }
 
     // 単色の背景。UI の色指定は暗い色が丸められてロゴの地色とずれるため、画像で塗る
-    static RectTransform SolidBackground(Transform parent, string name, Color color)
+    internal static RectTransform SolidBackground(Transform parent, string name, Color color)
     {
         var tex = new Texture2D(4, 4, TextureFormat.RGBA32, false);
         for (int y = 0; y < 4; y++)
@@ -674,7 +677,7 @@ public static class BuildLakesideScene
     }
 
     // 正方形のロゴを、画面の下端の案内を除いた範囲へ全体が収まる大きさで置く
-    static void Logo(Transform parent)
+    internal static void Logo(Transform parent)
     {
         var area = (RectTransform)new GameObject("LogoArea", typeof(RectTransform)).transform;
         area.SetParent(parent, false);
@@ -701,7 +704,7 @@ public static class BuildLakesideScene
         fit.aspectRatio = 1f;
     }
 
-    static RectTransform Label(Transform parent, string text, int size, Vector2 pos)
+    internal static RectTransform Label(Transform parent, string text, int size, Vector2 pos)
     {
         var go = new GameObject("Label", typeof(RectTransform));
         go.transform.SetParent(parent, false);
@@ -719,7 +722,7 @@ public static class BuildLakesideScene
     }
 
     // ---------- URP 設定 ----------
-    static void ConfigurePipelines()
+    internal static void ConfigurePipelines()
     {
         foreach (var guid in AssetDatabase.FindAssets("t:UniversalRenderPipelineAsset", new[] { "Assets/Settings" }))
         {
@@ -731,11 +734,11 @@ public static class BuildLakesideScene
     }
 
     // ---------- 部品 ----------
-    static Vector3 V(float x, float y, float z) => new Vector3(x, y, z);
-    static Color Hex(int rgb) => new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
-    static Color WithAlpha(Color c, float a) { c.a = a; return c; }
+    internal static Vector3 V(float x, float y, float z) => new Vector3(x, y, z);
+    internal static Color Hex(int rgb) => new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
+    internal static Color WithAlpha(Color c, float a) { c.a = a; return c; }
 
-    static Texture2D Tex(string path, bool repeat, FilterMode filter)
+    internal static Texture2D Tex(string path, bool repeat, FilterMode filter)
     {
         var importer = (TextureImporter)AssetImporter.GetAtPath(path);
         if (importer == null) throw new FileNotFoundException(path);
@@ -752,7 +755,7 @@ public static class BuildLakesideScene
         return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
     }
 
-    static Texture2D SavePng(Texture2D tex, string name, bool repeat)
+    internal static Texture2D SavePng(Texture2D tex, string name, bool repeat)
     {
         string path = $"{Gen}/{name}.png";
         tex.Apply();
@@ -762,7 +765,7 @@ public static class BuildLakesideScene
         return Tex(path, repeat, FilterMode.Bilinear);
     }
 
-    static Sprite SpriteFromPng(Texture2D tex)
+    internal static Sprite SpriteFromPng(Texture2D tex)
     {
         string path = AssetDatabase.GetAssetPath(tex);
         var importer = (TextureImporter)AssetImporter.GetAtPath(path);
@@ -772,7 +775,7 @@ public static class BuildLakesideScene
         return AssetDatabase.LoadAssetAtPath<Sprite>(path);
     }
 
-    static Texture2D FadedStrip(string source)
+    internal static Texture2D FadedStrip(string source)
     {
         var src = new Texture2D(2, 2);
         src.LoadImage(File.ReadAllBytes(source));
@@ -797,7 +800,7 @@ public static class BuildLakesideScene
         return AssetDatabase.LoadAssetAtPath<Texture2D>($"{Gen}/sand_strip.png");
     }
 
-    static Material Save(Material m, string name)
+    internal static Material Save(Material m, string name)
     {
         string path = $"{Gen}/{name}.mat";
         var existing = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -814,7 +817,7 @@ public static class BuildLakesideScene
         return m;
     }
 
-    static Material Lit(string name, Texture tex, Color color)
+    internal static Material Lit(string name, Texture tex, Color color)
     {
         var m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
         m.SetTexture("_BaseMap", tex);
@@ -828,7 +831,7 @@ public static class BuildLakesideScene
     }
 
     // アルファで形を抜く両面の板（影も同じ形で落ちる）
-    static Material Cutout(string name, Texture tex)
+    internal static Material Cutout(string name, Texture tex)
     {
         var m = Lit(name, tex, Color.white);
         m.SetFloat("_AlphaClip", 1f);
@@ -840,7 +843,7 @@ public static class BuildLakesideScene
         return m;
     }
 
-    static void MakeTransparent(Material m)
+    internal static void MakeTransparent(Material m)
     {
         m.SetFloat("_Surface", 1f);
         m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
@@ -853,7 +856,7 @@ public static class BuildLakesideScene
         EditorUtility.SetDirty(m);
     }
 
-    static Material Unlit(string name, Texture tex, Color color, bool transparent)
+    internal static Material Unlit(string name, Texture tex, Color color, bool transparent)
     {
         var m = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
         m.SetTexture("_BaseMap", tex);
@@ -865,7 +868,7 @@ public static class BuildLakesideScene
     }
 
     // URP Unlit は霧を受けるので、遠景は霧なし版のシェーダーに差し替える
-    static void NoFog(Material m)
+    internal static void NoFog(Material m)
     {
         var tex = m.GetTexture("_BaseMap");
         var color = m.GetColor("_BaseColor");
@@ -878,7 +881,7 @@ public static class BuildLakesideScene
         EditorUtility.SetDirty(m);
     }
 
-    static Material Additive(string name, Texture tex, Color color)
+    internal static Material Additive(string name, Texture tex, Color color)
     {
         var m = new Material(Shader.Find("NONO/Additive"));
         m.SetTexture("_BaseMap", tex);
@@ -886,8 +889,8 @@ public static class BuildLakesideScene
         return Save(m, name);
     }
 
-    static Material blobCache;
-    static Material BlobMaterial()
+    internal static Material blobCache;
+    internal static Material BlobMaterial()
     {
         if (blobCache != null) return blobCache;
         var tex = new Texture2D(128, 128, TextureFormat.RGBA32, false);
@@ -901,10 +904,10 @@ public static class BuildLakesideScene
         return blobCache;
     }
 
-    static readonly Dictionary<bool, Mesh> quads = new Dictionary<bool, Mesh>();
+    internal static readonly Dictionary<bool, Mesh> quads = new Dictionary<bool, Mesh>();
 
     // bottomPivot=true は下中央が原点、false は中央が原点
-    static Mesh QuadMesh(bool bottomPivot)
+    internal static Mesh QuadMesh(bool bottomPivot)
     {
         string path = $"{Gen}/{(bottomPivot ? "QuadBottom" : "QuadCenter")}.asset";
         var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
@@ -920,7 +923,7 @@ public static class BuildLakesideScene
         return mesh;
     }
 
-    static GameObject MeshObject(Transform parent, string name, Mesh mesh, Material mat, bool castShadow, bool receiveShadow)
+    internal static GameObject MeshObject(Transform parent, string name, Mesh mesh, Material mat, bool castShadow, bool receiveShadow)
     {
         var go = new GameObject(name);
         go.transform.SetParent(parent, false);
@@ -932,7 +935,7 @@ public static class BuildLakesideScene
         return go;
     }
 
-    static GameObject Flat(Transform parent, string name, float w, float d, Vector3 pos, Material mat, bool receiveShadow)
+    internal static GameObject Flat(Transform parent, string name, float w, float d, Vector3 pos, Material mat, bool receiveShadow)
     {
         var go = MeshObject(parent, name, QuadMesh(false), mat, false, receiveShadow);
         go.transform.position = pos;
@@ -942,7 +945,7 @@ public static class BuildLakesideScene
     }
 
     // pos は下辺の中央
-    static GameObject Upright(Transform parent, string name, float w, float h, Vector3 pos, Material mat, bool castShadow)
+    internal static GameObject Upright(Transform parent, string name, float w, float h, Vector3 pos, Material mat, bool castShadow)
     {
         var go = MeshObject(parent, name, QuadMesh(true), mat, castShadow, false);
         go.transform.position = pos;
@@ -950,18 +953,18 @@ public static class BuildLakesideScene
         return go;
     }
 
-    static void Prop(Transform parent, string name, float w, float h, Vector3 pos, Material mat)
+    internal static void Prop(Transform parent, string name, float w, float h, Vector3 pos, Material mat)
     {
         Upright(parent, name, w, h, pos, mat, true);
     }
 
-    static void Blob(Transform parent, float w, Vector3 pos, Material mat, float scale)
+    internal static void Blob(Transform parent, float w, Vector3 pos, Material mat, float scale)
     {
         var go = Flat(parent, "Blob", w * scale, w * 0.45f * scale, new Vector3(pos.x, pos.y + 0.02f, pos.z), mat, false);
         go.transform.SetParent(parent, true);
     }
 
-    static void Obstacle(Transform parent, Vector3 pos, float radius)
+    internal static void Obstacle(Transform parent, Vector3 pos, float radius)
     {
         var go = new GameObject("Obstacle");
         go.transform.position = pos;
@@ -972,7 +975,7 @@ public static class BuildLakesideScene
         c.center = new Vector3(0f, 1f, 0f);
     }
 
-    static void Wall(Transform parent, Vector3 center, Vector3 size)
+    internal static void Wall(Transform parent, Vector3 center, Vector3 size)
     {
         var go = new GameObject("Wall");
         go.transform.SetParent(parent);
@@ -980,7 +983,7 @@ public static class BuildLakesideScene
         go.AddComponent<BoxCollider>().size = size;
     }
 
-    static void Set(Object target, string property, System.Action<SerializedProperty> apply)
+    internal static void Set(Object target, string property, System.Action<SerializedProperty> apply)
     {
         var so = new SerializedObject(target);
         var p = so.FindProperty(property);
@@ -989,7 +992,7 @@ public static class BuildLakesideScene
         so.ApplyModifiedPropertiesWithoutUndo();
     }
 
-    static void AddTag(string tag)
+    internal static void AddTag(string tag)
     {
         var so = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/TagManager.asset")[0]);
         var tags = so.FindProperty("tags");

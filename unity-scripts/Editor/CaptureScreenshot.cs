@@ -13,6 +13,7 @@ public static class CaptureScreenshot
 {
     const string Flag = "NONO.Capture";
     const string Errors = "NONO.CaptureErrors";
+    const string Name = "NONO.CaptureName";
     static int frames;
 
     static CaptureScreenshot()
@@ -24,7 +25,10 @@ public static class CaptureScreenshot
 
     public static void Run()
     {
-        EditorSceneManager.OpenScene("Assets/Scenes/Lakeside.unity");
+        string scene = System.Environment.GetEnvironmentVariable("NONO_SCENE");
+        if (string.IsNullOrEmpty(scene)) scene = "Lakeside";
+        SessionState.SetString(Name, scene.ToLowerInvariant());
+        EditorSceneManager.OpenScene($"Assets/Scenes/{scene}.unity");
         SessionState.SetBool(Flag, true);
         SessionState.SetInt(Errors, 0);
         Application.logMessageReceived += OnLog;
@@ -61,11 +65,43 @@ public static class CaptureScreenshot
     {
         if (!EditorApplication.isPlaying) return;
         EditorApplication.QueuePlayerLoopUpdate();
-        if (++frames < 200) return;
+        ++frames;
+        // NONO_AT="x,z" で nono をその位置へ置いて撮る
+        string at = System.Environment.GetEnvironmentVariable("NONO_AT");
+        if (frames == 3 && !string.IsNullOrEmpty(at))
+        {
+            var xz = at.Split(',');
+            var player = Object.FindFirstObjectByType<PlayerController>();
+            var cc = player.GetComponent<CharacterController>();
+            cc.enabled = false;
+            player.transform.position = new Vector3(float.Parse(xz[0]), 0f, float.Parse(xz[1]));
+            cc.enabled = true;
+            Physics.SyncTransforms();
+        }
+        if (frames < 200) return;
 
-        Capture(1280, 720, "Screenshots/lakeside.png");
-        Capture(590, 1280, "Screenshots/lakeside_portrait.png"); // iPhone 縦持ち相当
+        string name = SessionState.GetString(Name, "lakeside") + (string.IsNullOrEmpty(at) ? "" : "_at");
+        Capture(1280, 720, $"Screenshots/{name}.png");
+        Capture(590, 1280, $"Screenshots/{name}_portrait.png"); // iPhone 縦持ち相当
 
+        // 画面に入っている描画物の三角形数（視錐台に入る MeshRenderer の合計。影は含まない）
+        foreach (var size in new[] { new Vector2(1280, 720), new Vector2(590, 1280) })
+        {
+            var cam = Camera.main;
+            cam.aspect = size.x / size.y;
+            cam.fieldOfView = CameraFollow.FieldOfViewFor(cam.aspect);
+            var planes = GeometryUtility.CalculateFrustumPlanes(cam);
+            long tris = 0;
+            foreach (var mr in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+            {
+                if (!mr.enabled || !mr.gameObject.activeInHierarchy || !GeometryUtility.TestPlanesAABB(planes, mr.bounds)) continue;
+                var mf = mr.GetComponent<MeshFilter>();
+                if (mf == null || mf.sharedMesh == null) continue;
+                for (int i = 0; i < mf.sharedMesh.subMeshCount; i++) tris += mf.sharedMesh.GetIndexCount(i) / 3;
+            }
+            Debug.Log($"NONO: visible triangles {size.x}x{size.y} = {tris}");
+            cam.ResetAspect();
+        }
         int errors = SessionState.GetInt(Errors, 0);
         Debug.Log($"NONO: screenshot saved, runtime errors = {errors}");
         SessionState.SetBool(Flag, false);
