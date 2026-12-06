@@ -272,9 +272,9 @@ public static class BuildLakesideScene
         // (x, lite の z, 大きさ, 種類 0=オーク 1=ポプラ)
         var trees = new[]
         {
-            new Vector4(-6.2f, -1.0f, 1.3f, 0), new Vector4(-11.5f, 1.0f, 1.1f, 1), new Vector4(8.6f, 1.6f, 1.5f, 0),
+            new Vector4(-11.5f, 1.0f, 1.1f, 1), new Vector4(8.6f, 1.6f, 1.5f, 0),
             new Vector4(13.2f, -0.6f, 1.18f, 1), new Vector4(-10.8f, 3.8f, 1.0f, 0), new Vector4(11.8f, 3.6f, 1.07f, 0),
-            new Vector4(-14.4f, -1.5f, 1.2f, 0), new Vector4(-9.0f, -1.6f, 1.05f, 1), new Vector4(5.4f, -1.7f, 0.95f, 1),
+            new Vector4(-14.4f, -1.5f, 1.2f, 0), new Vector4(-9.0f, -1.6f, 1.05f, 1), new Vector4(4.5f, -2.05f, 0.95f, 1),
             new Vector4(10.8f, -1.5f, 1.05f, 0), new Vector4(-14.6f, 3.8f, 1.1f, 0), new Vector4(15.0f, 3.0f, 1.15f, 1),
         };
         var rng = new System.Random(11);
@@ -285,6 +285,15 @@ public static class BuildLakesideScene
             if (t.w < 0.5f) SceneryModels.Place(parent, Oak, OakMesh, pos, 2.65f * t.z * 1.15f, Next(0f, 360f), clearBelow: 1.9f, denseLeaves: true);
             else SceneryModels.Place(parent, Poplar, "PoplarTree001_LOD2", pos, 2.65f * t.z * 1.5f, Next(0f, 360f), denseLeaves: true);
             Obstacle(parent, pos, 0.3f * t.z + 0.08f);
+        }
+
+        // 大きなオーク（左右に1本ずつ）。下枝を高めに払い、岸を歩く nono が葉に隠れないようにする
+        // (x, z, 高さ, 向き)
+        foreach (var big in new[] { new Vector4(-5.8f, 1.2f, 5.8f, 200f), new Vector4(6.7f, 0.4f, 5.4f, 40f) })
+        {
+            var pos = new Vector3(big.x, 0f, big.y);
+            SceneryModels.Place(parent, Oak, OakMesh, pos, big.z, big.w, clearBelow: 2.3f, denseLeaves: true);
+            Obstacle(parent, pos, 0.5f);
         }
 
         // 岸の岩

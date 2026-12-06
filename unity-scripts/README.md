@@ -77,6 +77,11 @@ Editor/
 - 作り方：Poly Haven から tonemapped JPG を取得して `python -I Tools/make_art.py bell_park_pier.jpg <プロジェクト>/Assets/Art/Env`（numpy と Pillow が必要）
 - `LakeWater.shader` は背景の板と同じ画像を映す。`far_mountains.jpg` は使わなくなった
 
+**木の陰影と大木（2026-12-06 追加）**
+
+- `Shaders/Foliage.shader`：木と茂み用。夕日が奥から当たっても手前側が黒くつぶれないように光を回り込ませ、葉は逆光で透け、塊ごとに明暗が付く
+- 左右に大きなオークを1本ずつ配置（下枝は高めに払う）
+
 **動作確認**：`-executeMethod PlayCheck.Run`（`-quit` は付けない）で、8方向・歩幅・当たり判定・波紋を数値でログに出し、置物に接触した画像を `Screenshots/check/` に保存する。
 
 以下は手作業で組み立てる場合の手順。

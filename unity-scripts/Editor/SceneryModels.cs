@@ -20,16 +20,16 @@ public static class SceneryModels
     static readonly Dictionary<string, (string texture, bool foliage, Color tint)> Table =
         new Dictionary<string, (string, bool, Color)>
         {
-            { "Trunk01", ("Oak/barkOak001.png", false, new Color(1.25f, 1.15f, 1.1f)) },
-            { "Branches001", ("Oak/BranchesOak001.png", true, new Color(2.1f, 1.9f, 1.5f)) },
-            { "BarkPoplar001_ALP", ("Poplar/Poplar_Bark001.png", false, Color.white) },
-            { "BranchesPoplar001_ALP", ("Poplar/BranchesPoplar001.png", true, new Color(1.15f, 1.05f, 0.9f)) },
+            { "Trunk01", ("Oak/barkOak001.png", false, new Color(1.75f, 1.6f, 1.45f)) },
+            { "Branches001", ("Oak/BranchesOak001.png", true, new Color(1.5f, 1.65f, 1.15f)) },
+            { "BarkPoplar001_ALP", ("Poplar/Poplar_Bark001.png", false, new Color(1.4f, 1.3f, 1.2f)) },
+            { "BranchesPoplar001_ALP", ("Poplar/BranchesPoplar001.png", true, new Color(0.85f, 0.98f, 0.72f)) },
             { "BranchesPoplar001_Billboard_ALP", ("Poplar/PoplarTree001_Billboard.png", true, new Color(0.45f, 0.45f, 0.55f)) },
             { "Tree_1Mat", ("Pine/bark01.png", false, new Color(0.6f, 0.55f, 0.55f)) },
             { "Tree_0Mat", ("Pine/pine_branch.png", true, new Color(0.55f, 0.6f, 0.62f)) },
-            { "Material #25", ("Bush/T_Bush01_d.png", true, new Color(1.5f, 1.45f, 1.2f)) },
-            { "Material #26", ("Bush/T_Bush02_d.png", true, new Color(1.15f, 1.15f, 1.0f)) },
-            { "Material #28", ("Bush/T_Bush04_d.png", true, new Color(1.1f, 1.8f, 1.15f)) },
+            { "Material #25", ("Bush/T_Bush01_d.png", true, new Color(1.2f, 1.4f, 1.1f)) },
+            { "Material #26", ("Bush/T_Bush02_d.png", true, new Color(0.9f, 1.15f, 0.95f)) },
+            { "Material #28", ("Bush/T_Bush04_d.png", true, new Color(0.95f, 1.6f, 1.05f)) },
             { "defaultMat", ("Reeds/VL1X8_002.png", true, new Color(1.2f, 1.15f, 0.9f)) },
             { "rock_07", ("Rock/rock_07_diff_1k.jpg", false, new Color(1.5f, 1.4f, 1.35f)) },
             { "rock_09", ("Rock/rock_09_diff_1k.jpg", false, new Color(1.7f, 1.6f, 1.55f)) },
@@ -43,6 +43,12 @@ public static class SceneryModels
     {
         { "rock_07", "Rock/rock_07_nor_gl_1k.jpg" },
         { "rock_moss_set_02", "Rock/rock_moss_set_02_nor_gl_1k.jpg" },
+    };
+
+    // 木と茂みは NONO/Foliage（裏から当たる夕日でもつぶれない陰影）を使う
+    static readonly HashSet<string> Plants = new HashSet<string>
+    {
+        "Trunk01", "Branches001", "BarkPoplar001_ALP", "BranchesPoplar001_ALP", "Material #25", "Material #26", "Material #28",
     };
 
     static readonly Dictionary<string, Material> materials = new Dictionary<string, Material>();
@@ -90,7 +96,13 @@ public static class SceneryModels
         if (materials.TryGetValue(name, out var cached)) return cached;
         if (!Table.TryGetValue(name, out var entry)) throw new System.ArgumentException("未登録のマテリアル名: " + name);
 
-        var m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+        var m = new Material(Shader.Find(Plants.Contains(name) ? "NONO/Foliage" : "Universal Render Pipeline/Lit"));
+        if (Plants.Contains(name))
+        {
+            m.SetFloat("_Leaf", entry.foliage ? 1f : 0f);
+            m.SetFloat("_Cutoff", 0f);
+            m.SetFloat("_Cull", (float)CullMode.Back);
+        }
         m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Root + entry.texture));
         m.SetColor("_BaseColor", entry.tint);
         m.SetFloat("_Smoothness", 0f);
@@ -167,7 +179,7 @@ public static class SceneryModels
         }
         if (clearBelow > 0f)
         {
-            sharedMesh = TrimLowBranches(sharedMesh, child.transform, pos, clearBelow, mr.sharedMaterials);
+            sharedMesh = TrimLowBranches(sharedMesh, child.transform, pos, clearBelow, mr.sharedMaterials, size);
             child.GetComponent<MeshFilter>().sharedMesh = sharedMesh;
         }
 
@@ -176,9 +188,9 @@ public static class SceneryModels
     }
 
     // 枝を払ったあと宙に浮いた葉を消す：払った高さの近くで、残った枝から離れている葉の面を捨てる
-    static void RemoveFloatingLeaves(Mesh mesh, Transform t, float below, Material[] mats)
+    static void RemoveFloatingLeaves(Mesh mesh, Transform t, float below, Material[] mats, float size)
     {
-        const float Reach = 0.3f;
+        float Reach = 0.3f * Mathf.Max(1f, size / 3.8f);
         var vertices = mesh.vertices;
         bool Foliage(int s) => mats[Mathf.Min(s, mats.Length - 1)].IsKeywordEnabled("_ALPHATEST_ON");
         Vector3 Centre(int[] tri, int i) => t.TransformPoint((vertices[tri[i]] + vertices[tri[i + 1]] + vertices[tri[i + 2]]) / 3f);
@@ -329,7 +341,7 @@ public static class SceneryModels
     const float TrunkKeep = 0.45f; // 幹として残す半径[m]
 
     // 下枝払い：幹の周り以外で height より低い面を削った複製を作る（キャラに葉が被さらないように）
-    static Mesh TrimLowBranches(Mesh source, Transform t, Vector3 foot, float height, Material[] mats)
+    static Mesh TrimLowBranches(Mesh source, Transform t, Vector3 foot, float height, Material[] mats, float size)
     {
         var mesh = Object.Instantiate(source);
         var vertices = mesh.vertices;
@@ -337,6 +349,7 @@ public static class SceneryModels
         {
             var triangles = mesh.GetTriangles(s);
             float keep = mats[Mathf.Min(s, mats.Length - 1)].IsKeywordEnabled("_ALPHATEST_ON") ? TrunkKeep : 0.28f;
+            keep *= Mathf.Max(1f, size / 3.8f);
             var kept = new List<int>(triangles.Length);
             for (int i = 0; i < triangles.Length; i += 3)
             {
@@ -346,7 +359,7 @@ public static class SceneryModels
             }
             mesh.SetTriangles(kept, s);
         }
-        RemoveFloatingLeaves(mesh, t, foot.y + height + 0.9f, mats);
+        RemoveFloatingLeaves(mesh, t, foot.y + height + 0.9f, mats, size);
         Save(mesh, "Trimmed", foot);
         return mesh;
     }
