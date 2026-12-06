@@ -35,7 +35,9 @@ public static class BuildLakesideScene
         var root = new GameObject("Environment").transform;
         BuildGround(root);
         BuildWater(root);
+        BackdropFile = "backdrop_lake_dawn.jpg"; // 夜明けの湖（assets-src/lake-dawn-backdrop.jpg が正本）
         BuildBackdrop(root);
+        BackdropFile = "backdrop_evening.jpg";
         BuildProps(root);
         BuildForeground(root);
         BuildPebbles(root);
@@ -44,6 +46,7 @@ public static class BuildLakesideScene
 
         var player = BuildPlayer();
         AddRegionLabel("はじまりの野");
+        AddBgm("rg_hajimari");
         Set(Object.FindFirstObjectByType<GrassField>(), "walker", p => p.objectReferenceValue = player.transform);
         BuildRival();
         BuildCamera(player.transform);
@@ -489,6 +492,23 @@ public static class BuildLakesideScene
 
     // ---------- キャラクター ----------
     // 画面左上の地方名
+    // 曲（Resources/BGM の ogg）を指定する。取り込み設定は WebGL 向けに小さく（モノラル・Vorbis）
+    internal static void AddBgm(string song)
+    {
+        foreach (var guid in AssetDatabase.FindAssets("t:AudioClip", new[] { "Assets/Resources/BGM" }))
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            var imp = (AudioImporter)AssetImporter.GetAtPath(path);
+            var ss = new AudioImporterSampleSettings { loadType = AudioClipLoadType.CompressedInMemory, compressionFormat = AudioCompressionFormat.Vorbis, quality = 0.25f, sampleRateSetting = AudioSampleRateSetting.OverrideSampleRate, sampleRateOverride = 22050 };
+            if (imp.forceToMono && imp.defaultSampleSettings.quality == 0.25f) continue;
+            imp.forceToMono = true; imp.loadInBackground = false; imp.defaultSampleSettings = ss; imp.SetOverrideSampleSettings("WebGL", ss);
+            imp.SaveAndReimport();
+        }
+        var go = new GameObject("BgmSelector");
+        var sel = go.AddComponent<BgmSelector>();
+        Set(sel, "song", p => p.stringValue = song);
+    }
+
     internal static void AddRegionLabel(string label)
     {
         var go = new GameObject("RegionLabel");
@@ -514,7 +534,7 @@ public static class BuildLakesideScene
         var body = new GameObject("Body").transform; // 起伏に合わせて上下する見た目の親
         body.SetParent(player.transform, false);
         body.gameObject.AddComponent<DepthScale>();
-        Character(body, Sprites + "nono_sheet8u.png", 8, 1.18f, 0f);
+        Character(body, Sprites + "nono_sheet8z3.png", 8, 1.18f, 0f);
         Blob(body, 0.75f, player.transform.position, BlobMaterial(), 1f);
 
         // 提灯のような暖色の光（lite の partyLight）
@@ -537,12 +557,15 @@ public static class BuildLakesideScene
         Obstacle(rival.transform, rival.transform.position, 0.3f);
     }
 
+    internal static Material CharacterMaterial() => Save(new Material(Shader.Find("NONO/Character")), "CharacterBlend");
+
     internal static void Character(Transform parent, string sheetPath, int rows, float height, float idleFps, Color? tint = null)
     {
         var visual = new GameObject("Visual");
         visual.transform.SetParent(parent, false);
         var sr = visual.AddComponent<SpriteRenderer>();
         sr.color = tint ?? new Color(0.93f, 0.86f, 0.9f); // 夕景に馴染ませる色味
+        sr.sharedMaterial = CharacterMaterial(); // 背景の光（太陽・影・提灯・霧）を受けてなじませる
         visual.AddComponent<CylindricalBillboard>();
         var anim = visual.AddComponent<SpriteFrameAnimator>();
         var sheet = AssetDatabase.LoadAssetAtPath<Texture2D>(sheetPath);
@@ -651,10 +674,12 @@ public static class BuildLakesideScene
         title.sizeDelta = Vector2.zero;
         title.gameObject.AddComponent<CanvasGroup>();
         title.gameObject.AddComponent<TitleOverlay>();
-        Logo(title);
+        var logo = Logo(title);
         // WebGL の組み込みフォントは日本語を表示できないため、英字にしている
-        var hint = Label(title, "tap or press any key", 22, new Vector2(0f, 30f));
-        hint.anchorMin = hint.anchorMax = new Vector2(0.5f, 0f);
+        // ロゴ画像の絵の下端（画像の下から約26%）の直下に置く
+        var hint = Label(logo, "tap or press any key", 22, new Vector2(0f, -6f));
+        hint.anchorMin = hint.anchorMax = new Vector2(0.5f, 0.258f);
+        hint.pivot = new Vector2(0.5f, 1f);
         hint.sizeDelta = new Vector2(500f, 40f);
     }
 
@@ -688,7 +713,7 @@ public static class BuildLakesideScene
     }
 
     // 正方形のロゴを、画面の下端の案内を除いた範囲へ全体が収まる大きさで置く
-    internal static void Logo(Transform parent)
+    internal static RectTransform Logo(Transform parent)
     {
         var area = (RectTransform)new GameObject("LogoArea", typeof(RectTransform)).transform;
         area.SetParent(parent, false);
@@ -713,6 +738,7 @@ public static class BuildLakesideScene
         var fit = go.AddComponent<AspectRatioFitter>();
         fit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
         fit.aspectRatio = 1f;
+        return (RectTransform)go.transform;
     }
 
     internal static RectTransform Label(Transform parent, string text, int size, Vector2 pos)

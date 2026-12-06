@@ -93,8 +93,10 @@ public class SpriteFrameAnimator : MonoBehaviour
         walkPhase += moved / StepLens[dirRow];
         if (speed > 0.25f)
         {
+            // 南向きだけ：歩行コマの絵が左に振れているため、立ち絵のまま上下に弾ませる（応急処置。絵が直ったら戻す）
             int col = WalkSeq[Mathf.FloorToInt(walkPhase) % WalkSeq.Length];
-            Show(dirRow, col, Mathf.Abs(Mathf.Sin(walkPhase * Mathf.PI)) * BobAmps[dirRow]);
+            float bob = Mathf.Abs(Mathf.Sin(walkPhase * Mathf.PI)) * BobAmps[dirRow];
+            Show(dirRow, col, bob);
         }
         else Show(dirRow, 1, 0f);
     }

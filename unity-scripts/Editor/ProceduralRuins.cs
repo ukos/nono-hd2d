@@ -395,16 +395,17 @@ public static class ProceduralRuins
         return Mathf.Clamp01(1f - Mathf.InverseLerp(0.6f, 1.25f, r)) * (0.36f + bump) * poolScale;
     }
 
-    static Material WaterMat(bool ice, bool water)
+    static Material WaterMat(bool ice, bool water, bool lava = false)
     {
         if (ice && !water) return new Material(Shader.Find("NONO/Ice"));
         var m = new Material(Shader.Find("NONO/Toxic"));
+        if (lava) { m.SetColor("_A", new Color(0.55f, 0.07f, 0.02f)); m.SetColor("_B", new Color(1.0f, 0.62f, 0.12f)); m.SetColor("_Rim", new Color(0.07f, 0.04f, 0.035f)); }
         if (water) { m.SetColor("_A", new Color(0.10f, 0.34f, 0.46f)); m.SetColor("_B", new Color(0.30f, 0.62f, 0.62f)); m.SetFloat("_Fade", 1f); }
         return m;
     }
 
     // 毒の池：窪みの中の水面。水面より高い所は地面が覆い、境目は窪みの縁に自然にできる
-    public static void Pool(Transform parent, string id, Vector2 center, float radius, bool ice = false, bool water = false)
+    public static void Pool(Transform parent, string id, Vector2 center, float radius, bool ice = false, bool water = false, bool lava = false)
     {
         float sum = 0f;
         if (ice) sum = Meadow.Height(center.x, center.y) * 16f;
@@ -427,7 +428,12 @@ public static class ProceduralRuins
         }
         for (int i = 1; i <= seg; i++) mb.t.AddRange(new[] { 0, i + 1, i });
         var mesh = mb.ToMesh(id + "Pool");
-        var mat = BuildLakesideScene.Save(WaterMat(ice, water), id + "Pool");
+        var mat = BuildLakesideScene.Save(WaterMat(ice, water, lava), id + "Pool");
+        if (lava)
+        {
+            var lg = new GameObject("LavaLight"); lg.transform.SetParent(parent, false); lg.transform.position = new Vector3(center.x, y + 0.8f, center.y);
+            var l = lg.AddComponent<Light>(); l.type = LightType.Point; l.color = new Color(1f, 0.45f, 0.15f); l.intensity = 9f; l.range = radius * 3.2f; l.shadows = LightShadows.None;
+        }
         BuildLakesideScene.MeshObject(parent, "ToxicPool", mesh, mat, false, false);
         // 歩けないように縁に障害物の輪（窪みの外側まで）
         for (int i = 0; i < 16; i++)

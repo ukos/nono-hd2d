@@ -36,7 +36,7 @@ public static class BuildWebGL
             new[] { AssetDatabase.LoadAssetAtPath<Texture2D>(icon) }, IconKind.Any);
 
         // 地方のシーンは RegionDefs の順（先頭がはじまりの野）
-        string[] scenes = System.Array.ConvertAll(RegionDefs.All, r => $"Assets/Scenes/{r.scene}.unity");
+        string[] scenes = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Concat(System.Array.ConvertAll(RegionDefs.All, r => $"Assets/Scenes/{r.scene}.unity"), new[] { "Assets/Scenes/Labyrinth.unity" }));
         foreach (string s in scenes)
             if (!File.Exists(s)) Debug.LogWarning($"シーンが見つかりません: {s}（パスを実際の構成に合わせてください）");
 

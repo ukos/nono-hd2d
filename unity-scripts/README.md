@@ -173,3 +173,9 @@ Editor/
 - `Editor/ProceduralRuins.cs`：枯れ木・アーチ・柱・鳥居・宝箱・霧・大樹・吊り橋・ランタン・光の筋などを手続き生成
 - 遠景の背景画像は `Tools/make_*_backdrop.py` で生成。ブラウザ実機テストは `Tools/webtrip3.mjs`（全地方巡回）・`webtrip4.mjs`（足跡）
 - **Asset Store の素材（Altar、Palm など）は公開リポジトリに含めない**。`Assets/ThirdParty/` はローカルのみ。無い場合その props は表示されない
+
+## 2026-12-07 追加
+- 地方：氷河、紅蓮の火山、機械遺跡、大溪谷、霞の竹林、妖怪の里、ジャングル（全16地方）、大迷宮（入るたびに地図が変わる）
+- BGM（著作権切れの曲を含む17曲）：`Tools/bgm/render.py`（`ex.mjs` で lite の SONGS を書き出し）。ogg は Unity の `Assets/Resources/BGM/` に置く
+- 雪・砂のふかふか、砂嵐、キャラ用の光のシェーダー、歩行シート nono_sheet8z3
+- Asset Store の原本（Shrine Pack など）は `Assets/ThirdParty/` に置き、このリポジトリには入れない

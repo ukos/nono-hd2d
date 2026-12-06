@@ -62,7 +62,9 @@ public static class BuildRegionScene
 
         var player = BuildLakesideScene.BuildPlayer(def.spawn);
         BuildLakesideScene.AddRegionLabel(def.label);
+        BuildLakesideScene.AddBgm(def.id == "guren" ? "rg_kouren" : "rg_" + def.id);
         BuildFootprints(def);
+        BuildFluff(def);
         foreach (var npc in def.npcs) BuildNpc(npc);
         BuildLakesideScene.BuildCamera(player.transform, def.background);
         BuildLakesideScene.BuildPostProcess(def.exposure, def.id + "Volume");
@@ -204,7 +206,7 @@ public static class BuildRegionScene
     // ---------- 置物：データの scatter を小道の両側に散らす ----------
     static void BuildScatter(Transform parent, RegionDef def)
     {
-        ProceduralRuins.Reset();
+        ProceduralRuins.Reset(); ProceduralWorld.Reset();
         foreach (var s in def.scatter)
         {
             int before = SceneryModels.Triangles;
@@ -230,7 +232,8 @@ public static class BuildRegionScene
 
     static void BuildProps(Transform parent, RegionDef def)
     {
-        if (def.pool.z > 0f) ProceduralRuins.Pool(parent, def.id, new Vector2(def.pool.x, def.pool.y), def.pool.z, def.poolIce || def.poolWater, def.poolWater);
+        if (def.pool.z > 0f) ProceduralRuins.Pool(parent, def.id, new Vector2(def.pool.x, def.pool.y), def.pool.z, def.poolIce || def.poolWater, def.poolWater, def.poolLava);
+        if (def.river != null && def.river.Length > 1) ProceduralWorld.LavaRiver(parent, def.id, def.river, def.riverWater, def.ford);
         foreach (var p in def.props)
         {
             PlaceOne(parent, def, p.kind, new Vector3(p.pos.x, 0f, p.pos.y), p.size, p.yaw, 0);
@@ -256,10 +259,46 @@ public static class BuildRegionScene
         }
     }
 
+
+    // 立ち絵の住人（河童・天狗・化けギツネ）。kind は "yokaiNpc:kappa" のように名前で渡す
+    static readonly string[] YokaiSprites = { "kappa", "tengu", "kitsune" };
+    static readonly float[] YokaiHeights = { 0.95f, 1.35f, 0.7f };
+    static void YokaiNpc(Transform parent, int which, Vector3 pos, float scale)
+    {
+        int k = Mathf.Clamp(which, 0, 2);
+        string path = "Assets/Art/Sprites/yokai_" + YokaiSprites[k] + ".png";
+        var imp = (TextureImporter)AssetImporter.GetAtPath(path);
+        var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        imp.textureType = TextureImporterType.Sprite; imp.spriteImportMode = SpriteImportMode.Single;
+        imp.mipmapEnabled = false; imp.filterMode = FilterMode.Bilinear; imp.alphaIsTransparency = true;
+        var ts = new TextureImporterSettings(); imp.ReadTextureSettings(ts);
+        ts.spriteAlignment = (int)SpriteAlignment.BottomCenter; ts.spritePixelsPerUnit = tex.height / (YokaiHeights[k] * scale);
+        imp.SetTextureSettings(ts); imp.SaveAndReimport();
+        var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+
+        var go = new GameObject("Yokai_" + YokaiSprites[k]);
+        go.transform.SetParent(parent, false); go.transform.position = pos;
+        var vis = new GameObject("Visual"); vis.transform.SetParent(go.transform, false);
+        var sr = vis.AddComponent<SpriteRenderer>(); sr.sprite = sprite; sr.color = new Color(0.93f, 0.9f, 1f);
+        sr.sharedMaterial = BuildLakesideScene.CharacterMaterial();
+        vis.AddComponent<CylindricalBillboard>();
+        vis.AddComponent<YokaiIdle>();
+        var shadow = new GameObject("Shadow"); shadow.transform.SetParent(vis.transform, false);
+        shadow.AddComponent<MeshFilter>(); shadow.AddComponent<MeshRenderer>();
+        var caster = shadow.AddComponent<SpriteShadowCaster>();
+        BuildLakesideScene.Set(caster, "shadowShader", p => p.objectReferenceValue = Shader.Find("NONO/ShadowOnly"));
+        BuildLakesideScene.Obstacle(parent, pos, 0.35f * scale);
+    }
+
     static void PlaceOne(Transform parent, RegionDef def, string kind, Vector3 pos, float size, float yaw, int pick)
     {
         bool walkable = pos.z > def.minZ - 0.5f && pos.z < def.maxZ + 0.5f && pos.x > def.minX - 0.5f && pos.x < def.maxX + 0.5f;
         bool far = pos.z > def.maxZ + 3f; // 遠景の手前の列
+        if (kind.StartsWith("yokaiNpc:"))
+        {
+            YokaiNpc(parent, System.Array.IndexOf(YokaiSprites, kind.Substring(9)), new Vector3(pos.x, Meadow.Height(pos.x, pos.z), pos.z), size);
+            return;
+        }
         switch (kind)
         {
             case "pine":
@@ -330,12 +369,21 @@ public static class BuildRegionScene
                 break;
             case "torii":
                 {
-                    ProceduralRuins.Place(parent, kind, new Vector3(pos.x, Meadow.Height(pos.x, pos.z), pos.z), size, yaw, pick);
+                    var tp = new Vector3(pos.x, Meadow.Height(pos.x, pos.z), pos.z);
+                    ProceduralWorld.Torii(parent, tp, size, yaw);
                     var q = Quaternion.Euler(0f, yaw, 0f);
-                    foreach (float sx in new[] { -1.1f, 1.1f })
-                        BuildLakesideScene.Obstacle(parent, pos + q * new Vector3(sx * size, 0f, 0f), 0.22f * size);
+                    foreach (float sx in new[] { -2.05f, 2.05f })
+                        BuildLakesideScene.Obstacle(parent, pos + q * new Vector3(sx * size, 0f, 0f), 0.3f * size);
                     break;
                 }
+            case "stoneLantern":
+                ProceduralWorld.StoneLantern(parent, new Vector3(pos.x, Meadow.Height(pos.x, pos.z), pos.z), size, yaw);
+                BuildLakesideScene.Obstacle(parent, pos, 0.22f * size);
+                break;
+            case "paperLantern":
+                ProceduralWorld.PaperLanternPost(parent, new Vector3(pos.x, Meadow.Height(pos.x, pos.z), pos.z), size, yaw);
+                BuildLakesideScene.Obstacle(parent, pos, 0.2f * size);
+                break;
             case "pillar":
                 ProceduralRuins.Place(parent, kind, new Vector3(pos.x, Meadow.Height(pos.x, pos.z), pos.z), size, yaw, pick);
                 break;
@@ -347,6 +395,63 @@ public static class BuildRegionScene
                         BuildLakesideScene.Obstacle(parent, pos + q * new Vector3(sx * size, 0f, 0f), 0.42f * size);
                     break;
                 }
+                        case "crystal":
+                ProceduralWorld.Crystal(parent, new Vector3(pos.x, Meadow.Height(pos.x, pos.z), pos.z), size, yaw, pick, walkable);
+                break;
+            case "iceTemple":
+                ProceduralWorld.IceTemple(parent, new Vector3(pos.x, Meadow.Height(pos.x, pos.z), pos.z), size, yaw, walkable);
+                break;
+            case "gear":
+                ProceduralWorld.Gear(parent, pos, size, yaw, false, Mathf.RoundToInt(pos.x * 3f + pos.z * 5f), false);
+                break;
+            case "gearUp":
+                ProceduralWorld.Gear(parent, new Vector3(pos.x, Meadow.Height(pos.x, pos.z) + size * 0.8f, pos.z), size, yaw, true, Mathf.RoundToInt(pos.x * 3f + pos.z * 5f), walkable);
+                break;
+            case "tower":
+                ProceduralWorld.Tower(parent, pos, size, yaw, walkable);
+                break;
+            case "town":
+                ProceduralWorld.Town(parent, pos, size, yaw, walkable);
+                break;
+            case "labGate":
+                ProceduralWorld.StoneGate(parent, pos, size, yaw, walkable);
+                break;
+            case "bamboo":
+                ProceduralWorld.Bamboo(parent, pos, size, yaw, pick, walkable);
+                break;
+            case "yokaiHouse":
+                ProceduralWorld.YokaiHouse(parent, new Vector3(pos.x, 0f, pos.z), size, yaw, walkable);
+                break;
+            case "jungleTree":
+                ProceduralWorld.JungleTree(parent, pos, size, yaw, pick, walkable);
+                break;
+            case "slab":
+                ProceduralWorld.Slab(parent, pos, size, yaw, pick);
+                break;
+            case "tenshu":
+                ProceduralWorld.Tenshu(parent, pos, size, yaw);
+                break;
+            case "fountain":
+                ProceduralWorld.Fountain(parent, pos, size, yaw, walkable);
+                break;
+            case "vines":
+                ProceduralWorld.Vines(parent, pos, size, yaw, pick);
+                break;
+            case "pyramid":
+                ProceduralWorld.Pyramid(parent, pos, size, yaw);
+                break;
+            case "mossRock":
+                ProceduralWorld.MossRock(parent, pos, size, yaw);
+                break;
+            case "orchid":
+                ProceduralWorld.Orchid(parent, pos, size, yaw, pick);
+                break;
+            case "fern":
+                ProceduralWorld.Fern(parent, pos, size, yaw, pick);
+                break;
+            case "magma":
+                ProceduralWorld.Magma(parent, pos, size, yaw, pick, walkable);
+                break;
             default:
                 if (kind.StartsWith("ruin:") || kind.StartsWith("palm:"))
                 {
@@ -418,6 +523,28 @@ public static class BuildRegionScene
         BuildLakesideScene.Set(fp, "color", p => p.colorValue = snow ? new Color(0.36f, 0.42f, 0.64f, 0.70f) : new Color(0.30f, 0.22f, 0.15f, 0.62f));
         BuildLakesideScene.Set(fp, "life", p => p.floatValue = snow ? 16f : 12f);
         BuildLakesideScene.Set(fp, "shoreOnly", p => p.boolValue = def.kind == "sea");
+    }
+
+    // 雪・砂のふかふか（歩くと粉が舞う）と砂嵐
+    static void BuildFluff(RegionDef def)
+    {
+        var mat = BuildLakesideScene.Save(new Material(Shader.Find("NONO/Puff")), "PuffMat");
+        if (!string.IsNullOrEmpty(def.footprint) && def.kind == "land")
+        {
+            bool snow = def.footprint == "snow";
+            var go = new GameObject("WalkPuffs"); var fx = go.AddComponent<FluffFx>();
+            BuildLakesideScene.Set(fx, "material", p => p.objectReferenceValue = mat);
+            BuildLakesideScene.Set(fx, "mode", p => p.enumValueIndex = 0);
+            BuildLakesideScene.Set(fx, "color", p => p.colorValue = snow ? new Color(1f, 1f, 1f, 0.95f) : new Color(0.82f, 0.70f, 0.50f, 0.55f));
+        }
+        if (def.sandstorm)
+        {
+            var go = new GameObject("SandStorm"); var fx = go.AddComponent<FluffFx>();
+            BuildLakesideScene.Set(fx, "material", p => p.objectReferenceValue = mat);
+            BuildLakesideScene.Set(fx, "mode", p => p.enumValueIndex = 1);
+            BuildLakesideScene.Set(fx, "color", p => p.colorValue = new Color(0.93f, 0.80f, 0.55f, 1f));
+            BuildLakesideScene.Set(fx, "hazeColor", p => p.colorValue = new Color(0.86f, 0.70f, 0.44f, 1f));
+        }
     }
 
     // NPC：2D の静止スプライト（クロガネと同じ方法）
