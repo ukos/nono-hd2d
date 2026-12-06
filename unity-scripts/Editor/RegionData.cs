@@ -91,7 +91,7 @@ public static class RegionDefs
     static Color Hex(int rgb) => new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
 
     // はじまりの野（湖畔）。専用の景観（湖・夕日・背景写真）は BuildLakesideScene が作る（lite の custom:'lake' にあたる）。
-    // 東の端から白嶺の雪山へ。
+    // 地図の左上（行0・列0）。南＝天嶺の霊峰。北の湖は歩いても地方は変わらない（東は氷河＝未作成）。
     public static readonly RegionDef Hajimari = new RegionDef
     {
         id = "hajimari", label = "はじまりの野", scene = "Lakeside", centerX = 0f,
@@ -99,13 +99,11 @@ public static class RegionDefs
         spawn = new Vector3(0f, 0f, -0.6f),
         exits =
         {
-            new RegionExitDef { edge = "east", at = 15.25f, toScene = "Hakurei", spawn = new Vector2(-14.8f, -0.4f), row = 2 },
-            new RegionExitDef { edge = "north", at = 2.75f, toScene = "Reihou", spawn = new Vector2(0f, -6.2f), row = 4 },   // 浅瀬を渡って北へ
-            new RegionExitDef { edge = "south", at = -8.1f, toScene = "Shakusa", spawn = new Vector2(0f, 1.6f), row = 0 },
+            new RegionExitDef { edge = "south", at = -8.1f, toScene = "Reihou", spawn = new Vector2(0f, 4.2f), row = 0 },
         },
     };
 
-    // 白嶺の雪山（lite の hakurei、centerX 340）。西＝はじまりの野、東＝大森林、北＝終末の大地、南＝群青の海。
+    // 白嶺の雪山（lite の hakurei、centerX 340）。北＝天嶺の霊峰、東＝灼砂の砂漠。西は地図の端、南（紅蓮の火山）は未作成。
     public static readonly RegionDef Hakurei = new RegionDef
     {
         id = "hakurei", label = "白嶺の雪山", scene = "Hakurei", centerX = 340f,
@@ -119,13 +117,11 @@ public static class RegionDefs
         backdrop = "backdrop_snow.jpg", motes = 150,
         pool = new Vector3(-6.0f, 2.0f, 3.2f), poolIce = true, moteColor = new Color(0.85f, 0.92f, 1f),
         spawn = new Vector3(-14.8f, 0f, -0.4f),
-        keepClear = { new Vector2(-14.8f, -0.4f), new Vector2(15.9f, -0.4f), new Vector2(0f, 1.6f), new Vector2(0f, -6.2f) },
+        keepClear = { new Vector2(0f, 4.2f), new Vector2(0f, 1.6f), new Vector2(0f, -6.2f), new Vector2(-14.8f, -0.4f), new Vector2(15.9f, -0.4f) },
         exits =
         {
-            new RegionExitDef { edge = "west", at = -15.8f, toScene = "Lakeside", spawn = new Vector2(14.7f, -0.6f), row = 6 },
-            new RegionExitDef { edge = "east", at = 17.1f, toScene = "Daishinrin", spawn = new Vector2(-14.6f, -0.4f), row = 2 },
-            new RegionExitDef { edge = "north", at = 2.9f, toScene = "Shumatsu", spawn = new Vector2(0f, -6.2f), row = 4 },
-            new RegionExitDef { edge = "south", at = -7.5f, toScene = "Gunjou", spawn = new Vector2(0f, 1.5f), row = 0 },
+            new RegionExitDef { edge = "north", at = 2.9f, toScene = "Reihou", spawn = new Vector2(0f, -6.2f), row = 4 },
+            new RegionExitDef { edge = "east", at = 17.1f, toScene = "Shakusa", spawn = new Vector2(-14.8f, -0.4f), row = 2 },
         },
         props =
         {
@@ -145,7 +141,7 @@ public static class RegionDefs
         },
     };
 
-    // 大森林（lite の daishinrin、centerX 85）。西＝白嶺の雪山。北（黄昏の地）・東（機械遺跡）・南（海の底）はまだ壁。
+    // 大森林（lite の daishinrin、centerX 85）。西＝天嶺の霊峰、東＝黄昏の地、南＝灼砂の砂漠。北（氷河）はまだ壁。
     public static readonly RegionDef Daishinrin = new RegionDef
     {
         id = "daishinrin", label = "大森林", scene = "Daishinrin", centerX = 85f,
@@ -158,12 +154,12 @@ public static class RegionDefs
         groundTint = new Color(0.62f, 0.84f, 0.66f), pathTint = new Color(0.80f, 0.74f, 0.66f), sparkle = 0f,
         backdrop = "backdrop_forest.jpg", backdropTint = new Color(0.9f, 0.9f, 0.95f), motes = 16, moteColor = new Color(1f, 0.9f, 0.55f),
         spawn = new Vector3(-14.6f, 0f, -0.4f),
-        keepClear = { new Vector2(-14.6f, -0.4f), new Vector2(0f, 1.1f), new Vector2(0f, -6.2f) },
+        keepClear = { new Vector2(0f, 4.2f), new Vector2(0f, 1.6f), new Vector2(0f, -6.2f), new Vector2(-14.8f, -0.4f), new Vector2(15.9f, -0.4f) },
         exits =
         {
-            new RegionExitDef { edge = "west", at = -15.9f, toScene = "Hakurei", spawn = new Vector2(15.9f, -0.4f), row = 6 },
-            new RegionExitDef { edge = "north", at = 2.1f, toScene = "Tasogare", spawn = new Vector2(0f, -6.2f), row = 4 },
-            new RegionExitDef { edge = "south", at = -7.5f, toScene = "Umisoko", spawn = new Vector2(0f, 1.6f), row = 0 },
+            new RegionExitDef { edge = "west", at = -15.9f, toScene = "Reihou", spawn = new Vector2(15.9f, -0.4f), row = 6 },
+            new RegionExitDef { edge = "east", at = 17.0f, toScene = "Tasogare", spawn = new Vector2(-14.8f, -0.4f), row = 2 },
+            new RegionExitDef { edge = "south", at = -7.5f, toScene = "Shakusa", spawn = new Vector2(0f, 4.2f), row = 0 },
         },
         npcs = { new RegionNpc { name = "Yoru", sheet = "yoru_sheet.png", height = 1.1f, pos = new Vector2(5f, 1.2f) } },
         scatter =
@@ -195,7 +191,7 @@ public static class RegionDefs
         },
     };
 
-    // 終末の大地（lite の shumatsu、centerX 255）。南＝白嶺の雪山。西（天嶺の霊峰）・東（黄昏の地）はまだ壁。
+    // 終末の大地（lite の shumatsu、centerX 255）。西＝黄昏の地、北＝海の底。右端の地方。
     public static readonly RegionDef Shumatsu = new RegionDef
     {
         id = "shumatsu", label = "終末の大地", scene = "Shumatsu", centerX = 255f,
@@ -209,12 +205,11 @@ public static class RegionDefs
         backdrop = "backdrop_shumatsu.jpg", motes = 30, moteColor = new Color(1f, 0.55f, 0.35f),
         pool = new Vector3(12.0f, 2.2f, 3.0f),
         spawn = new Vector3(0f, 0f, -6.2f),
-        keepClear = { new Vector2(0f, -6.2f), new Vector2(15.9f, -0.4f), new Vector2(-14.8f, -0.4f) },
+        keepClear = { new Vector2(0f, 4.2f), new Vector2(0f, 1.6f), new Vector2(0f, -6.2f), new Vector2(-14.8f, -0.4f), new Vector2(15.9f, -0.4f) },
         exits =
         {
-            new RegionExitDef { edge = "south", at = -7.5f, toScene = "Hakurei", spawn = new Vector2(0f, 1.6f), row = 0 },
-            new RegionExitDef { edge = "west", at = -15.8f, toScene = "Reihou", spawn = new Vector2(15.9f, -0.4f), row = 6 },
-            new RegionExitDef { edge = "east", at = 17.1f, toScene = "Tasogare", spawn = new Vector2(-14.8f, -0.4f), row = 2 },
+            new RegionExitDef { edge = "west", at = -15.8f, toScene = "Tasogare", spawn = new Vector2(15.9f, -0.4f), row = 6 },
+            new RegionExitDef { edge = "north", at = 2.9f, toScene = "Umisoko", spawn = new Vector2(0f, -6.2f), row = 4 },
         },
         npcs =
         {
@@ -242,7 +237,7 @@ public static class RegionDefs
         },
     };
 
-    // 群青の海（lite の gunjou、centerX 1105）。湖と同じ水辺の作り（kind = sea）。北＝白嶺の雪山（浅瀬を渡る）。
+    // 群青の海（lite の gunjou、centerX 1105）。湖と同じ水辺の作り（kind = sea）。南＝黄昏の地、東＝海の底。北は海（出口なし）。
     // 西（灼砂の砂漠）・東（海の底）・南（霞の竹林）はまだ壁。
     public static readonly RegionDef Gunjou = new RegionDef
     {
@@ -254,17 +249,16 @@ public static class RegionDefs
         background = Hex(0x24405c), exposure = 0.55f, soft = 1f, footprint = "sand",
         backdrop = "backdrop_sea.jpg",
         spawn = new Vector3(-14.8f, 0f, -0.4f),
-        keepClear = { new Vector2(0f, 1.5f), new Vector2(-14.8f, -0.4f), new Vector2(15.9f, -0.4f) },
+        keepClear = { new Vector2(0f, 4.2f), new Vector2(0f, 1.6f), new Vector2(0f, -6.2f), new Vector2(-14.8f, -0.4f), new Vector2(15.9f, -0.4f) },
         exits =
         {
-            new RegionExitDef { edge = "north", at = 2.75f, toScene = "Hakurei", spawn = new Vector2(0f, -6.2f), row = 4 },
-            new RegionExitDef { edge = "west", at = -15.8f, toScene = "Shakusa", spawn = new Vector2(15.9f, -0.4f), row = 6 },
+            new RegionExitDef { edge = "south", at = -8.1f, toScene = "Tasogare", spawn = new Vector2(0f, 4.2f), row = 0 },
             new RegionExitDef { edge = "east", at = 17.1f, toScene = "Umisoko", spawn = new Vector2(-14.8f, -0.4f), row = 2 },
         },
         npcs = { new RegionNpc { name = "Nibulus", sheet = "nibulus_sheet.png", height = 0.95f, pos = new Vector2(5.4f, 1.0f) } },
     };
 
-    // 天嶺の霊峰（lite の reihou、centerX 510）。南＝はじまりの野（浅瀬を渡る）、東＝終末の大地。
+    // 天嶺の霊峰（lite の reihou、centerX 510）。北＝はじまりの野、東＝大森林、南＝白嶺の雪山。左端の地方。
     public static readonly RegionDef Reihou = new RegionDef
     {
         id = "reihou", label = "天嶺の霊峰", scene = "Reihou", centerX = 510f,
@@ -277,11 +271,12 @@ public static class RegionDefs
         groundTint = new Color(0.95f, 1.05f, 0.9f), pathTint = new Color(0.78f, 0.72f, 0.62f), sparkle = 0f,
         backdrop = "backdrop_highland.jpg", mist = new Color(0.34f, 0.38f, 0.46f, 1f), mistCount = 14, motes = 10, moteColor = new Color(1f, 0.9f, 0.6f),
         spawn = new Vector3(0f, 0f, -6.2f),
-        keepClear = { new Vector2(0f, -6.2f), new Vector2(0f, 1.6f), new Vector2(15.9f, -0.4f) },
+        keepClear = { new Vector2(0f, 4.2f), new Vector2(0f, 1.6f), new Vector2(0f, -6.2f), new Vector2(-14.8f, -0.4f), new Vector2(15.9f, -0.4f) },
         exits =
         {
-            new RegionExitDef { edge = "south", at = -7.5f, toScene = "Lakeside", spawn = new Vector2(0f, 1.5f), row = 0 },
-            new RegionExitDef { edge = "east", at = 17.1f, toScene = "Shumatsu", spawn = new Vector2(-14.8f, -0.4f), row = 2 },
+            new RegionExitDef { edge = "north", at = 2.9f, toScene = "Lakeside", spawn = new Vector2(0f, -7.0f), row = 4 },
+            new RegionExitDef { edge = "east", at = 17.1f, toScene = "Daishinrin", spawn = new Vector2(-14.6f, -0.4f), row = 2 },
+            new RegionExitDef { edge = "south", at = -7.5f, toScene = "Hakurei", spawn = new Vector2(0f, 4.2f), row = 0 },
         },
         npcs = { new RegionNpc { name = "Kogane", sheet = "kogane_sheet.png", height = 1.06f, pos = new Vector2(-6.4f, 1.5f) } },
         scatter =
@@ -294,7 +289,7 @@ public static class RegionDefs
         props = { new RegionProp { kind = "oak", pos = new Vector2(10f, 3.0f), size = 6.2f, yaw = 40f, obstacle = 0.45f } },
     };
 
-    // 黄昏の地（lite の tasogare、centerX 765）。西＝終末の大地、南＝大森林。東（氷河）はまだ壁。
+    // 黄昏の地（lite の tasogare、centerX 765）。西＝大森林、東＝終末の大地、北＝群青の海。
     public static readonly RegionDef Tasogare = new RegionDef
     {
         id = "tasogare", label = "黄昏の地", scene = "Tasogare", centerX = 765f,
@@ -307,11 +302,12 @@ public static class RegionDefs
         groundTint = new Color(0.60f, 0.54f, 0.56f), pathTint = new Color(0.72f, 0.66f, 0.74f), sparkle = 0f,
         backdrop = "backdrop_twilight.jpg", mist = new Color(0.30f, 0.18f, 0.22f, 1f), mistCount = 16, motes = 10, moteColor = new Color(1f, 0.7f, 0.5f),
         spawn = new Vector3(-14.8f, 0f, -0.4f),
-        keepClear = { new Vector2(-14.8f, -0.4f), new Vector2(15.9f, -0.4f), new Vector2(0f, 1.1f), new Vector2(0f, -6.2f) },
+        keepClear = { new Vector2(0f, 4.2f), new Vector2(0f, 1.6f), new Vector2(0f, -6.2f), new Vector2(-14.8f, -0.4f), new Vector2(15.9f, -0.4f) },
         exits =
         {
-            new RegionExitDef { edge = "west", at = -15.8f, toScene = "Shumatsu", spawn = new Vector2(15.9f, -0.4f), row = 6 },
-            new RegionExitDef { edge = "south", at = -7.5f, toScene = "Daishinrin", spawn = new Vector2(0f, 1.1f), row = 0 },
+            new RegionExitDef { edge = "west", at = -15.8f, toScene = "Daishinrin", spawn = new Vector2(15.9f, -0.4f), row = 6 },
+            new RegionExitDef { edge = "east", at = 17.1f, toScene = "Shumatsu", spawn = new Vector2(-14.8f, -0.4f), row = 2 },
+            new RegionExitDef { edge = "north", at = 2.9f, toScene = "Gunjou", spawn = new Vector2(0f, -6.2f), row = 4 },
         },
         npcs = { new RegionNpc { name = "Iwao", sheet = "iwao_sheet.png", height = 1.3f, pos = new Vector2(6f, 0.6f) } },
         scatter =
@@ -347,7 +343,7 @@ public static class RegionDefs
         },
     };
 
-    // 海の底（lite の umisoko、centerX 595）。北＝大森林、西＝群青の海。沼の景観（水草と倒木）。東・南はまだ壁。
+    // 海の底（lite の umisoko、centerX 595）。西＝群青の海、南＝終末の大地。北は沼（出口なし）。沼の景観（水草と倒木）。東・南はまだ壁。
     public static readonly RegionDef Umisoko = new RegionDef
     {
         id = "umisoko", label = "海の底", scene = "Umisoko", kind = "sea", marsh = true, centerX = 595f,
@@ -358,11 +354,11 @@ public static class RegionDefs
         background = Hex(0x1f2e26), exposure = 0.5f, soft = 0.6f, footprint = "sand",
         backdrop = "backdrop_marsh.jpg", motes = 26, moteColor = new Color(0.7f, 1f, 0.8f),
         spawn = new Vector3(-14.8f, 0f, -0.4f),
-        keepClear = { new Vector2(-14.8f, -0.4f), new Vector2(15.9f, -0.4f), new Vector2(0f, 1.6f), new Vector2(0f, -6.2f) },
+        keepClear = { new Vector2(0f, 4.2f), new Vector2(0f, 1.6f), new Vector2(0f, -6.2f), new Vector2(-14.8f, -0.4f), new Vector2(15.9f, -0.4f) },
         exits =
         {
-            new RegionExitDef { edge = "north", at = 2.75f, toScene = "Daishinrin", spawn = new Vector2(0f, -6.2f), row = 4 },
             new RegionExitDef { edge = "west", at = -15.8f, toScene = "Gunjou", spawn = new Vector2(15.9f, -0.4f), row = 6 },
+            new RegionExitDef { edge = "south", at = -8.1f, toScene = "Shumatsu", spawn = new Vector2(0f, 4.2f), row = 0 },
         },
         scatter =
         {
@@ -375,7 +371,7 @@ public static class RegionDefs
         },
     };
 
-    // 灼砂の砂漠（lite の shakusa、centerX 1020）。北＝はじまりの野、東＝群青の海。南（紅蓮の火山）はまだ壁。
+    // 灼砂の砂漠（lite の shakusa、centerX 1020）。北＝大森林、西＝白嶺の雪山。南（紅蓮の火山）・東（機械遺跡）はまだ壁。
     public static readonly RegionDef Shakusa = new RegionDef
     {
         id = "shakusa", label = "灼砂の砂漠", scene = "Shakusa", centerX = 1020f,
@@ -389,11 +385,11 @@ public static class RegionDefs
         backdrop = "backdrop_desert.jpg", motes = 8, moteColor = new Color(1f, 0.9f, 0.6f),
         pool = new Vector3(-8.0f, 2.2f, 4.6f), poolWater = true, soft = 0.5f, footprint = "sand",
         spawn = new Vector3(0f, 0f, 1.6f),
-        keepClear = { new Vector2(0f, 1.6f), new Vector2(0f, -6.2f), new Vector2(15.9f, -0.4f), new Vector2(-14.8f, -0.4f) },
+        keepClear = { new Vector2(0f, 4.2f), new Vector2(0f, 1.6f), new Vector2(0f, -6.2f), new Vector2(-14.8f, -0.4f), new Vector2(15.9f, -0.4f) },
         exits =
         {
-            new RegionExitDef { edge = "north", at = 2.9f, toScene = "Lakeside", spawn = new Vector2(0f, -7.0f), row = 4 },
-            new RegionExitDef { edge = "east", at = 17.1f, toScene = "Gunjou", spawn = new Vector2(-14.8f, -0.4f), row = 2 },
+            new RegionExitDef { edge = "north", at = 2.9f, toScene = "Daishinrin", spawn = new Vector2(0f, -6.2f), row = 4 },
+            new RegionExitDef { edge = "west", at = -15.8f, toScene = "Hakurei", spawn = new Vector2(15.9f, -0.4f), row = 6 },
         },
         npcs =
         {
