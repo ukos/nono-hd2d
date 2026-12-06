@@ -89,8 +89,8 @@ Shader "NONO/Foliage"
                 half clump = smoothstep(0.3, 0.72, Noise3(IN.positionWS * 1.7));
                 half3 snowColor = half3(0.86, 0.90, 1.0);
                 half upward = lerp(N0.y, N0.y * 0.5 + 0.3, _Leaf) + (Noise3(IN.positionWS * 3.1 + 7.0) - 0.5) * 0.55;
-                half cover = _Snow * smoothstep(0.32, 0.62, upward);
-                albedo = lerp(albedo, snowColor, saturate(cover + _Snow * _Leaf * 0.22 * clump));
+                half cover = _Snow * smoothstep(0.12, 0.42, upward);
+                albedo = lerp(albedo, snowColor, saturate(cover + _Snow * _Leaf * 0.4 * clump));
                 float3 V = GetWorldSpaceNormalizeViewDir(IN.positionWS);
 
                 Light sun = GetMainLight(TransformWorldToShadowCoord(IN.positionWS));

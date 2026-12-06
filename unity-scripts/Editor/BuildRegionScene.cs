@@ -1,17 +1,20 @@
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
 
 // 地方の共通ビルダー。RegionDefs のデータ（地形・霧・光・置物・NPC・出口）から1地方ぶんのシーンを作る。
-// 湖畔（Lakeside）は専用の景観（湖・夕日）なので BuildLakesideScene が作り、こちらは雪原のような「地面の上の地方」を作る。
+// 湖畔（Lakeside）は専用の景観（湖・夕日）なので BuildLakesideScene が作る。
+// 地面の上の地方（kind = land：雪原・森・荒れ地）と、湖と同じ水辺の地方（kind = sea：群青の海）をここで作る。
 // メニュー：NONO > Build Region Scenes / バッチモード：-executeMethod BuildRegionScene.Run
 public static class BuildRegionScene
 {
     static readonly string[] Reeds = { "Reeds/Reeds01-01.obj", "Reeds/Reeds01-02.obj", "Reeds/Reeds01-05.obj", "Reeds/Reeds01-08.obj" };
     const float BoardZ = 14f, BoardWidth = 44f, BoardHeight = 11f, BoardBottom = -0.5f;
+    const float PathZ = -0.5f; // 踏み固めた道の線
 
     [MenuItem("NONO/Build Region Scenes")]
     public static void Run()
@@ -20,26 +23,46 @@ public static class BuildRegionScene
             if (def.scene != "Lakeside") Build(def);
     }
 
+    // 環境変数 NONO_ONLY=Daishinrin のように指定すると、その地方だけ作る
+    public static void RunOne()
+    {
+        string only = System.Environment.GetEnvironmentVariable("NONO_ONLY");
+        foreach (var def in RegionDefs.All)
+            if (def.scene == only) Build(def);
+    }
+
     public static void Build(RegionDef def)
     {
         Directory.CreateDirectory(BuildLakesideScene.Gen);
         Directory.CreateDirectory("Assets/Scenes");
+        BuildLakesideScene.AddTag("ShallowWater");
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
         SceneryModels.ConfigureImports();
         SceneryModels.ResetCount();
         SceneryModels.Snow = def.snow;
-        Meadow.Snow = def.snow;
+        SceneryModels.Bright = def.brightPines;
+        Meadow.Snow = def.rolling;
+        BuildLakesideScene.BackdropFile = def.kind == "sea" ? def.backdrop : "backdrop_evening.jpg";
 
+        Deepen(def);
         SetupLighting(def);
         var root = new GameObject("Environment").transform;
-        BuildGround(root, def);
-        BuildBoard(root, def);
-        BuildScatter(root, def);
-        BuildBounds(root, def);
-        BuildMotes(def);
+        if (def.kind == "sea") BuildSea(root, def);
+        else
+        {
+            BuildGround(root, def);
+            BuildBoard(root, def);
+            BuildScatter(root, def);
+            BuildProps(root, def);
+            BuildBounds(root, def);
+            BuildMotes(def);
+            ProceduralRuins.Mist(root, def);
+        }
 
         var player = BuildLakesideScene.BuildPlayer(def.spawn);
+        BuildLakesideScene.AddRegionLabel(def.label);
+        BuildFootprints(def);
         foreach (var npc in def.npcs) BuildNpc(npc);
         BuildLakesideScene.BuildCamera(player.transform, def.background);
         BuildLakesideScene.BuildPostProcess(def.exposure, def.id + "Volume");
@@ -49,13 +72,25 @@ public static class BuildRegionScene
 
         EditorSceneManager.SaveScene(scene, $"Assets/Scenes/{def.scene}.unity");
         SceneryModels.Snow = false;
+        SceneryModels.Bright = false;
         Meadow.Snow = false;
+        BuildLakesideScene.BackdropFile = "backdrop_evening.jpg";
         RegionDefs.RegisterScenes();
         AssetDatabase.SaveAssets();
         Debug.Log($"NONO: {def.scene} scene built, scenery triangles = {SceneryModels.Triangles}");
     }
 
     // 光は湖の夕景のまま（時間変化なし）、霧と環境光だけ地方の色にする
+    // 奥（北）へ歩ける範囲を広げる。北の出口の線も同じだけ奥へ動かす（水辺の地方は水に入るのでそのまま）
+    const float DeepenBy = 2.8f;
+    static readonly System.Collections.Generic.HashSet<string> deepened = new System.Collections.Generic.HashSet<string>();
+    static void Deepen(RegionDef def)
+    {
+        if (def.kind == "sea" || !deepened.Add(def.id)) return;
+        def.maxZ += DeepenBy;
+        foreach (var e in def.exits) if (e.edge == "north") e.at += DeepenBy;
+    }
+
     static void SetupLighting(RegionDef def)
     {
         RenderSettings.skybox = null;
@@ -85,21 +120,21 @@ public static class BuildRegionScene
         fill.transform.rotation = Quaternion.LookRotation(new Vector3(-8f, -6f, 10f));
     }
 
-    // ---------- 地面：雪原（起伏は Meadow.Height の雪用の式）。踏み固めた道を頂点色 b に入れる ----------
+    // ---------- 地面（起伏は Meadow.Height の地方用の式）。踏み固めた道を頂点色 b に入れる ----------
     static void BuildGround(Transform parent, RegionDef def)
     {
+        ProceduralRuins.SetPool(def.pool, def.poolIce || def.poolWater);
         float x0 = def.minX - 14f, x1 = def.maxX + 14f, z0 = -14.4f, z1 = BoardZ;
         const float Step = 0.5f;
         int cols = Mathf.CeilToInt((x1 - x0) / Step) + 1, rows = Mathf.CeilToInt((z1 - z0) / Step) + 1;
-        float pathZ = def.spawn.z;
         var vertices = new Vector3[cols * rows];
         var colors = new Color[cols * rows];
         for (int i = 0; i < cols; i++)
             for (int j = 0; j < rows; j++)
             {
                 float x = Mathf.Min(x0 + i * Step, x1), z = Mathf.Min(z0 + j * Step, z1);
-                vertices[i * rows + j] = new Vector3(x, Meadow.Height(x, z), z);
-                float line = pathZ + 0.55f * Mathf.Sin(x * 0.33f) + (Mathf.PerlinNoise(x * 0.5f, 3.3f) - 0.5f) * 0.8f;
+                vertices[i * rows + j] = new Vector3(x, ProceduralRuins.PoolGround(x, z, Meadow.Height(x, z)), z);
+                float line = PathZ + 0.55f * Mathf.Sin(x * 0.33f) + (Mathf.PerlinNoise(x * 0.5f, 3.3f) - 0.5f) * 0.8f;
                 float path = 1f - Mathf.SmoothStep(0.25f, 1.15f, Mathf.Abs(z - line));
                 path *= Mathf.SmoothStep(0.15f, 0.55f, Mathf.PerlinNoise(x * 0.9f + 40f, z * 0.9f)) * 0.5f + 0.5f;
                 colors[i * rows + j] = new Color(0f, 0f, path, 1f);
@@ -114,22 +149,28 @@ public static class BuildRegionScene
         var mesh = new Mesh { indexFormat = IndexFormat.UInt32, vertices = vertices, colors = colors, triangles = triangles.ToArray() };
         mesh.RecalculateNormals();
         mesh.RecalculateBounds();
-        string path2 = $"{BuildLakesideScene.Gen}/{def.id}Ground.asset";
-        AssetDatabase.DeleteAsset(path2);
-        AssetDatabase.CreateAsset(mesh, path2);
+        string meshPath = $"{BuildLakesideScene.Gen}/{def.id}Ground.asset";
+        AssetDatabase.DeleteAsset(meshPath);
+        AssetDatabase.CreateAsset(mesh, meshPath);
 
         var mat = new Material(Shader.Find("NONO/SnowGround"));
-        mat.SetColor("_Tint", new Color(1.3f, 1.4f, 1.65f));
-        mat.SetTexture("_SnowMap", BuildLakesideScene.Tex("Assets/ThirdParty/Snow/snow_02_diff_1k.jpg", true, FilterMode.Bilinear));
-        mat.SetTexture("_SnowNormal", BuildLakesideScene.LinearTex("Assets/ThirdParty/Snow/snow_02_nor_gl_1k.jpg"));
+        mat.SetColor("_Tint", def.groundTint);
+        mat.SetColor("_PathTint", def.pathTint);
+        mat.SetFloat("_Sparkle", def.sparkle);
+        mat.SetFloat("_Soft", def.soft);
+        mat.SetTexture("_SnowMap", BuildLakesideScene.Tex(GroundPath(def.groundDiffuse), true, FilterMode.Bilinear));
+        mat.SetTexture("_SnowNormal", BuildLakesideScene.LinearTex(GroundPath(def.groundNormal)));
         BuildLakesideScene.MeshObject(parent, "Ground", mesh, BuildLakesideScene.Save(mat, def.id + "Ground"), false, true);
     }
 
-    // ---------- 遠景：山並みの写真の板。下の縁は頂点のアルファで地面になじませる ----------
+    // "Assets/" で始まらなければ Assets/ThirdParty/ からの相対パス
+    static string GroundPath(string p) => p.StartsWith("Assets/") ? p : "Assets/ThirdParty/" + p;
+
+    // ---------- 遠景：写真の板。下の縁は頂点のアルファで地面になじませる ----------
     static void BuildBoard(Transform parent, RegionDef def)
     {
-        var tex = BuildLakesideScene.Imported(BuildLakesideScene.Env + "backdrop_snow.jpg", TextureWrapMode.Mirror, TextureWrapMode.Clamp, 2048, true);
-        var mat = BuildLakesideScene.Unlit(def.id + "Backdrop", tex, new Color(0.95f, 0.95f, 1.0f), false);
+        var tex = BuildLakesideScene.Imported(BuildLakesideScene.Env + def.backdrop, TextureWrapMode.Mirror, TextureWrapMode.Clamp, 2048, true);
+        var mat = BuildLakesideScene.Unlit(def.id + "Backdrop", tex, def.backdropTint, false);
         BuildLakesideScene.NoFog(mat);
         mat.renderQueue = 2010; // 地面のあとに描く（板は深度を書かない）
         float span = BuildLakesideScene.BackSpan, l = -span / 2f, r = span / 2f;
@@ -163,67 +204,191 @@ public static class BuildRegionScene
     // ---------- 置物：データの scatter を小道の両側に散らす ----------
     static void BuildScatter(Transform parent, RegionDef def)
     {
+        ProceduralRuins.Reset();
         foreach (var s in def.scatter)
         {
+            int before = SceneryModels.Triangles;
             var rng = new System.Random(s.seed);
             float Next(float a, float b) => Mathf.Lerp(a, b, (float)rng.NextDouble());
             for (int n = 0; n < s.count; n++)
             {
                 float x = Next(s.xRange.x, s.xRange.y);
                 float off = Next(s.offMin, s.offMax);
-                float z = s.kind == "pine" || s.kind == "forest" ? s.zCenter + off : s.zCenter + (rng.NextDouble() < 0.5 ? off : -off);
-                if (Mathf.Abs(x - def.spawn.x) < 1.6f && Mathf.Abs(z - def.spawn.z) < 1.6f) continue;
+                float sign = s.side != 0 ? s.side : (rng.NextDouble() < 0.5 ? 1f : -1f);
+                float z = s.zCenter + sign * off;
                 float size = Next(s.size.x, s.size.y);
                 float yaw = Next(0f, 360f);
-                bool walkable = z > def.minZ - 0.5f && z < def.maxZ + 0.5f;
-                switch (s.kind)
-                {
-                    case "pine":
-                    case "forest":
-                        {
-                            bool tall = rng.NextDouble() < 0.5;
-                            SceneryModels.Place(parent, tall ? "Pine/Pine3.fbx" : "Pine/Pine1.fbx", "", new Vector3(x, -0.1f, z), size, yaw, shadows: s.kind == "pine");
-                            if (walkable) BuildLakesideScene.Obstacle(parent, new Vector3(x, 0f, z), 0.28f);
-                            break;
-                        }
-                    case "rock":
-                        {
-                            bool a = rng.NextDouble() < 0.5;
-                            SceneryModels.Place(parent, a ? "Rock/rock_07_1k.fbx" : "Rock/rock_09_1k.fbx", a ? "rock_07_LOD2" : "rock_09_LOD2",
-                                new Vector3(x, 0f, z), size, yaw, byWidth: true, centerXZ: true);
-                            if (walkable) BuildLakesideScene.Obstacle(parent, new Vector3(x, 0f, z), size * 0.42f);
-                            break;
-                        }
-                    case "frost":
-                        SceneryModels.Place(parent, Reeds[rng.Next(Reeds.Length)], "", new Vector3(x, -0.05f, z), size, yaw, byWidth: true, shadows: false);
-                        break;
-                    default:
-                        throw new System.ArgumentException("未知の scatter: " + s.kind);
-                }
+                int pick = rng.Next(1000); // 乱数の消費は位置の除外に関わらず一定にする
+                if (def.keepClear.Any(k => Vector2.Distance(k, new Vector2(x, z)) < 1.6f)) continue;
+                if (def.kind == "sea" && z > 1.5f) continue; // 水の中には置かない
+                if (def.pool.z > 0f && Vector2.Distance(new Vector2(def.pool.x, def.pool.y), new Vector2(x, z)) < def.pool.z + 0.8f) continue;
+                PlaceOne(parent, def, s.kind, new Vector3(x, 0f, z), size, yaw, pick);
             }
+            Debug.Log($"NONO: scatter {s.kind} x{s.count} triangles = {SceneryModels.Triangles - before}");
         }
+    }
+
+    static void BuildProps(Transform parent, RegionDef def)
+    {
+        if (def.pool.z > 0f) ProceduralRuins.Pool(parent, def.id, new Vector2(def.pool.x, def.pool.y), def.pool.z, def.poolIce || def.poolWater, def.poolWater);
+        foreach (var p in def.props)
+        {
+            PlaceOne(parent, def, p.kind, new Vector3(p.pos.x, 0f, p.pos.y), p.size, p.yaw, 0);
+            if (p.obstacle > 0f && p.kind.StartsWith("ruin:"))
+            {
+                // 部品ごとの当たり判定：壁は長い向き（モデルの z）に沿って、アーチと門は両側の柱に
+                string n = p.kind.Substring(5);
+                var q = Quaternion.Euler(0f, p.yaw, 0f);
+                var c = new Vector3(p.pos.x, 0f, p.pos.y);
+                if (n.StartsWith("Wall"))
+                {
+                    float len = (n == "Wall_broken_1" ? 3.7f : 2.05f) * p.size;
+                    foreach (float t in new[] { -0.33f, 0f, 0.33f }) BuildLakesideScene.Obstacle(parent, c + q * new Vector3(0f, 0f, t * len), p.obstacle * p.size);
+                }
+                else if (n.StartsWith("Arch") || n.StartsWith("Gate"))
+                {
+                    float half = (n.StartsWith("Arch") ? 1.85f : 1.5f) * p.size;
+                    foreach (float sx in new[] { -1f, 1f }) BuildLakesideScene.Obstacle(parent, c + q * new Vector3(sx * half, 0f, 0f), p.obstacle * p.size);
+                }
+                else BuildLakesideScene.Obstacle(parent, c, p.obstacle * Mathf.Max(0.6f, p.size));
+            }
+            else if (p.obstacle > 0f) BuildLakesideScene.Obstacle(parent, new Vector3(p.pos.x, 0f, p.pos.y), p.obstacle);
+        }
+    }
+
+    static void PlaceOne(Transform parent, RegionDef def, string kind, Vector3 pos, float size, float yaw, int pick)
+    {
+        bool walkable = pos.z > def.minZ - 0.5f && pos.z < def.maxZ + 0.5f && pos.x > def.minX - 0.5f && pos.x < def.maxX + 0.5f;
+        bool far = pos.z > def.maxZ + 3f; // 遠景の手前の列
+        switch (kind)
+        {
+            case "pine":
+            case "forest":
+                SceneryModels.Place(parent, pick % 2 == 0 ? "Pine/Pine3.fbx" : "Pine/Pine1.fbx", "", new Vector3(pos.x, -0.1f, pos.z), size, yaw, shadows: kind == "pine", simplify: kind == "forest" ? def.treeSimplify * 1.4f : 0f);
+                if (walkable) BuildLakesideScene.Obstacle(parent, pos, 0.28f);
+                break;
+            case "oak":
+                SceneryModels.Place(parent, BuildLakesideScene.Oak, BuildLakesideScene.OakMesh, pos, size, yaw, clearBelow: 1.9f);
+                if (walkable) BuildLakesideScene.Obstacle(parent, pos, 0.2f + size * 0.025f);
+                break;
+            case "poplar":
+                SceneryModels.Place(parent, BuildLakesideScene.Poplar, far ? "PoplarTree001_LOD3" : "PoplarTree001_LOD2", pos, size, yaw, shadows: !far);
+                if (walkable) BuildLakesideScene.Obstacle(parent, pos, 0.2f + size * 0.015f);
+                break;
+            case "poplarFar": // 奥の列：いちばん軽い LOD
+                SceneryModels.Place(parent, BuildLakesideScene.Poplar, "PoplarTree001_LOD3", new Vector3(pos.x, -0.1f, pos.z), size, yaw, shadows: false);
+                break;
+            case "poplarRow":
+                SceneryModels.Place(parent, BuildLakesideScene.Poplar, "Billboard", new Vector3(pos.x, -0.1f, pos.z), size, yaw, shadows: false);
+                break;
+            case "bush":
+                {
+                    int k = new[] { 1, 2, 4 }[pick % 3];
+                    SceneryModels.Place(parent, $"Bush/Bush0{k}.FBX", $"Bush0{k}_LOD1", pos, size, yaw, byWidth: true);
+                    if (walkable) BuildLakesideScene.Obstacle(parent, pos, size * 0.3f);
+                    break;
+                }
+            case "rock":
+                {
+                    bool a = pick % 2 == 0;
+                    string mesh = far ? "rock_09_LOD3" : a ? "rock_07_LOD2" : "rock_09_LOD2";
+                    string model = far || !a ? "Rock/rock_09_1k.fbx" : "Rock/rock_07_1k.fbx";
+                    SceneryModels.Place(parent, model, mesh, pos, size, yaw, byWidth: true, centerXZ: true, shadows: !far);
+                    if (walkable) BuildLakesideScene.Obstacle(parent, pos, size * 0.42f);
+                    break;
+                }
+            case "reed":
+                SceneryModels.Place(parent, Reeds[pick % Reeds.Length], "", new Vector3(pos.x, -0.05f, pos.z), size, yaw, byWidth: true, shadows: false);
+                break;
+            case "log":
+                PlaceLog(parent, pos, size, yaw);
+                if (walkable) BuildLakesideScene.Obstacle(parent, pos, 0.35f);
+                break;
+            case "stump":
+                SceneryModels.Place(parent, "Stump/tree_stump_01_1k.fbx", "", pos, size, yaw, byWidth: true);
+                if (walkable) BuildLakesideScene.Obstacle(parent, pos, size * 0.42f);
+                break;
+            case "deadTree":
+                ProceduralRuins.Place(parent, kind, new Vector3(pos.x, -0.05f, pos.z), size, yaw, pick);
+                if (walkable) BuildLakesideScene.Obstacle(parent, pos, 0.25f);
+                break;
+            case "giantTree":
+                ProceduralRuins.GiantTree(parent, new Vector3(pos.x, Meadow.Height(pos.x, pos.z), pos.z), size, pick);
+                if (walkable) BuildLakesideScene.Obstacle(parent, pos, 1.6f * size);
+                break;
+            case "bridge":
+                ProceduralRuins.Bridge(parent, def.id, new Vector3(pos.x, Meadow.Height(pos.x, pos.z) + 3.2f, pos.z), size, yaw);
+                break;
+            case "lantern":
+                ProceduralRuins.Lantern(parent, new Vector3(pos.x, Meadow.Height(pos.x, pos.z), pos.z), size);
+                break;
+            case "shaft":
+                ProceduralRuins.Shaft(parent, new Vector3(pos.x, 3.2f, pos.z), size, yaw);
+                break;
+            case "chest":
+                ProceduralRuins.Chest(parent, new Vector3(pos.x, Meadow.Height(pos.x, pos.z), pos.z), size, yaw);
+                break;
+            case "torii":
+                {
+                    ProceduralRuins.Place(parent, kind, new Vector3(pos.x, Meadow.Height(pos.x, pos.z), pos.z), size, yaw, pick);
+                    var q = Quaternion.Euler(0f, yaw, 0f);
+                    foreach (float sx in new[] { -1.1f, 1.1f })
+                        BuildLakesideScene.Obstacle(parent, pos + q * new Vector3(sx * size, 0f, 0f), 0.22f * size);
+                    break;
+                }
+            case "pillar":
+                ProceduralRuins.Place(parent, kind, new Vector3(pos.x, Meadow.Height(pos.x, pos.z), pos.z), size, yaw, pick);
+                break;
+            case "arch":
+                {
+                    ProceduralRuins.Place(parent, kind, new Vector3(pos.x, Meadow.Height(pos.x, pos.z), pos.z), size, yaw, pick);
+                    var q = Quaternion.Euler(0f, yaw, 0f);
+                    foreach (float sx in new[] { -1.5f, 1.5f })
+                        BuildLakesideScene.Obstacle(parent, pos + q * new Vector3(sx * size, 0f, 0f), 0.42f * size);
+                    break;
+                }
+            default:
+                if (kind.StartsWith("ruin:") || kind.StartsWith("palm:"))
+                {
+                    var g = ProceduralRuins.PlaceModel(parent, kind, new Vector3(pos.x, Meadow.Height(pos.x, pos.z), pos.z), size, yaw);
+                    if (walkable && kind.StartsWith("palm:")) BuildLakesideScene.Obstacle(parent, pos, 0.3f);
+                    return;
+                }
+                throw new System.ArgumentException("未知の置物: " + kind);
+        }
+    }
+
+    // 倒木：長い向きを x にそろえ、元は細いので太さだけ増やす（湖畔の流木と同じ）
+    static void PlaceLog(Transform parent, Vector3 pos, float size, float yaw)
+    {
+        var log = SceneryModels.Place(parent, "Drift/dead_tree_trunk_1k.fbx", "dead_tree_trunk", pos, size, 0f, byWidth: true, centerXZ: true, simplify: 0.09f);
+        var logSize = log.GetComponentInChildren<MeshRenderer>().bounds.size;
+        var thick = logSize.z > logSize.x ? new Vector3(2.2f, 2.2f, 1f) : new Vector3(1f, 2.2f, 2.2f);
+        log.transform.localScale = Vector3.Scale(log.transform.localScale, thick);
+        log.transform.rotation = Quaternion.Euler(0f, (logSize.z > logSize.x ? 82f : -8f) + yaw * 0.1f, 0f);
     }
 
     // 歩ける範囲の外側に壁を置く（CharacterController の半径ぶん外）。出口の Trigger は RegionBuild が重ねる
     static void BuildBounds(Transform parent, RegionDef def)
     {
-        float cz = (def.minZ + def.maxZ) / 2f, depth = def.maxZ - def.minZ + 2f, width = def.maxX - def.minX + 4f;
+        float cz = (def.minZ + def.maxZ) / 2f, depth = def.maxZ - def.minZ + 2f, width = def.maxX - def.minX + 4f, cx = (def.minX + def.maxX) / 2f;
         BuildLakesideScene.Wall(parent, new Vector3(def.minX - 0.8f, 1f, cz), new Vector3(1f, 2f, depth));
         BuildLakesideScene.Wall(parent, new Vector3(def.maxX + 0.8f, 1f, cz), new Vector3(1f, 2f, depth));
-        BuildLakesideScene.Wall(parent, new Vector3((def.minX + def.maxX) / 2f, 1f, def.maxZ + 0.8f), new Vector3(width, 2f, 1f));
-        BuildLakesideScene.Wall(parent, new Vector3((def.minX + def.maxX) / 2f, 1f, def.minZ - 0.8f), new Vector3(width, 2f, 1f));
+        BuildLakesideScene.Wall(parent, new Vector3(cx, 1f, def.maxZ + 0.8f), new Vector3(width, 2f, 1f));
+        BuildLakesideScene.Wall(parent, new Vector3(cx, 1f, def.minZ - 0.8f), new Vector3(width, 2f, 1f));
     }
 
-    // 雪の粒のきらめき（ホタルと同じ仕組みで、白く漂わせる）
+    // 漂う光（ホタル／雪のきらめき）。ホタルと同じ仕組みで漂わせる
     static void BuildMotes(RegionDef def)
     {
+        if (def.motes <= 0) return;
         var mat = BuildLakesideScene.Additive(def.id + "Mote", BuildLakesideScene.Tex(BuildLakesideScene.Env + "glow_dot.png", false, FilterMode.Bilinear), Color.white);
         var root = new GameObject("Motes");
         var fireflies = root.AddComponent<Fireflies>();
-        BuildLakesideScene.Set(fireflies, "color", p => p.colorValue = new Color(0.85f, 0.92f, 1f, 1f));
+        BuildLakesideScene.Set(fireflies, "color", p => p.colorValue = def.moteColor);
         var mesh = BuildLakesideScene.QuadMesh(false);
         var rng = new System.Random(def.id.GetHashCode() & 0xffff);
-        for (int i = 0; i < 40; i++)
+        for (int i = 0; i < def.motes; i++)
         {
             var pos = new Vector3(
                 Mathf.Lerp(def.minX, def.maxX, (float)rng.NextDouble()),
@@ -231,8 +396,28 @@ public static class BuildRegionScene
                 Mathf.Lerp(def.minZ, def.maxZ + 2f, (float)rng.NextDouble()));
             var go = BuildLakesideScene.MeshObject(root.transform, "Mote", mesh, mat, false, false);
             go.transform.position = pos;
-            go.transform.localScale = Vector3.one * 0.22f;
+            go.transform.localScale = Vector3.one * (def.snow ? 0.12f : 0.34f);
         }
+    }
+
+    static Material BuildSeaMaterial(Material mat, RegionDef def)
+    {
+        mat.SetFloat("_Soft", def.soft);
+        return BuildLakesideScene.Save(mat, "SeaGround");
+    }
+
+    // 足跡：歩いた所に残り、時間がたつと薄れて消える（雪は青みの影、砂は湿った暗い色）
+    static void BuildFootprints(RegionDef def)
+    {
+        if (string.IsNullOrEmpty(def.footprint)) return;
+        bool snow = def.footprint == "snow";
+        var mat = new Material(Shader.Find("NONO/Decal"));
+        var go = new GameObject("Footprints");
+        var fp = go.AddComponent<Footprints>();
+        BuildLakesideScene.Set(fp, "material", p => p.objectReferenceValue = BuildLakesideScene.Save(mat, "Footprint" + def.footprint));
+        BuildLakesideScene.Set(fp, "color", p => p.colorValue = snow ? new Color(0.36f, 0.42f, 0.64f, 0.70f) : new Color(0.30f, 0.22f, 0.15f, 0.62f));
+        BuildLakesideScene.Set(fp, "life", p => p.floatValue = snow ? 16f : 12f);
+        BuildLakesideScene.Set(fp, "shoreOnly", p => p.boolValue = def.kind == "sea");
     }
 
     // NPC：2D の静止スプライト（クロガネと同じ方法）
@@ -243,5 +428,75 @@ public static class BuildRegionScene
         BuildLakesideScene.Character(go.transform, BuildLakesideScene.Sprites + npc.sheet, 3, npc.height, 1.6f, new Color(0.95f, 0.95f, 1.0f));
         BuildLakesideScene.Blob(go.transform, 0.75f, go.transform.position, BuildLakesideScene.BlobMaterial(), 1f);
         BuildLakesideScene.Obstacle(go.transform, go.transform.position, 0.3f);
+    }
+
+    // ---------- 群青の海：湖と同じ水辺（岸の地面・水面・映り込む遠景）に、海の置物を置く ----------
+    static void BuildSea(Transform root, RegionDef def)
+    {
+        var mat = new Material(Shader.Find("NONO/ShoreGround"));
+        string diff = def.marsh ? "Assets/ThirdParty/ForestFloor/forest_leaves_02_diff_1k.jpg" : "Assets/ThirdParty/Ground/gravelly_sand_diff_1k.jpg";
+        string nor = def.marsh ? "Assets/ThirdParty/ForestFloor/forest_leaves_02_nor_gl_1k.jpg" : "Assets/ThirdParty/Ground/gravelly_sand_nor_gl_1k.jpg";
+        mat.SetTexture("_GrassMap", BuildLakesideScene.Tex(diff, true, FilterMode.Bilinear));
+        mat.SetTexture("_SandMap", BuildLakesideScene.Tex(diff, true, FilterMode.Bilinear));
+        mat.SetTexture("_SandNormal", BuildLakesideScene.LinearTex(nor));
+        BuildLakesideScene.MeshObject(root, "Ground", BuildLakesideScene.ShoreMesh(), BuildSeaMaterial(mat, def), false, true);
+        BuildLakesideScene.BuildWater(root);
+        BuildLakesideScene.BuildBackdrop(root);
+
+        var rng = new System.Random(31);
+        float Next(float a, float b) => Mathf.Lerp(a, b, (float)rng.NextDouble());
+        // 岸の岩（大小）
+        var rocks = new Vector3(-6.2f, 0f, -2.6f);
+        SceneryModels.Place(root, "Rock/rock_07_1k.fbx", "rock_07_LOD2", rocks, 2.3f, 25f, byWidth: true, centerXZ: true);
+        SceneryModels.Place(root, "Rock/rock_09_1k.fbx", "rock_09_LOD2", rocks + new Vector3(1.1f, -0.05f, -0.5f), 1.2f, 140f, byWidth: true, centerXZ: true);
+        SceneryModels.Place(root, "Rock/rock_09_1k.fbx", "rock_09_LOD2", rocks + new Vector3(-1.0f, 0f, -0.6f), 1.0f, 260f, byWidth: true, centerXZ: true);
+        BuildLakesideScene.Obstacle(root, rocks, 1.0f);
+        BuildLakesideScene.Obstacle(root, rocks + new Vector3(1.1f, 0f, -0.5f), 0.55f);
+        BuildLakesideScene.Obstacle(root, rocks + new Vector3(-1.0f, 0f, -0.6f), 0.5f);
+        var rocks2 = new Vector3(9.5f, 0f, 1.2f);
+        SceneryModels.Place(root, "Rock/rock_07_1k.fbx", "rock_07_LOD2", rocks2, 1.5f, 80f, byWidth: true, centerXZ: true);
+        BuildLakesideScene.Obstacle(root, rocks2, 0.65f);
+        // 流木
+        PlaceLog(root, new Vector3(2.4f, 0f, 2.5f), 1.45f, 0f);
+        BuildLakesideScene.Obstacle(root, new Vector3(2.8f, 0f, 2.5f), 0.3f);
+        BuildLakesideScene.Obstacle(root, new Vector3(2.0f, 0f, 2.5f), 0.3f);
+        // 岸の木（柳の代わりに細い木を数本）
+        foreach (var t in new[] { new Vector2(-13.5f, 1.2f), new Vector2(13.4f, -1.2f), new Vector2(15.6f, 2.0f) })
+        {
+            SceneryModels.Place(root, BuildLakesideScene.Poplar, "PoplarTree001_LOD2", new Vector3(t.x, 0f, t.y), Next(4.4f, 5.6f), Next(0f, 360f), denseLeaves: true);
+            BuildLakesideScene.Obstacle(root, new Vector3(t.x, 0f, t.y), 0.3f);
+        }
+        // 波打ち際の葦
+        for (float x = -17f; x <= 18f; x += Next(1.8f, 3.6f))
+        {
+            int clump = rng.Next(1, 4);
+            for (int j = 0; j < clump; j++)
+            {
+                float rx = x + j * 0.3f;
+                SceneryModels.Place(root, Reeds[rng.Next(Reeds.Length)], "", new Vector3(rx, -0.1f, Shore.WaterLine(rx) + Next(-0.2f, 0.15f)), Next(0.6f, 1.1f), Next(0f, 360f), byWidth: true, shadows: false);
+            }
+        }
+        BuildLakesideScene.BuildPebbles(root);
+        if (def.marsh)
+        {
+            BuildScatter(root, def);
+            BuildMotes(def);
+            // 水辺の葦をさらに濃く（岸の近くだけ）
+            for (float x = -17f; x <= 18f; x += Next(0.7f, 1.5f))
+                for (int j = 0, n = rng.Next(2, 5); j < n; j++)
+                {
+                    float rx = x + j * 0.25f;
+                    SceneryModels.Place(root, Reeds[rng.Next(Reeds.Length)], "", new Vector3(rx, -0.1f, Shore.WaterLine(rx) + Next(-0.5f, 0.2f)), Next(0.9f, 1.6f), Next(0f, 360f), byWidth: true, shadows: false);
+                }
+        }
+
+        // 壁と浅瀬（z 2.05 より奥は水に入る）
+        BuildBounds(root, def);
+        var shallow = new GameObject("ShallowWater") { tag = "ShallowWater" };
+        shallow.transform.SetParent(root);
+        var box = shallow.AddComponent<BoxCollider>();
+        box.isTrigger = true;
+        box.center = new Vector3((def.minX + def.maxX) / 2f, 0.5f, 3.05f);
+        box.size = new Vector3(def.maxX - def.minX + 2f, 1f, 2f);
     }
 }

@@ -53,10 +53,16 @@ public static class SceneryModels
 
     // 雪の地方（白嶺の雪山）では、木・岩・草も NONO/Foliage で雪をかぶせる。(雪の量, 色味の上書き)
     public static bool Snow;
+    // 森の地方：遠景用に暗くしてある松の色を、近くで見る色（緑）に戻す
+    public static bool Bright;
+    static readonly Dictionary<string, Color> BrightTint = new Dictionary<string, Color>
+    {
+        { "Tree_0Mat", new Color(1.2f, 1.1f, 1.05f) }, { "Tree_1Mat", new Color(0.85f, 1.2f, 0.9f) },
+    };
     static readonly Dictionary<string, (float amount, Color? tint)> SnowLook = new Dictionary<string, (float, Color?)>
     {
         { "Tree_0Mat", (0.5f, new Color(1.25f, 1.15f, 1.1f)) },
-        { "Tree_1Mat", (0.9f, new Color(0.8f, 1.15f, 0.95f)) },
+        { "Tree_1Mat", (1.0f, new Color(0.6f, 0.9f, 0.9f)) },
         { "rock_07", (0.85f, null) }, { "rock_09", (0.85f, null) }, { "rock_moss_set_02", (0.85f, new Color(1.5f, 1.4f, 1.3f)) },
         { "defaultMat", (0.55f, new Color(1.7f, 1.8f, 1.9f)) },
         { "tree_stump_01", (0.7f, null) }, { "dead_tree_trunk", (0.7f, null) },
@@ -106,7 +112,7 @@ public static class SceneryModels
 
     static Material MaterialFor(string name)
     {
-        string key = Snow ? name + "@snow" : name;
+        string key = Snow ? name + "@snow" : Bright && BrightTint.ContainsKey(name) ? name + "@bright" : name;
         if (materials.TryGetValue(key, out var cached)) return cached;
         if (!Table.TryGetValue(name, out var entry)) throw new System.ArgumentException("未登録のマテリアル名: " + name);
 
@@ -120,6 +126,7 @@ public static class SceneryModels
             m.SetFloat("_Snow", snowy ? SnowLook[name].amount : 0f);
             if (snowy && SnowLook[name].tint.HasValue) entry.tint = SnowLook[name].tint.Value;
         }
+        if (!Snow && Bright && BrightTint.TryGetValue(name, out var bright)) entry.tint = bright;
         m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Root + entry.texture));
         m.SetColor("_BaseColor", entry.tint);
         m.SetFloat("_Smoothness", 0f);

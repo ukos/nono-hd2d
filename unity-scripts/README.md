@@ -163,3 +163,13 @@ Editor/
 - 水面はリアルタイム反射なし。物足りなければ仕様書 §3 の段階を上げる
 - 影プロキシのバイアスは URP の標準設定に依存する。影が浮く／埋まる場合は Light の Shadow Bias を調整
 - キャラクターの接地は CharacterController の高さで合わせる（足元＝ルート位置）
+
+## 5. 地方（リージョン）の追加と今回の追加機能
+
+- 地方は `Editor/RegionData.cs` の `RegionDef` を足すだけで作れる。`BuildRegionScene.Run` → `BuildLakesideScene.Run` → `BuildWebGL.Run` の順に実行
+- 奥行き：陸の地方は `DeepenBy`（2.8）だけ北に広げ、北端の出口も同じだけ奥へ移動する。奥ほどキャラが小さくなる（`DepthScale`）
+- 地方名ラベル：`RegionLabel`（画面左上、白・太字）。WebGL には日本語の端末フォントが無いため、`Fonts/RegionLabelFont.ttf`（Noto Sans JP 太字・OFL の切り出し、約55KB）を `Assets/Resources/` に置く。地方名を増やしたら `Tools/subset.py <元のNotoSansJP.ttf> Editor/RegionData.cs <出力.ttf>` で作り直す
+- 足跡：`Footprints`＋`Decal.shader`（雪・砂で数秒かけて薄れる）。`Toxic`/`Ice`/`SnowGround` は沼・氷湖・オアシスと雪原の表現用
+- `Editor/ProceduralRuins.cs`：枯れ木・アーチ・柱・鳥居・宝箱・霧・大樹・吊り橋・ランタン・光の筋などを手続き生成
+- 遠景の背景画像は `Tools/make_*_backdrop.py` で生成。ブラウザ実機テストは `Tools/webtrip3.mjs`（全地方巡回）・`webtrip4.mjs`（足跡）
+- **Asset Store の素材（Altar、Palm など）は公開リポジトリに含めない**。`Assets/ThirdParty/` はローカルのみ。無い場合その props は表示されない

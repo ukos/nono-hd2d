@@ -6,13 +6,14 @@ using UnityEngine;
 // 地方定義（データ）。lite 版の REGIONS（docs/hd2d-region-data-design-2026-11-18.md）と同じ考え方で、
 // 地方を1つ足す作業を「ここへ1エントリ足す＋素材を置く」にする。
 // 座標は Unity 側（地方の中心が x=0。lite の z は符号を反転）。lite の値を写すときは x - centerX、z は反転する。
+// 世界地図は docs/hd2d-world-map-alignment-2026-11-19.md（4×4 の大地方グリッド、北が上）。
 public class RegionExitDef
 {
-    public string edge;        // "west" / "east"
-    public float at;           // 出口の位置（x）。この x より外側が出口になる
+    public string edge;        // "west" / "east" / "north" / "south"
+    public float at;           // 出口の位置（west/east は x、north/south は z）。この位置より外側が出口になる
     public string toScene;     // 行き先のシーン名。null ならまだ無い地方で、壁のまま
     public Vector2 spawn;      // 行き先での x, z
-    public int row;            // 行き先での向き（2=東向き、6=西向き）
+    public int row;            // 行き先での向き（0=南 2=東 4=北 6=西）
 }
 
 public class RegionNpc
@@ -23,20 +24,33 @@ public class RegionNpc
     public Vector2 pos;        // x, z
 }
 
+// 置物を乱数で散らす（小道の線 zCenter から offMin〜offMax 離れた所）。side: 0=両側 +1=奥側（北）だけ -1=手前側だけ
 public class RegionScatter
 {
-    public string kind;        // "pine" / "rock" / "frost"（霜の草）
+    public string kind;        // pine / forest / oak / poplar / poplarRow / bush / rock / reed / log / stump
     public int count;
     public int seed;
     public Vector2 xRange;
-    public float zCenter;      // 小道の線
+    public float zCenter;
     public float offMin, offMax;
     public Vector2 size;
+    public int side;
+}
+
+// 決まった場所に1つ置く物（大岩など）
+public class RegionProp
+{
+    public string kind;        // rock / log / stump
+    public Vector2 pos;
+    public float size;
+    public float yaw;
+    public float obstacle;     // 当たり判定の半径（0 ならなし）
 }
 
 public class RegionDef
 {
     public string id, label, scene;
+    public string kind = "land";             // land=地面の上の地方 / sea=湖と同じ水辺の地方
     public float centerX;
     public float minX, maxX, minZ, maxZ;     // 歩ける範囲（nono の中心）
     public Color fog;
@@ -46,11 +60,30 @@ public class RegionDef
     public Color ambientSky, ambientEquator, ambientGround;
     public Color background;                 // カメラの背景色
     public float exposure;
-    public bool snow;
+    public bool snow;                        // 木・岩・草に雪をかぶせる
+    public float treeSimplify;               // 木の間引き（頂点をまとめる格子の大きさ[m]。0 でなし）
+    public bool brightPines;                 // 松を近くで見る色（緑）にする
+    public bool rolling;                     // 起伏のある地形（Meadow.Height の地方用の式）
+    public string groundDiffuse, groundNormal;
+    public Color groundTint = Color.white, pathTint = Color.white;
+    public float sparkle;                    // 地面のきらめき（雪だけ）
+    public float soft;                       // 地面のふかふか感（0〜1）
+    public string footprint;                 // 足跡："snow" / "sand"（時間で薄れて消える）
+    public string backdrop;                  // 遠景の写真（Assets/Art/Env/）
+    public Color backdropTint = new Color(0.95f, 0.95f, 1f);
+    public int motes;                        // 漂う光の数
+    public Color moteColor = Color.white;
     public Vector3 spawn;                    // 最初に入ったときの位置（x, 0, z）
+    public List<Vector2> keepClear = new List<Vector2>(); // 到着位置（置物を避ける）
     public List<RegionExitDef> exits = new List<RegionExitDef>();
     public List<RegionNpc> npcs = new List<RegionNpc>();
     public List<RegionScatter> scatter = new List<RegionScatter>();
+    public List<RegionProp> props = new List<RegionProp>();
+    public Color mist; public int mistCount;  // 低い霧（加算の板の色と枚数）
+    public bool marsh;                       // kind=sea の水辺を沼にする（泥の岸・葦・木・ホタル）
+    public bool poolWater;                   // 池をオアシスの水にする（平ら）
+    public bool poolIce;                     // 池を凍った湖にする
+    public Vector3 pool;                     // 毒の池（x, z, 半径。半径0でなし）
 }
 
 public static class RegionDefs
@@ -64,37 +97,331 @@ public static class RegionDefs
         id = "hajimari", label = "はじまりの野", scene = "Lakeside", centerX = 0f,
         minX = -15.5f, maxX = 15.5f, minZ = -8.6f, maxZ = 3.05f,
         spawn = new Vector3(0f, 0f, -0.6f),
-        exits = { new RegionExitDef { edge = "east", at = 15.25f, toScene = "Hakurei", spawn = new Vector2(-14.8f, -0.4f), row = 2 } },
+        exits =
+        {
+            new RegionExitDef { edge = "east", at = 15.25f, toScene = "Hakurei", spawn = new Vector2(-14.8f, -0.4f), row = 2 },
+            new RegionExitDef { edge = "north", at = 2.75f, toScene = "Reihou", spawn = new Vector2(0f, -6.2f), row = 4 },   // 浅瀬を渡って北へ
+            new RegionExitDef { edge = "south", at = -8.1f, toScene = "Shakusa", spawn = new Vector2(0f, 1.6f), row = 0 },
+        },
     };
 
-    // 白嶺の雪山。lite の hakurei（centerX 340）を写した。西の端からはじまりの野へ。
-    // 東・北・南の出口（大森林・終末の大地・群青の海）は、その地方を作るまで壁のまま。
+    // 白嶺の雪山（lite の hakurei、centerX 340）。西＝はじまりの野、東＝大森林、北＝終末の大地、南＝群青の海。
     public static readonly RegionDef Hakurei = new RegionDef
     {
         id = "hakurei", label = "白嶺の雪山", scene = "Hakurei", centerX = 340f,
         minX = -16.6f, maxX = 17.6f, minZ = -8.0f, maxZ = 3.4f,
-        fog = Hex(0xa9a7cf), fogNear = 14f, fogFar = 44f,
-        sunColor = Hex(0xffb36b), sunIntensity = 1.55f, // 光は湖の夕景のまま
-        ambientSky = Hex(0xb7bde6), ambientEquator = Hex(0xa6a9d0), ambientGround = Hex(0x8a8fb4),
-        background = Hex(0x6f84cf), exposure = 0.25f, snow = true,
+        fog = Hex(0xb4b8dc), fogNear = 12f, fogFar = 42f,
+        sunColor = Hex(0xffc29a), sunIntensity = 1.7f, // 低い夕日。影は青く
+        ambientSky = Hex(0x93a6e2), ambientEquator = Hex(0x7488cc), ambientGround = Hex(0x5a6aa0),
+        background = Hex(0x6f84cf), exposure = 0.25f, snow = true, rolling = true,
+        groundDiffuse = "Snow/snow_02_diff_1k.jpg", groundNormal = "Snow/snow_02_nor_gl_1k.jpg",
+        groundTint = new Color(0.82f, 0.95f, 1.25f), pathTint = new Color(0.70f, 0.70f, 0.80f), sparkle = 1f, soft = 1f, footprint = "snow",
+        backdrop = "backdrop_snow.jpg", motes = 150,
+        pool = new Vector3(-6.0f, 2.0f, 3.2f), poolIce = true, moteColor = new Color(0.85f, 0.92f, 1f),
         spawn = new Vector3(-14.8f, 0f, -0.4f),
+        keepClear = { new Vector2(-14.8f, -0.4f), new Vector2(15.9f, -0.4f), new Vector2(0f, 1.6f), new Vector2(0f, -6.2f) },
         exits =
         {
             new RegionExitDef { edge = "west", at = -15.8f, toScene = "Lakeside", spawn = new Vector2(14.7f, -0.6f), row = 6 },
-            new RegionExitDef { edge = "east", at = 17.2f, toScene = null },
+            new RegionExitDef { edge = "east", at = 17.1f, toScene = "Daishinrin", spawn = new Vector2(-14.6f, -0.4f), row = 2 },
+            new RegionExitDef { edge = "north", at = 2.9f, toScene = "Shumatsu", spawn = new Vector2(0f, -6.2f), row = 4 },
+            new RegionExitDef { edge = "south", at = -7.5f, toScene = "Gunjou", spawn = new Vector2(0f, 1.5f), row = 0 },
+        },
+        props =
+        {
+            new RegionProp { kind = "torii", pos = new Vector2(0.2f, 3.1f), size = 1.0f, yaw = 0f },
+            new RegionProp { kind = "rock", pos = new Vector2(-9.8f, -3.7f), size = 3.3f, yaw = 30f, obstacle = 1.3f },
+            new RegionProp { kind = "rock", pos = new Vector2(11.6f, -3.9f), size = 3.6f, yaw = 200f, obstacle = 1.4f },
+            new RegionProp { kind = "rock", pos = new Vector2(13.4f, -2.4f), size = 2.2f, yaw = 80f, obstacle = 0.9f },
         },
         npcs = { new RegionNpc { name = "Shiro", sheet = "shiro_sheet.png", height = 1.02f, pos = new Vector2(5.6f, 1.5f) } },
         scatter =
         {
-            new RegionScatter { kind = "pine", count = 16, seed = 71, xRange = new Vector2(-15.5f, 15.5f), zCenter = -0.6f, offMin = 4.6f, offMax = 8.6f, size = new Vector2(2.6f, 4.2f) },
+            new RegionScatter { kind = "pine", count = 16, seed = 71, xRange = new Vector2(-15.5f, 15.5f), zCenter = -0.6f, offMin = 4.6f, offMax = 8.6f, size = new Vector2(2.6f, 4.2f), side = 1 },
             new RegionScatter { kind = "rock", count = 18, seed = 73, xRange = new Vector2(-16f, 16f), zCenter = -0.6f, offMin = 2.4f, offMax = 7.6f, size = new Vector2(0.9f, 1.8f) },
-            new RegionScatter { kind = "frost", count = 70, seed = 79, xRange = new Vector2(-16f, 16f), zCenter = -0.6f, offMin = 1.8f, offMax = 6.8f, size = new Vector2(0.7f, 1.2f) },
+            new RegionScatter { kind = "reed", count = 70, seed = 79, xRange = new Vector2(-16f, 16f), zCenter = -0.6f, offMin = 1.8f, offMax = 6.8f, size = new Vector2(0.7f, 1.2f) },
             // 奥の低い針葉樹林（遠景の板の手前）。zCenter は絶対位置
-            new RegionScatter { kind = "forest", count = 110, seed = 83, xRange = new Vector2(-34f, 36f), zCenter = 8.2f, offMin = 0f, offMax = 4.6f, size = new Vector2(3.0f, 4.6f) },
+            new RegionScatter { kind = "forest", count = 110, seed = 83, xRange = new Vector2(-34f, 36f), zCenter = 8.2f, offMin = 0f, offMax = 4.6f, size = new Vector2(3.0f, 4.6f), side = 1 },
         },
     };
 
-    public static readonly RegionDef[] All = { Hajimari, Hakurei };
+    // 大森林（lite の daishinrin、centerX 85）。西＝白嶺の雪山。北（黄昏の地）・東（機械遺跡）・南（海の底）はまだ壁。
+    public static readonly RegionDef Daishinrin = new RegionDef
+    {
+        id = "daishinrin", label = "大森林", scene = "Daishinrin", centerX = 85f,
+        minX = -16.4f, maxX = 17.5f, minZ = -8.0f, maxZ = 2.6f,
+        fog = Hex(0x463257), fogNear = 9f, fogFar = 30f,
+        sunColor = Hex(0xffb36b), sunIntensity = 1.55f,
+        ambientSky = Hex(0x8a78b8), ambientEquator = Hex(0x6e6892), ambientGround = Hex(0x3a4a40),
+        background = Hex(0x1e2b26), exposure = 0.45f, rolling = true, brightPines = true, treeSimplify = 0.14f,
+        groundDiffuse = "ForestFloor/forest_leaves_02_diff_1k.jpg", groundNormal = "ForestFloor/forest_leaves_02_nor_gl_1k.jpg",
+        groundTint = new Color(0.62f, 0.84f, 0.66f), pathTint = new Color(0.80f, 0.74f, 0.66f), sparkle = 0f,
+        backdrop = "backdrop_forest.jpg", backdropTint = new Color(0.9f, 0.9f, 0.95f), motes = 16, moteColor = new Color(1f, 0.9f, 0.55f),
+        spawn = new Vector3(-14.6f, 0f, -0.4f),
+        keepClear = { new Vector2(-14.6f, -0.4f), new Vector2(0f, 1.1f), new Vector2(0f, -6.2f) },
+        exits =
+        {
+            new RegionExitDef { edge = "west", at = -15.9f, toScene = "Hakurei", spawn = new Vector2(15.9f, -0.4f), row = 6 },
+            new RegionExitDef { edge = "north", at = 2.1f, toScene = "Tasogare", spawn = new Vector2(0f, -6.2f), row = 4 },
+            new RegionExitDef { edge = "south", at = -7.5f, toScene = "Umisoko", spawn = new Vector2(0f, 1.6f), row = 0 },
+        },
+        npcs = { new RegionNpc { name = "Yoru", sheet = "yoru_sheet.png", height = 1.1f, pos = new Vector2(5f, 1.2f) } },
+        scatter =
+        {
+            new RegionScatter { kind = "oak", count = 10, seed = 7, xRange = new Vector2(-16f, 17f), zCenter = -0.4f, offMin = 3.6f, offMax = 6.6f, size = new Vector2(4.6f, 6.4f), side = 1 },
+            new RegionScatter { kind = "poplar", count = 10, seed = 9, xRange = new Vector2(-16f, 17f), zCenter = -0.4f, offMin = 3.2f, offMax = 7.2f, size = new Vector2(4.4f, 6.6f), side = 1 },
+            new RegionScatter { kind = "bush", count = 30, seed = 13, xRange = new Vector2(-16f, 17f), zCenter = -0.4f, offMin = 1.6f, offMax = 7.4f, size = new Vector2(0.8f, 1.5f) },
+            new RegionScatter { kind = "rock", count = 8, seed = 17, xRange = new Vector2(-16f, 17f), zCenter = -0.4f, offMin = 2.0f, offMax = 7.0f, size = new Vector2(0.7f, 1.3f) },
+            new RegionScatter { kind = "pine", count = 24, seed = 31, xRange = new Vector2(-16f, 17f), zCenter = 2.6f, offMin = 1.2f, offMax = 4.4f, size = new Vector2(3.4f, 5.2f), side = 1 },
+            new RegionScatter { kind = "forest", count = 30, seed = 19, xRange = new Vector2(-34f, 36f), zCenter = 7.2f, offMin = 0f, offMax = 4.6f, size = new Vector2(3.4f, 5.0f), side = 1 },
+            new RegionScatter { kind = "poplarRow", count = 420, seed = 23, xRange = new Vector2(-40f, 42f), zCenter = 10.5f, offMin = 0f, offMax = 3.4f, size = new Vector2(4.0f, 6.4f), side = 1 },
+        },
+        props =
+        {
+            new RegionProp { kind = "log", pos = new Vector2(3.5f, 1.3f), size = 1.5f, yaw = -30f, obstacle = 0.4f },
+            // 巨木の里：太い巨木、吊り橋、ランタン、木漏れ日の筋
+            new RegionProp { kind = "giantTree", pos = new Vector2(-9.5f, 5.4f), size = 1.5f },
+            new RegionProp { kind = "giantTree", pos = new Vector2(-1.0f, 6.3f), size = 1.7f },
+            new RegionProp { kind = "giantTree", pos = new Vector2(8.2f, 5.6f), size = 1.5f },
+            new RegionProp { kind = "bridge", pos = new Vector2(-8.0f, 5.8f), size = 6.4f, yaw = 4f },
+            new RegionProp { kind = "bridge", pos = new Vector2(0.4f, 6.2f), size = 6.6f, yaw = -3f },
+            new RegionProp { kind = "lantern", pos = new Vector2(-3.4f, 1.2f), size = 1.0f },
+            new RegionProp { kind = "lantern", pos = new Vector2(4.2f, 1.4f), size = 1.0f },
+            new RegionProp { kind = "lantern", pos = new Vector2(10.0f, 0.4f), size = 1.0f },
+            new RegionProp { kind = "shaft", pos = new Vector2(-5.0f, 3.6f), size = 10f, yaw = 14f },
+            new RegionProp { kind = "shaft", pos = new Vector2(2.0f, 4.2f), size = 11f, yaw = 12f },
+            new RegionProp { kind = "shaft", pos = new Vector2(7.0f, 3.4f), size = 9f, yaw = 16f },
+            new RegionProp { kind = "shaft", pos = new Vector2(-12.0f, 3.0f), size = 9f, yaw = 13f },
+        },
+    };
+
+    // 終末の大地（lite の shumatsu、centerX 255）。南＝白嶺の雪山。西（天嶺の霊峰）・東（黄昏の地）はまだ壁。
+    public static readonly RegionDef Shumatsu = new RegionDef
+    {
+        id = "shumatsu", label = "終末の大地", scene = "Shumatsu", centerX = 255f,
+        minX = -16.6f, maxX = 17.6f, minZ = -8.0f, maxZ = 3.4f,
+        fog = Hex(0x3a1c26), fogNear = 10f, fogFar = 38f,
+        sunColor = Hex(0xff8050), sunIntensity = 1.35f,
+        ambientSky = Hex(0x7a4a58), ambientEquator = Hex(0x5a3a48), ambientGround = Hex(0x3a2630),
+        background = Hex(0x2a1418), exposure = 0.35f, rolling = true,
+        groundDiffuse = "Wasteland/dry_ground_rocks_diff_1k.jpg", groundNormal = "Wasteland/dry_ground_rocks_nor_gl_1k.jpg",
+        groundTint = new Color(0.46f, 0.37f, 0.36f), pathTint = new Color(0.80f, 0.70f, 0.66f), sparkle = 0f,
+        backdrop = "backdrop_shumatsu.jpg", motes = 30, moteColor = new Color(1f, 0.55f, 0.35f),
+        pool = new Vector3(12.0f, 2.2f, 3.0f),
+        spawn = new Vector3(0f, 0f, -6.2f),
+        keepClear = { new Vector2(0f, -6.2f), new Vector2(15.9f, -0.4f), new Vector2(-14.8f, -0.4f) },
+        exits =
+        {
+            new RegionExitDef { edge = "south", at = -7.5f, toScene = "Hakurei", spawn = new Vector2(0f, 1.6f), row = 0 },
+            new RegionExitDef { edge = "west", at = -15.8f, toScene = "Reihou", spawn = new Vector2(15.9f, -0.4f), row = 6 },
+            new RegionExitDef { edge = "east", at = 17.1f, toScene = "Tasogare", spawn = new Vector2(-14.8f, -0.4f), row = 2 },
+        },
+        npcs =
+        {
+            new RegionNpc { name = "Kurogane", sheet = "kurogane_sheet.png", height = 1.12f, pos = new Vector2(3.5f, 1.4f) },
+            new RegionNpc { name = "Gou", sheet = "gou_sheet.png", height = 1.18f, pos = new Vector2(-8f, 1.2f) },
+        },
+        scatter =
+        {
+            new RegionScatter { kind = "deadTree", count = 12, seed = 53, xRange = new Vector2(-16f, 17f), zCenter = -0.6f, offMin = 3.4f, offMax = 7.6f, size = new Vector2(0.8f, 1.2f) },
+            new RegionScatter { kind = "deadTree", count = 34, seed = 57, xRange = new Vector2(-30f, 32f), zCenter = 7.0f, offMin = 0f, offMax = 4.6f, size = new Vector2(1.2f, 1.9f), side = 1 },
+            new RegionScatter { kind = "rock", count = 26, seed = 55, xRange = new Vector2(-16f, 17f), zCenter = -0.6f, offMin = 2.2f, offMax = 7.8f, size = new Vector2(0.6f, 1.5f) },
+            new RegionScatter { kind = "reed", count = 40, seed = 59, xRange = new Vector2(-16f, 17f), zCenter = -0.6f, offMin = 1.8f, offMax = 6.8f, size = new Vector2(0.5f, 0.9f) },
+            new RegionScatter { kind = "log", count = 5, seed = 61, xRange = new Vector2(-16f, 17f), zCenter = -0.6f, offMin = 2.4f, offMax = 7.0f, size = new Vector2(1.0f, 1.8f) },
+            // 奥の岩山（遠景の板の手前）
+            new RegionScatter { kind = "rock", count = 60, seed = 67, xRange = new Vector2(-34f, 36f), zCenter = 8.5f, offMin = 0f, offMax = 4.5f, size = new Vector2(2.2f, 4.6f), side = 1 },
+        },
+        props =
+        {
+            new RegionProp { kind = "arch", pos = new Vector2(-7.5f, 2.2f), size = 1.0f, yaw = 8f },
+            new RegionProp { kind = "arch", pos = new Vector2(8.6f, -2.2f), size = 0.9f, yaw = 200f },
+            new RegionProp { kind = "pillar", pos = new Vector2(4.4f, 2.6f), size = 1.4f, yaw = 30f, obstacle = 0.9f },
+            new RegionProp { kind = "rock", pos = new Vector2(6.8f, 3.0f), size = 2.6f, yaw = 20f, obstacle = 1.1f },
+            new RegionProp { kind = "rock", pos = new Vector2(-12f, 2.8f), size = 2.1f, yaw = 260f, obstacle = 0.9f },
+            new RegionProp { kind = "stump", pos = new Vector2(-4f, 2.8f), size = 0.9f, yaw = 40f, obstacle = 0.4f },
+        },
+    };
+
+    // 群青の海（lite の gunjou、centerX 1105）。湖と同じ水辺の作り（kind = sea）。北＝白嶺の雪山（浅瀬を渡る）。
+    // 西（灼砂の砂漠）・東（海の底）・南（霞の竹林）はまだ壁。
+    public static readonly RegionDef Gunjou = new RegionDef
+    {
+        id = "gunjou", label = "群青の海", scene = "Gunjou", kind = "sea", centerX = 1105f,
+        minX = -16.6f, maxX = 17.6f, minZ = -8.6f, maxZ = 3.05f,
+        fog = Hex(0x2c4a66), fogNear = 16f, fogFar = 48f,
+        sunColor = Hex(0xffb36b), sunIntensity = 1.55f,
+        ambientSky = Hex(0x8a9ee0), ambientEquator = Hex(0x7088b8), ambientGround = Hex(0x5a6a74),
+        background = Hex(0x24405c), exposure = 0.55f, soft = 1f, footprint = "sand",
+        backdrop = "backdrop_sea.jpg",
+        spawn = new Vector3(-14.8f, 0f, -0.4f),
+        keepClear = { new Vector2(0f, 1.5f), new Vector2(-14.8f, -0.4f), new Vector2(15.9f, -0.4f) },
+        exits =
+        {
+            new RegionExitDef { edge = "north", at = 2.75f, toScene = "Hakurei", spawn = new Vector2(0f, -6.2f), row = 4 },
+            new RegionExitDef { edge = "west", at = -15.8f, toScene = "Shakusa", spawn = new Vector2(15.9f, -0.4f), row = 6 },
+            new RegionExitDef { edge = "east", at = 17.1f, toScene = "Umisoko", spawn = new Vector2(-14.8f, -0.4f), row = 2 },
+        },
+        npcs = { new RegionNpc { name = "Nibulus", sheet = "nibulus_sheet.png", height = 0.95f, pos = new Vector2(5.4f, 1.0f) } },
+    };
+
+    // 天嶺の霊峰（lite の reihou、centerX 510）。南＝はじまりの野（浅瀬を渡る）、東＝終末の大地。
+    public static readonly RegionDef Reihou = new RegionDef
+    {
+        id = "reihou", label = "天嶺の霊峰", scene = "Reihou", centerX = 510f,
+        minX = -16.6f, maxX = 17.6f, minZ = -8.0f, maxZ = 3.4f,
+        fog = Hex(0xbccbe8), fogNear = 12f, fogFar = 44f,
+        sunColor = Hex(0xffe0bc), sunIntensity = 1.7f,
+        ambientSky = Hex(0xa8c0f0), ambientEquator = Hex(0x90a8d0), ambientGround = Hex(0x607050),
+        background = Hex(0xa4c0ee), exposure = 0.55f, rolling = true,
+        groundDiffuse = "Assets/Art/Env/gtex_grass.png", groundNormal = "ForestFloor/forest_leaves_02_nor_gl_1k.jpg",
+        groundTint = new Color(0.95f, 1.05f, 0.9f), pathTint = new Color(0.78f, 0.72f, 0.62f), sparkle = 0f,
+        backdrop = "backdrop_highland.jpg", mist = new Color(0.34f, 0.38f, 0.46f, 1f), mistCount = 14, motes = 10, moteColor = new Color(1f, 0.9f, 0.6f),
+        spawn = new Vector3(0f, 0f, -6.2f),
+        keepClear = { new Vector2(0f, -6.2f), new Vector2(0f, 1.6f), new Vector2(15.9f, -0.4f) },
+        exits =
+        {
+            new RegionExitDef { edge = "south", at = -7.5f, toScene = "Lakeside", spawn = new Vector2(0f, 1.5f), row = 0 },
+            new RegionExitDef { edge = "east", at = 17.1f, toScene = "Shumatsu", spawn = new Vector2(-14.8f, -0.4f), row = 2 },
+        },
+        npcs = { new RegionNpc { name = "Kogane", sheet = "kogane_sheet.png", height = 1.06f, pos = new Vector2(-6.4f, 1.5f) } },
+        scatter =
+        {
+            new RegionScatter { kind = "reed", count = 220, seed = 127, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 1.7f, offMax = 7.6f, size = new Vector2(0.9f, 1.4f) },
+            new RegionScatter { kind = "rock", count = 14, seed = 131, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 2.4f, offMax = 7.8f, size = new Vector2(0.8f, 1.6f) },
+            new RegionScatter { kind = "poplar", count = 6, seed = 137, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 4.4f, offMax = 7.6f, size = new Vector2(4.4f, 6.0f), side = 1 },
+            new RegionScatter { kind = "forest", count = 40, seed = 139, xRange = new Vector2(-34f, 36f), zCenter = 8.0f, offMin = 0f, offMax = 4.0f, size = new Vector2(2.6f, 4.0f), side = 1 },
+        },
+        props = { new RegionProp { kind = "oak", pos = new Vector2(10f, 3.0f), size = 6.2f, yaw = 40f, obstacle = 0.45f } },
+    };
+
+    // 黄昏の地（lite の tasogare、centerX 765）。西＝終末の大地、南＝大森林。東（氷河）はまだ壁。
+    public static readonly RegionDef Tasogare = new RegionDef
+    {
+        id = "tasogare", label = "黄昏の地", scene = "Tasogare", centerX = 765f,
+        minX = -16.6f, maxX = 17.6f, minZ = -8.0f, maxZ = 3.4f,
+        fog = Hex(0x4a3a58), fogNear = 10f, fogFar = 38f,
+        sunColor = Hex(0xffc4a0), sunIntensity = 1.5f,
+        ambientSky = Hex(0x8a70b0), ambientEquator = Hex(0x6c5a88), ambientGround = Hex(0x40343c),
+        background = Hex(0x2c2126), exposure = 0.45f, rolling = true,
+        groundDiffuse = "Cracked/mud_cracked_dry_03_diff_1k.jpg", groundNormal = "Cracked/mud_cracked_dry_03_nor_gl_1k.jpg",
+        groundTint = new Color(0.60f, 0.54f, 0.56f), pathTint = new Color(0.72f, 0.66f, 0.74f), sparkle = 0f,
+        backdrop = "backdrop_twilight.jpg", mist = new Color(0.30f, 0.18f, 0.22f, 1f), mistCount = 16, motes = 10, moteColor = new Color(1f, 0.7f, 0.5f),
+        spawn = new Vector3(-14.8f, 0f, -0.4f),
+        keepClear = { new Vector2(-14.8f, -0.4f), new Vector2(15.9f, -0.4f), new Vector2(0f, 1.1f), new Vector2(0f, -6.2f) },
+        exits =
+        {
+            new RegionExitDef { edge = "west", at = -15.8f, toScene = "Shumatsu", spawn = new Vector2(15.9f, -0.4f), row = 6 },
+            new RegionExitDef { edge = "south", at = -7.5f, toScene = "Daishinrin", spawn = new Vector2(0f, 1.1f), row = 0 },
+        },
+        npcs = { new RegionNpc { name = "Iwao", sheet = "iwao_sheet.png", height = 1.3f, pos = new Vector2(6f, 0.6f) } },
+        scatter =
+        {
+            new RegionScatter { kind = "deadTree", count = 12, seed = 231, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 3.6f, offMax = 7.6f, size = new Vector2(0.9f, 1.4f) },
+            new RegionScatter { kind = "deadTree", count = 28, seed = 233, xRange = new Vector2(-30f, 32f), zCenter = 7.0f, offMin = 0f, offMax = 4.6f, size = new Vector2(1.3f, 2.1f), side = 1 },
+            new RegionScatter { kind = "ruin:Rubble_3", count = 9, seed = 237, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 1.8f, offMax = 6.0f, size = new Vector2(0.9f, 1.6f) },
+            new RegionScatter { kind = "ruin:Column_broken_small", count = 5, seed = 239, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 2.0f, offMax = 6.0f, size = new Vector2(0.9f, 1.5f) },
+            new RegionScatter { kind = "reed", count = 60, seed = 217, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 1.8f, offMax = 6.8f, size = new Vector2(0.5f, 0.9f) },
+            new RegionScatter { kind = "rock", count = 14, seed = 211, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 2.2f, offMax = 7.8f, size = new Vector2(0.7f, 1.5f) },
+            new RegionScatter { kind = "rock", count = 50, seed = 219, xRange = new Vector2(-34f, 36f), zCenter = 8.5f, offMin = 0f, offMax = 4.5f, size = new Vector2(2.2f, 5.0f), side = 1 },
+        },
+        props =
+        {
+            // 左：崩れた石壁の連なり（壁は z 方向に長いので 90° 回して横に伸ばす）
+            new RegionProp { kind = "ruin:Wall_broken_1", pos = new Vector2(-9.0f, 2.2f), size = 1.25f, yaw = 92f, obstacle = 0.45f },
+            new RegionProp { kind = "ruin:Wall_broken_2", pos = new Vector2(-5.2f, 2.5f), size = 1.5f, yaw = 86f, obstacle = 0.5f },
+            new RegionProp { kind = "ruin:Wall_small", pos = new Vector2(-12.4f, 1.9f), size = 1.4f, yaw = 98f, obstacle = 0.5f },
+            new RegionProp { kind = "ruin:Gate_broken", pos = new Vector2(-1.0f, 2.8f), size = 0.9f, yaw = 4f, obstacle = 0.45f },
+            // 右：アーチと折れた柱
+            new RegionProp { kind = "ruin:Arch_3", pos = new Vector2(9.2f, 2.6f), size = 0.75f, yaw = 190f, obstacle = 0.5f },
+            new RegionProp { kind = "ruin:Broken_column", pos = new Vector2(4.4f, 2.5f), size = 1.5f, yaw = 30f, obstacle = 0.5f },
+            new RegionProp { kind = "rock", pos = new Vector2(13.4f, -1.4f), size = 2.4f, yaw = 200f, obstacle = 1.0f },
+            // 光る宝箱
+            new RegionProp { kind = "chest", pos = new Vector2(-7.2f, 0.9f), size = 1.0f, yaw = 20f, obstacle = 0.45f },
+            // 石畳：小道に沿って平らな石板
+            new RegionProp { kind = "ruin:Rubble_4", pos = new Vector2(-4.2f, -0.7f), size = 1.0f, yaw = 8f },
+            new RegionProp { kind = "ruin:Rubble_4", pos = new Vector2(-2.4f, -0.5f), size = 0.9f, yaw = 95f },
+            new RegionProp { kind = "ruin:Rubble_4", pos = new Vector2(-0.4f, -0.8f), size = 1.1f, yaw = 40f },
+            new RegionProp { kind = "ruin:Rubble_4", pos = new Vector2(1.6f, -0.5f), size = 1.0f, yaw = 120f },
+            new RegionProp { kind = "ruin:Rubble_4", pos = new Vector2(3.6f, -0.9f), size = 0.9f, yaw = 70f },
+            new RegionProp { kind = "ruin:Rubble_4", pos = new Vector2(5.6f, -0.5f), size = 1.0f, yaw = 15f },
+        },
+    };
+
+    // 海の底（lite の umisoko、centerX 595）。北＝大森林、西＝群青の海。沼の景観（水草と倒木）。東・南はまだ壁。
+    public static readonly RegionDef Umisoko = new RegionDef
+    {
+        id = "umisoko", label = "海の底", scene = "Umisoko", kind = "sea", marsh = true, centerX = 595f,
+        minX = -16.6f, maxX = 17.6f, minZ = -8.6f, maxZ = 3.05f,
+        fog = Hex(0x2e4038), fogNear = 8f, fogFar = 26f,
+        sunColor = Hex(0xffb36b), sunIntensity = 1.55f,
+        ambientSky = Hex(0x7aa8a8), ambientEquator = Hex(0x5a8088), ambientGround = Hex(0x2c4440),
+        background = Hex(0x1f2e26), exposure = 0.5f, soft = 0.6f, footprint = "sand",
+        backdrop = "backdrop_marsh.jpg", motes = 26, moteColor = new Color(0.7f, 1f, 0.8f),
+        spawn = new Vector3(-14.8f, 0f, -0.4f),
+        keepClear = { new Vector2(-14.8f, -0.4f), new Vector2(15.9f, -0.4f), new Vector2(0f, 1.6f), new Vector2(0f, -6.2f) },
+        exits =
+        {
+            new RegionExitDef { edge = "north", at = 2.75f, toScene = "Daishinrin", spawn = new Vector2(0f, -6.2f), row = 4 },
+            new RegionExitDef { edge = "west", at = -15.8f, toScene = "Gunjou", spawn = new Vector2(15.9f, -0.4f), row = 6 },
+        },
+        scatter =
+        {
+            new RegionScatter { kind = "reed", count = 260, seed = 139, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 1.7f, offMax = 7.4f, size = new Vector2(0.9f, 1.5f) },
+            new RegionScatter { kind = "rock", count = 8, seed = 149, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 2.6f, offMax = 7.6f, size = new Vector2(0.7f, 1.4f) },
+            new RegionScatter { kind = "log", count = 6, seed = 151, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 2.2f, offMax = 7.4f, size = new Vector2(1.0f, 1.8f) },
+            new RegionScatter { kind = "stump", count = 4, seed = 153, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 2.2f, offMax = 7.0f, size = new Vector2(0.7f, 1.0f) },
+            new RegionScatter { kind = "poplarRow", count = 90, seed = 157, xRange = new Vector2(-40f, 42f), zCenter = 9.5f, offMin = 0f, offMax = 3.4f, size = new Vector2(3.6f, 6.0f), side = 1 },
+            new RegionScatter { kind = "forest", count = 40, seed = 159, xRange = new Vector2(-34f, 36f), zCenter = 6.8f, offMin = 0f, offMax = 3.6f, size = new Vector2(3.0f, 4.6f), side = 1 },
+        },
+    };
+
+    // 灼砂の砂漠（lite の shakusa、centerX 1020）。北＝はじまりの野、東＝群青の海。南（紅蓮の火山）はまだ壁。
+    public static readonly RegionDef Shakusa = new RegionDef
+    {
+        id = "shakusa", label = "灼砂の砂漠", scene = "Shakusa", centerX = 1020f,
+        minX = -16.6f, maxX = 17.6f, minZ = -8.0f, maxZ = 3.4f,
+        fog = Hex(0xd9c496), fogNear = 16f, fogFar = 52f,
+        sunColor = Hex(0xfff0cc), sunIntensity = 1.75f,
+        ambientSky = Hex(0xb4c8f0), ambientEquator = Hex(0xc8b890), ambientGround = Hex(0x9a8058),
+        background = Hex(0x8ab4ea), exposure = 0.6f, rolling = true,
+        groundDiffuse = "Ground/gravelly_sand_diff_1k.jpg", groundNormal = "Ground/gravelly_sand_nor_gl_1k.jpg",
+        groundTint = new Color(1.18f, 1.0f, 0.74f), pathTint = new Color(0.82f, 0.74f, 0.62f), sparkle = 0f,
+        backdrop = "backdrop_desert.jpg", motes = 8, moteColor = new Color(1f, 0.9f, 0.6f),
+        pool = new Vector3(-8.0f, 2.2f, 4.6f), poolWater = true, soft = 0.5f, footprint = "sand",
+        spawn = new Vector3(0f, 0f, 1.6f),
+        keepClear = { new Vector2(0f, 1.6f), new Vector2(0f, -6.2f), new Vector2(15.9f, -0.4f), new Vector2(-14.8f, -0.4f) },
+        exits =
+        {
+            new RegionExitDef { edge = "north", at = 2.9f, toScene = "Lakeside", spawn = new Vector2(0f, -7.0f), row = 4 },
+            new RegionExitDef { edge = "east", at = 17.1f, toScene = "Gunjou", spawn = new Vector2(-14.8f, -0.4f), row = 2 },
+        },
+        npcs =
+        {
+            new RegionNpc { name = "Mizuchi", sheet = "mizuchi_sheet.png", height = 1.05f, pos = new Vector2(5.4f, 1.4f) },
+            new RegionNpc { name = "Hayate", sheet = "hayate_sheet.png", height = 1.3f, pos = new Vector2(-6.5f, 1.2f) },
+        },
+        scatter =
+        {
+            new RegionScatter { kind = "rock", count = 20, seed = 241, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 2.2f, offMax = 7.8f, size = new Vector2(0.8f, 1.7f) },
+            new RegionScatter { kind = "reed", count = 90, seed = 243, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 1.8f, offMax = 6.8f, size = new Vector2(0.6f, 1.0f) },
+            new RegionScatter { kind = "log", count = 4, seed = 245, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 2.6f, offMax = 7.4f, size = new Vector2(1.0f, 1.8f) },
+            new RegionScatter { kind = "rock", count = 50, seed = 247, xRange = new Vector2(-34f, 36f), zCenter = 8.5f, offMin = 0f, offMax = 4.5f, size = new Vector2(2.0f, 4.4f), side = 1 },
+        },
+        props =
+        {
+            new RegionProp { kind = "rock", pos = new Vector2(12f, 2.7f), size = 2.6f, yaw = 120f, obstacle = 1.0f },
+            // オアシスのヤシ
+            new RegionProp { kind = "palm:PalmTreeSingleBended", pos = new Vector2(-11.0f, 2.9f), size = 4.6f, yaw = 20f },
+            new RegionProp { kind = "palm:PalmTreeTrio", pos = new Vector2(-9.6f, 3.4f), size = 4.2f, yaw = 80f },
+            new RegionProp { kind = "palm:PalmTreeDualStraight", pos = new Vector2(-6.4f, 3.5f), size = 5.0f, yaw = 150f },
+            new RegionProp { kind = "palm:PalmTreeSingleStraight", pos = new Vector2(-5.2f, 2.0f), size = 4.0f, yaw = 200f },
+            new RegionProp { kind = "palm:PalmTreeDualBended", pos = new Vector2(-12.8f, 1.6f), size = 4.4f, yaw = 300f },
+            new RegionProp { kind = "palm:PalmTreeSingleBended", pos = new Vector2(8.0f, 3.0f), size = 4.2f, yaw = 40f },
+            new RegionProp { kind = "palm:PalmTreeTrio", pos = new Vector2(14.6f, 1.2f), size = 4.6f, yaw = 120f },
+        },
+    };
+
+    public static readonly RegionDef[] All = { Hajimari, Hakurei, Daishinrin, Shumatsu, Gunjou, Reihou, Tasogare, Umisoko, Shakusa };
 
     // ビルドに入れるシーン（最初の地方が先頭）
     public static void RegisterScenes()
@@ -112,20 +439,31 @@ public static class RegionBuild
     {
         var root = new GameObject("Region").transform;
         var arrival = root.gameObject.AddComponent<RegionArrival>();
-        BuildLakesideScene.Set(arrival, "snowTerrain", p => p.boolValue = def.snow);
+        BuildLakesideScene.Set(arrival, "snowTerrain", p => p.boolValue = def.rolling);
 
-        float centerZ = (def.minZ + def.maxZ) / 2f, depth = def.maxZ - def.minZ + 2f;
+        float centerX = (def.minX + def.maxX) / 2f, centerZ = (def.minZ + def.maxZ) / 2f;
         foreach (var exit in def.exits)
         {
             if (exit.toScene == null) continue;
-            bool east = exit.edge == "east";
-            float outer = (east ? def.maxX : def.minX) + (east ? 0.8f : -0.8f); // 壁の中心
             var go = new GameObject("Exit_" + exit.edge + "_" + exit.toScene);
             go.transform.SetParent(root, false);
-            go.transform.position = new Vector3((exit.at + outer) / 2f, 1.5f, centerZ);
             var box = go.AddComponent<BoxCollider>();
             box.isTrigger = true;
-            box.size = new Vector3(Mathf.Abs(outer - exit.at), 3f, depth);
+            bool alongX = exit.edge == "east" || exit.edge == "west";
+            bool positive = exit.edge == "east" || exit.edge == "north";
+            float limit = alongX ? (positive ? def.maxX : def.minX) : (positive ? def.maxZ : def.minZ);
+            float outer = limit + (positive ? 0.8f : -0.8f); // 壁の中心
+            float mid = (exit.at + outer) / 2f, len = Mathf.Abs(outer - exit.at);
+            if (alongX)
+            {
+                go.transform.position = new Vector3(mid, 1.5f, centerZ);
+                box.size = new Vector3(len, 3f, def.maxZ - def.minZ + 2f);
+            }
+            else
+            {
+                go.transform.position = new Vector3(centerX, 1.5f, mid);
+                box.size = new Vector3(def.maxX - def.minX + 2f, 3f, len);
+            }
             var comp = go.AddComponent<RegionExit>();
             BuildLakesideScene.Set(comp, "scene", p => p.stringValue = exit.toScene);
             BuildLakesideScene.Set(comp, "spawn", p => p.vector2Value = exit.spawn);

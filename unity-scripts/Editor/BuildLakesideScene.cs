@@ -43,6 +43,7 @@ public static class BuildLakesideScene
         BuildFireflies();
 
         var player = BuildPlayer();
+        AddRegionLabel("はじまりの野");
         Set(Object.FindFirstObjectByType<GrassField>(), "walker", p => p.objectReferenceValue = player.transform);
         BuildRival();
         BuildCamera(player.transform);
@@ -201,7 +202,8 @@ public static class BuildLakesideScene
     internal const float BackSpan = 130f; // 板の幅。写真より外側は左右反転して続ける
     internal static readonly Color BackTint = new Color(0.88f, 0.86f, 0.88f);
 
-    internal static Texture2D BackdropTexture() => Imported(Env + "backdrop_evening.jpg", TextureWrapMode.Mirror, TextureWrapMode.Clamp, 2048, true);
+    internal static string BackdropFile = "backdrop_evening.jpg"; // 群青の海は別の写真に差し替える
+    internal static Texture2D BackdropTexture() => Imported(Env + BackdropFile, TextureWrapMode.Mirror, TextureWrapMode.Clamp, 2048, true);
     internal static Texture2D FoamTexture() => Imported(Env + "foam_lace.png", TextureWrapMode.Repeat, TextureWrapMode.Repeat, 512, false);
 
     internal static Texture2D Imported(string path, TextureWrapMode u, TextureWrapMode v, int size, bool srgb)
@@ -486,6 +488,14 @@ public static class BuildLakesideScene
     }
 
     // ---------- キャラクター ----------
+    // 画面左上の地方名
+    internal static void AddRegionLabel(string label)
+    {
+        var go = new GameObject("RegionLabel");
+        var c = go.AddComponent<RegionLabel>();
+        Set(c, "label", p => p.stringValue = label);
+    }
+
     internal static GameObject BuildPlayer(Vector3? spawn = null)
     {
         var player = new GameObject("Player");
@@ -503,6 +513,7 @@ public static class BuildLakesideScene
 
         var body = new GameObject("Body").transform; // 起伏に合わせて上下する見た目の親
         body.SetParent(player.transform, false);
+        body.gameObject.AddComponent<DepthScale>();
         Character(body, Sprites + "nono_sheet8u.png", 8, 1.18f, 0f);
         Blob(body, 0.75f, player.transform.position, BlobMaterial(), 1f);
 
