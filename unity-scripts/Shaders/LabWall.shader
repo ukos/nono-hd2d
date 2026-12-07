@@ -22,6 +22,9 @@ Shader "NONO/LabWall"
             CBUFFER_START(UnityPerMaterial)
                 float4 _Tint;
             CBUFFER_END
+            float h21(float2 p) { p = frac(p * float2(123.34, 456.21)); p += dot(p, p + 45.32); return frac(p.x * p.y); }
+            float vn(float2 p) { float2 i = floor(p), f = frac(p); f = f * f * (3.0 - 2.0 * f);
+                return lerp(lerp(h21(i), h21(i + float2(1, 0)), f.x), lerp(h21(i + float2(0, 1)), h21(i + float2(1, 1)), f.x), f.y); }
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; };
             struct Varyings { float4 positionHCS : SV_POSITION; float3 positionWS : TEXCOORD0; float3 normalWS : TEXCOORD1; float2 uv : TEXCOORD2; half fog : TEXCOORD3; };
             Varyings vert(Attributes IN)
@@ -44,6 +47,19 @@ Shader "NONO/LabWall"
                     clip(d - 0.80); // 2割だけ残す
                 }
                 half3 albedo = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, IN.uv).rgb * _Tint.rgb;
+                // 汚し：壁の面に沿った座標（x+z, y）で、しみ・縦の垂れ・足元の暗がりと苔・上端のすすを重ねる
+                float2 g = float2(IN.positionWS.x + IN.positionWS.z, IN.positionWS.y);
+                float blot = vn(g * float2(0.9, 1.1)) * 0.6 + vn(g * 2.7 + 11.0) * 0.4;
+                float drip = vn(float2(g.x * 7.0, g.y * 0.55 + 3.0));
+                float lowK = saturate(1.0 - g.y / 0.9);
+                float topK = saturate((g.y - 1.9) / 0.7);
+                float dirt = saturate((blot - 0.35) * 1.8) * 0.55 + saturate((drip - 0.55) * 2.4) * saturate(g.y / 2.6) * 0.5;
+                albedo *= 1.0 - dirt * 0.65;
+                albedo *= 1.0 - lowK * 0.5 - topK * 0.35;
+                float moss = saturate((vn(g * float2(1.6, 2.2) + 5.0) - 0.42) * 3.0) * saturate(1.15 - g.y / 1.1);
+                albedo = lerp(albedo, albedo * half3(0.55, 0.9, 0.45) + half3(0.0, 0.03, 0.0), moss * 0.75);
+                float fine = vn(g * 14.0);
+                albedo *= 0.82 + 0.36 * fine;
                 return MeadowLight(IN.positionWS, IN.positionHCS, normalize(IN.normalWS), albedo, IN.fog);
             }
             ENDHLSL

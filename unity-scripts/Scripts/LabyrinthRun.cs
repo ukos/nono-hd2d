@@ -6,7 +6,7 @@ using UnityEngine;
 [DefaultExecutionOrder(-100)]
 public class LabyrinthRun : MonoBehaviour
 {
-    [SerializeField] Material floorMat, wallMat, stoneMat, lampMat, orbMat, flameMat, darkMat;
+    [SerializeField] Material floorMat, wallMat, stoneMat, lampMat, orbMat, flameMat, darkMat, metalMat;
     public static readonly Vector2 GateFront = new Vector2(12f, 2.6f); // 黄昏の地の石門の前（戻る位置）
     public const string ReturnScene = "Tasogare";
     const float T = 2.5f, WallH = 2.6f;
@@ -14,7 +14,12 @@ public class LabyrinthRun : MonoBehaviour
     LabData d; Transform content, player, orb; Light orbLight;
     byte[] visited; Texture2D mini; int lastTx = -1, lastTy = -1;
     Vector3 startPos, goalPos; bool exitArmed, finished;
-    string toast; float toastUntil;
+    string toast; float toastUntil, flashUntil;
+    class Trap { public LabTrap t; public Transform vis; public bool shown; public Vector3 pos; }
+    readonly List<Trap> traps = new List<Trap>();
+    class Arrow { public Transform tf; public float vx, wait; }
+    readonly List<Arrow> arrows = new List<Arrow>();
+    int trapTx = -1, trapTy = -1; Vector3 prevSafe; Vector3 stairDir = Vector3.forward; bool trapBusy;
     Font font; GUIStyle styleBig, styleSmall, shadowBig, shadowSmall;
 
     void Awake() { Meadow.Flat = true; }
@@ -50,6 +55,7 @@ public class LabyrinthRun : MonoBehaviour
         d = LabyrinthGen.ForFloor(LabyrinthState.seed, floor, LabyrinthState.deepest);
         content = new GameObject("LabContent").transform;
         startPos = World(d.start.x, d.start.y); goalPos = World(d.goal.x, d.goal.y);
+        Vector3 stairTile = startPos; stairDir = FindStairDir(out stairTile); startPos = stairTile - stairDir * 0.7f;
         visited = new byte[d.w * d.h]; exitArmed = false;
         mini = new Texture2D(d.w, d.h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
 
@@ -58,6 +64,7 @@ public class LabyrinthRun : MonoBehaviour
         for (int y = 0; y < d.h; y++) for (int x = 0; x < d.w; x++)
         {
             if (!d.IsFloor(x, y)) continue;
+            if (!d.deepest && x == d.goal.x && y == d.goal.y) continue; // 下り階段は床に穴を開ける
             int k = fv.Count; float x0 = x * T, x1 = (x + 1) * T, z0 = y * T, z1 = (y + 1) * T;
             fv.Add(new Vector3(x0, 0, z0)); fv.Add(new Vector3(x0, 0, z1)); fv.Add(new Vector3(x1, 0, z1)); fv.Add(new Vector3(x1, 0, z0));
             fu.Add(new Vector2(0, 0)); fu.Add(new Vector2(0, 1)); fu.Add(new Vector2(1, 1)); fu.Add(new Vector2(1, 0));
@@ -104,10 +111,11 @@ public class LabyrinthRun : MonoBehaviour
         // 部屋の灯り（光る小さな燭台。実際の光はプレイヤーの提灯のみ）
         foreach (var r in d.rooms) AddLamp(World(r.x, r.y) + new Vector3(-T * 0.35f, 0, -T * 0.35f));
 
-        // 入口（上の階への階段）
-        Stairs(startPos, up: true);
-        if (d.deepest) Orb(goalPos); else Stairs(goalPos, up: false);
-        AddLamp(startPos + new Vector3(1.1f, 0, 0.9f));
+        // 入口（上の階への階段）：いちばん近い壁に付ける。出口は階段の手前
+        StairsUp(stairTile, stairDir);
+        if (d.deepest) Orb(goalPos); else StairsDown(goalPos);
+        AddLamp(stairTile - stairDir * 0.4f + new Vector3(stairDir.z, 0, stairDir.x) * 1.15f);
+        BuildTraps();
     }
 
     static Mesh MakeMesh(List<Vector3> v, List<Vector2> u, List<Vector3> n, List<int> t)
@@ -138,17 +146,180 @@ public class LabyrinthRun : MonoBehaviour
         var q = Prim(PrimitiveType.Quad, "LampGlow", p + new Vector3(0, 0.9f, 0), new Vector3(1.6f, 1.6f, 1f), lampMat);
         q.transform.rotation = Quaternion.LookRotation(Vector3.forward);
     }
-    void Stairs(Vector3 p, bool up)
+    // 開始タイルから4方向に進み、最初に当たる壁がいちばん近い向きを探す（階段を付ける壁）
+    Vector3 FindStairDir(out Vector3 tileCenter)
     {
-        for (int i = 0; i < 3; i++)
+        int[] dx = { 1, -1, 0, 0 }, dz = { 0, 0, 1, -1 };
+        int best = 99, bi = 0; Vector2Int bt = d.start;
+        for (int k = 0; k < 4; k++)
         {
-            float sx = 1.5f - i * (up ? 0.3f : 0.25f);
-            Prim(PrimitiveType.Cube, "Step", p + new Vector3(0, up ? 0.08f + i * 0.02f : 0.05f - i * 0.09f, (up ? -0.7f + i * 0.4f : 0.75f - i * 0.42f)), new Vector3(sx, up ? 0.16f : 0.14f, 0.42f), stoneMat);
+            int x = d.start.x, y = d.start.y, n = 0;
+            while (d.IsFloor(x + dx[k], y + dz[k])) { x += dx[k]; y += dz[k]; n++; }
+            if (n < best || (n == best && k == 2)) { best = n; bi = k; bt = new Vector2Int(x, y); }
         }
-        if (!up) Prim(PrimitiveType.Quad, "Hole", p + new Vector3(0, 0.02f, 0), new Vector3(1.8f, 1.8f, 1f), darkMat).transform.rotation = Quaternion.Euler(90, 0, 0);
-        var ring = Prim(PrimitiveType.Quad, "Ring", p + new Vector3(0, 0.035f, 0), new Vector3(1.9f, 1.9f, 1f), lampMat);
+        tileCenter = World(bt.x, bt.y);
+        return new Vector3(dx[bi], 0, dz[bi]);
+    }
+    GameObject Step(Vector3 center, Vector3 size, Material m, string name = "Step")
+    {
+        var go = Prim(PrimitiveType.Cube, name, center, size, m); return go;
+    }
+    // 上り階段：壁に向かって6段、両側に石の縁、壁には門枠と外の光
+    void StairsUp(Vector3 tile, Vector3 dir)
+    {
+        Vector3 side = new Vector3(dir.z, 0, dir.x); // 階段の幅の向き
+        bool alongX = Mathf.Abs(dir.x) > 0.5f;
+        float depth = 0.2f, w = 1.5f;
+        for (int i = 0; i < 6; i++)
+        {
+            float h = 0.16f * (i + 1);
+            var c = tile + dir * (0.05f + depth * (i + 0.5f)) + Vector3.up * (h / 2f);
+            Step(c, alongX ? new Vector3(depth, h, w) : new Vector3(w, h, depth), floorMat);
+        }
+        float len = 1.2f, topH = 1.0f;
+        foreach (float sgn in new[] { -1f, 1f })
+        {
+            var c = tile + dir * (0.05f + len / 2f) + side * (sgn * (w / 2f + 0.1f)) + Vector3.up * (topH / 2f + 0.03f);
+            Step(c, alongX ? new Vector3(len, topH + 0.06f, 0.2f) : new Vector3(0.2f, topH + 0.06f, len), stoneMat, "Rail");
+            var post = tile + dir * 0.12f + side * (sgn * (w / 2f + 0.1f)) + Vector3.up * 1.15f;
+            Step(post, new Vector3(0.24f, 0.3f, 0.24f), stoneMat, "Post");
+        }
+        // 壁の門枠：柱2本と楣。中は外の光
+        Vector3 face = tile + dir * (T / 2f - 0.04f);
+        foreach (float sgn in new[] { -1f, 1f })
+            Step(face + side * (sgn * 0.95f) + Vector3.up * 1.15f, new Vector3(0.22f, 2.3f, 0.22f), stoneMat, "Jamb");
+        Step(face + Vector3.up * 2.3f, alongX ? new Vector3(0.26f, 0.24f, 2.2f) : new Vector3(2.2f, 0.24f, 0.26f), stoneMat, "Lintel");
+        var glow = Prim(PrimitiveType.Quad, "ExitLight", face + Vector3.up * 1.1f - dir * 0.03f, new Vector3(1.6f, 2.2f, 1f), lampMat);
+        glow.transform.rotation = Quaternion.LookRotation(-dir);
+        var l = new GameObject("StairLight"); l.transform.SetParent(content, false); l.transform.position = face + Vector3.up * 1.4f - dir * 0.6f;
+        var lt = l.AddComponent<Light>(); lt.type = LightType.Point; lt.color = new Color(1f, 0.85f, 0.6f); lt.intensity = 2.2f; lt.range = 5f; lt.shadows = LightShadows.None;
+    }
+    // 下り階段：床のタイルを抜いて、5段で穴の底へ。階段は北→南に下がり、奥は闇
+    void StairsDown(Vector3 p)
+    {
+        float half = T / 2f, depth = 1.6f;
+        // 穴の壁（内向き）
+        Step(p + new Vector3(0, -depth / 2f, half - 0.02f), new Vector3(T, depth, 0.1f), wallMat, "PitN");
+        Step(p + new Vector3(-half + 0.02f, -depth / 2f, 0), new Vector3(0.1f, depth, T), wallMat, "PitW");
+        Step(p + new Vector3(half - 0.02f, -depth / 2f, 0), new Vector3(0.1f, depth, T), wallMat, "PitE");
+        Step(p + new Vector3(0, -depth / 2f, -half + 0.02f), new Vector3(T, depth, 0.1f), darkMat, "PitS");
+        // 縁取り
+        foreach (var o in new[] { new Vector3(0, 0, half + 0.08f), new Vector3(0, 0, -half - 0.08f) })
+            Step(p + o + Vector3.up * 0.06f, new Vector3(T + 0.3f, 0.12f, 0.16f), stoneMat, "Coping");
+        foreach (var o in new[] { new Vector3(half + 0.08f, 0, 0), new Vector3(-half - 0.08f, 0, 0) })
+            Step(p + o + Vector3.up * 0.06f, new Vector3(0.16f, 0.12f, T), stoneMat, "Coping");
+        // 段：上の縁から南へ5段
+        for (int i = 0; i < 5; i++)
+        {
+            float top = -0.3f * (i + 1), zc = half - 0.4f * (i + 0.5f) - 0.05f;
+            float thick = 0.3f * (i + 1);
+            var c = p + new Vector3(0, top - 0.04f - 0.2f, zc) ; // 上面が top になるよう、厚み 0.4 の箱
+            Step(new Vector3(c.x, top - 0.2f, c.z), new Vector3(T - 0.14f, 0.4f, 0.4f), floorMat, "Step");
+        }
+        Step(p + new Vector3(0, -depth + 0.1f, -half + 0.5f), new Vector3(T - 0.14f, 0.2f, 1.0f), darkMat, "Bottom");
+        var gl = new GameObject("PitLight"); gl.transform.SetParent(content, false); gl.transform.position = p + Vector3.up * 0.2f;
+        var lt = gl.AddComponent<Light>(); lt.type = LightType.Point; lt.color = new Color(0.55f, 0.75f, 1f); lt.intensity = 1.2f; lt.range = 4f; lt.shadows = LightShadows.None;
+        var ring = Prim(PrimitiveType.Quad, "Ring", p + new Vector3(0, 0.035f, 0), new Vector3(T + 0.5f, T + 0.5f, 1f), lampMat);
         ring.transform.rotation = Quaternion.Euler(90, 0, 0);
     }
+
+    // ---------- 罠（踏むまで見えない。HP の仕組みはまだないので、押し戻し・矢・落下・ワープで表す） ----------
+    void BuildTraps()
+    {
+        traps.Clear(); arrows.Clear(); trapTx = trapTy = -1;
+        foreach (var t in d.traps)
+        {
+            var pos = World(t.tx, t.ty);
+            var root = new GameObject("Trap_" + t.kind).transform; root.SetParent(content, false); root.position = pos;
+            Transform Part(PrimitiveType pt, Vector3 lp, Vector3 sc, Material m)
+            {
+                var g = Prim(pt, "p", pos + lp, sc, m).transform; g.SetParent(root, true); return g;
+            }
+            if (t.kind == "spike")
+            {
+                Part(PrimitiveType.Cube, new Vector3(0, 0.03f, 0), new Vector3(1.5f, 0.06f, 1.5f), stoneMat);
+                foreach (var o in new[] { (-0.45f, -0.45f), (0.45f, -0.45f), (0f, 0f), (-0.45f, 0.45f), (0.45f, 0.45f), (0f, -0.45f), (0f, 0.45f), (-0.45f, 0f), (0.45f, 0f) })
+                {
+                    var sp = Part(PrimitiveType.Cube, new Vector3(o.Item1, 0.2f, o.Item2), new Vector3(0.11f, 0.34f, 0.11f), metalMat); sp.rotation = Quaternion.Euler(0, 45f, 0);
+                    var tip = Part(PrimitiveType.Cube, new Vector3(o.Item1, 0.4f, o.Item2), new Vector3(0.05f, 0.1f, 0.05f), metalMat); tip.rotation = Quaternion.Euler(0, 45f, 0);
+                }
+            }
+            else if (t.kind == "pit") { Part(PrimitiveType.Cylinder, new Vector3(0, 0.025f, 0), new Vector3(1.6f, 0.01f, 1.6f), darkMat); Part(PrimitiveType.Cylinder, new Vector3(0, 0.012f, 0), new Vector3(1.85f, 0.01f, 1.85f), stoneMat); }
+            else if (t.kind == "warp") { Part(PrimitiveType.Cylinder, new Vector3(0, 0.03f, 0), new Vector3(1.5f, 0.01f, 1.5f), orbMat); Part(PrimitiveType.Cylinder, new Vector3(0, 0.04f, 0), new Vector3(0.95f, 0.01f, 0.95f), darkMat); }
+            else { Part(PrimitiveType.Cube, new Vector3(0, 0.025f, 0), new Vector3(1.2f, 0.05f, 1.2f), stoneMat); Part(PrimitiveType.Cube, new Vector3(-0.62f, 0.2f, 0), new Vector3(0.1f, 0.35f, 0.4f), metalMat); }
+            root.gameObject.SetActive(false);
+            traps.Add(new Trap { t = t, vis = root, pos = pos });
+        }
+    }
+
+    void MovePlayer(Vector3 p)
+    {
+        var cc = player.GetComponent<CharacterController>();
+        cc.enabled = false; player.position = new Vector3(p.x, 0f, p.z); cc.enabled = true; Physics.SyncTransforms();
+    }
+
+    void CheckTrap(Vector2Int pt)
+    {
+        if (trapBusy || (pt.x == trapTx && pt.y == trapTy)) return;
+        var prev = new Vector2Int(trapTx, trapTy); trapTx = pt.x; trapTy = pt.y;
+        var tr = traps.Find(o => o.t.tx == pt.x && o.t.ty == pt.y);
+        if (tr == null) { prevSafe = player.position; return; }
+        if (!tr.shown) { tr.shown = true; tr.vis.gameObject.SetActive(true); }
+        switch (tr.t.kind)
+        {
+            case "spike":
+                Show("トゲの床だ！ 足を取られて押し戻された"); flashUntil = Time.time + 0.35f;
+                MovePlayer(prevSafe == Vector3.zero ? startPos : prevSafe); trapTx = -1;
+                break;
+            case "arrow":
+                {
+                    Show("矢の仕掛けだ！");
+                    LabRoom room = d.rooms.Find(r => pt.x >= r.x && pt.x < r.x + r.w && pt.y >= r.y && pt.y < r.y + r.h);
+                    bool fromL = Random.value < 0.5f;
+                    float x0 = room != null ? (fromL ? room.x : room.x + room.w) * T + (fromL ? 0.3f : -0.3f) : player.position.x - 8f;
+                    var tf = Prim(PrimitiveType.Cube, "Arrow", new Vector3(x0, 0.95f, player.position.z), new Vector3(0.85f, 0.05f, 0.05f), metalMat).transform;
+                    arrows.Add(new Arrow { tf = tf, vx = fromL ? 7.5f : -7.5f, wait = 0.35f });
+                    prevSafe = player.position;
+                    break;
+                }
+            case "pit":
+                {
+                    int dd = Mathf.Min(LabyrinthState.deepest, LabyrinthState.floor + 1 + Random.Range(0, 5)) - LabyrinthState.floor;
+                    flashUntil = Time.time + 0.25f;
+                    if (dd <= 0) { Show("落とし穴だ！ だが底は固く、這い上がった"); break; }
+                    Show($"落とし穴だ！ {dd}階 落ちて 地下{LabyrinthState.floor + dd}階へ");
+                    trapBusy = true; int nf = LabyrinthState.floor + dd; StartCoroutine(GoFloor(nf));
+                    break;
+                }
+            case "warp":
+                {
+                    int nf = LabyrinthState.floor;
+                    for (int g = 0; g < 20 && nf == LabyrinthState.floor; g++) nf = Random.Range(1, LabyrinthState.deepest + 1);
+                    Show($"ワープの床だ！ 地下{nf}階へ飛ばされた");
+                    trapBusy = true; StartCoroutine(GoFloor(nf));
+                    break;
+                }
+        }
+    }
+    System.Collections.IEnumerator GoFloor(int f)
+    {
+        yield return new WaitForSeconds(0.4f);
+        LabyrinthState.floor = f; RegionTransition.Go("Labyrinth", Vector2.zero, 4);
+    }
+    void UpdateArrows()
+    {
+        for (int i = arrows.Count - 1; i >= 0; i--)
+        {
+            var a = arrows[i];
+            if (a.wait > 0f) { a.wait -= Time.deltaTime; continue; }
+            var p = a.tf.position; p.x += a.vx * Time.deltaTime; a.tf.position = p;
+            var at = TileOf(p);
+            bool hit = Mathf.Abs(p.x - player.position.x) < 0.55f && Mathf.Abs(p.z - player.position.z) < 0.55f;
+            if (hit) { Show("矢が当たった！ よろめいた"); flashUntil = Time.time + 0.3f; }
+            if (hit || !d.IsFloor(at.x, at.y)) { Destroy(a.tf.gameObject); arrows.RemoveAt(i); }
+        }
+    }
+
     void Orb(Vector3 p)
     {
         orb = Prim(PrimitiveType.Sphere, "Orb", p + new Vector3(0, 1.25f, 0), Vector3.one * 0.7f, orbMat).transform;
@@ -164,8 +335,10 @@ public class LabyrinthRun : MonoBehaviour
         Shader.SetGlobalVector("_LabPlayer", new Vector4(player.position.x, player.position.z, 0f, 0f));
         if (orb != null) { orb.Rotate(0f, 80f * Time.deltaTime, 0f); orb.position = goalPos + new Vector3(0, 1.25f + Mathf.Sin(Time.time * 2f) * 0.12f, 0); if (orbLight != null) orbLight.intensity = 6f + Mathf.Sin(Time.time * 2f) * 1.5f; }
         if (RegionTransition.Busy || finished) return;
+        UpdateArrows();
         var pt = TileOf(player.position);
         if (!d.IsFloor(pt.x, pt.y)) return;
+        CheckTrap(pt);
         if (pt.x != lastTx || pt.y != lastTy) { lastTx = pt.x; lastTy = pt.y; MarkVisited(); }
         float dStart = Vector2.Distance(new Vector2(player.position.x, player.position.z), new Vector2(startPos.x, startPos.z));
         if (!exitArmed && dStart > 3f) exitArmed = true;
@@ -225,9 +398,10 @@ public class LabyrinthRun : MonoBehaviour
             var tr = new Rect(pad, Screen.height - big * 3.2f, Screen.width - pad * 2f, big * 1.8f);
             GUI.Label(new Rect(tr.x + 2, tr.y + 2, tr.width, tr.height), toast, shadowBig); GUI.Label(tr, toast, styleBig);
         }
+        if (Time.time < flashUntil) { GUI.color = new Color(0.85f, 0.1f, 0.1f, 0.35f * (flashUntil - Time.time) / 0.35f); GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture); GUI.color = Color.white; }
         // ミニマップ（右上）。北が上
         float cell = Mathf.Max(4f, Mathf.Round(Mathf.Min(Screen.width, Screen.height) * 0.0085f));
-        float mw = d.w * cell, mh = d.h * cell, mx = Screen.width - mw - pad, my = pad + big * 1.5f;
+        float mw = d.w * cell, mh = d.h * cell, mx = Screen.width - mw - pad, my = Mathf.Max(pad + big * 1.5f, CameraSettingsUI.BottomY + pad * 0.6f + big * 1.4f);
         GUI.color = new Color(0f, 0f, 0f, 0.55f); GUI.DrawTexture(new Rect(mx - 4, my - 4, mw + 8, mh + 8), Texture2D.whiteTexture);
         GUI.color = Color.white; GUI.DrawTexture(new Rect(mx, my, mw, mh), mini, ScaleMode.StretchToFill, true);
         // テクスチャは y が下から上（北が上）に並ぶので、そのまま北が上になる

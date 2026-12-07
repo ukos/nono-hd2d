@@ -63,6 +63,7 @@ public class RegionDef
     public bool snow;                        // 木・岩・草に雪をかぶせる
     public float treeSimplify;               // 木の間引き（頂点をまとめる格子の大きさ[m]。0 でなし）
     public bool brightPines;                 // 松を近くで見る色（緑）にする
+    public float relief = 1f;                // 起伏の強さ（rolling の地方で Meadow.Height に掛ける）
     public bool rolling;                     // 起伏のある地形（Meadow.Height の地方用の式）
     public string groundDiffuse, groundNormal;
     public Color groundTint = Color.white, pathTint = Color.white;
@@ -116,7 +117,7 @@ public static class RegionDefs
         fog = Hex(0xb4b8dc), fogNear = 12f, fogFar = 42f,
         sunColor = Hex(0xffc29a), sunIntensity = 1.7f, // 低い夕日。影は青く
         ambientSky = Hex(0x93a6e2), ambientEquator = Hex(0x7488cc), ambientGround = Hex(0x5a6aa0),
-        background = Hex(0x6f84cf), exposure = 0.25f, snow = true, rolling = true,
+        background = Hex(0x6f84cf), exposure = 0.25f, snow = true, rolling = true, relief = 1.6f,
         groundDiffuse = "Snow/snow_02_diff_1k.jpg", groundNormal = "Snow/snow_02_nor_gl_1k.jpg",
         groundTint = new Color(0.82f, 0.95f, 1.25f), pathTint = new Color(0.70f, 0.70f, 0.80f), sparkle = 1f, soft = 1f, footprint = "snow",
         backdrop = "backdrop_snow.jpg", motes = 150,
@@ -155,7 +156,7 @@ public static class RegionDefs
         fog = Hex(0x463257), fogNear = 9f, fogFar = 30f,
         sunColor = Hex(0xffb36b), sunIntensity = 1.55f,
         ambientSky = Hex(0x8a78b8), ambientEquator = Hex(0x6e6892), ambientGround = Hex(0x3a4a40),
-        background = Hex(0x1e2b26), exposure = 0.45f, rolling = true, brightPines = true, treeSimplify = 0.14f,
+        background = Hex(0x1e2b26), exposure = 0.45f, rolling = true, relief = 1.7f, brightPines = true, treeSimplify = 0.14f,
         groundDiffuse = "ForestFloor/forest_leaves_02_diff_1k.jpg", groundNormal = "ForestFloor/forest_leaves_02_nor_gl_1k.jpg",
         groundTint = new Color(0.62f, 0.84f, 0.66f), pathTint = new Color(0.80f, 0.74f, 0.66f), sparkle = 0f,
         backdrop = "backdrop_forest.jpg", backdropTint = new Color(0.9f, 0.9f, 0.95f), motes = 16, moteColor = new Color(1f, 0.9f, 0.55f),
@@ -177,7 +178,8 @@ public static class RegionDefs
             new RegionScatter { kind = "rock", count = 8, seed = 17, xRange = new Vector2(-16f, 17f), zCenter = -0.4f, offMin = 2.0f, offMax = 7.0f, size = new Vector2(0.7f, 1.3f) },
             new RegionScatter { kind = "pine", count = 24, seed = 31, xRange = new Vector2(-16f, 17f), zCenter = 2.6f, offMin = 1.2f, offMax = 4.4f, size = new Vector2(3.4f, 5.2f), side = 1 },
             new RegionScatter { kind = "forest", count = 30, seed = 19, xRange = new Vector2(-34f, 36f), zCenter = 7.2f, offMin = 0f, offMax = 4.6f, size = new Vector2(3.4f, 5.0f), side = 1 },
-            new RegionScatter { kind = "poplarRow", count = 420, seed = 23, xRange = new Vector2(-40f, 42f), zCenter = 10.5f, offMin = 0f, offMax = 3.4f, size = new Vector2(4.0f, 6.4f), side = 1 },
+            new RegionScatter { kind = "poplarRow", count = 170, seed = 23, xRange = new Vector2(-40f, 42f), zCenter = 10.5f, offMin = 0f, offMax = 3.4f, size = new Vector2(5.4f, 8.6f), side = 1 },
+            new RegionScatter { kind = "giantTree", count = 12, seed = 29, xRange = new Vector2(-34f, 36f), zCenter = 9.2f, offMin = 0f, offMax = 2.2f, size = new Vector2(2.0f, 3.2f), side = 1 },
         },
         props =
         {
@@ -206,7 +208,7 @@ public static class RegionDefs
         fog = Hex(0x3a1c26), fogNear = 10f, fogFar = 38f,
         sunColor = Hex(0xff8050), sunIntensity = 1.35f,
         ambientSky = Hex(0x7a4a58), ambientEquator = Hex(0x5a3a48), ambientGround = Hex(0x3a2630),
-        background = Hex(0x2a1418), exposure = 0.35f, rolling = true,
+        background = Hex(0x2a1418), exposure = 0.35f, rolling = true, relief = 2.0f,
         groundDiffuse = "Wasteland/dry_ground_rocks_diff_1k.jpg", groundNormal = "Wasteland/dry_ground_rocks_nor_gl_1k.jpg",
         groundTint = new Color(0.46f, 0.37f, 0.36f), pathTint = new Color(0.80f, 0.70f, 0.66f), sparkle = 0f,
         backdrop = "backdrop_shumatsu.jpg", motes = 30, moteColor = new Color(1f, 0.55f, 0.35f),
@@ -275,7 +277,7 @@ public static class RegionDefs
         fog = Hex(0xbccbe8), fogNear = 12f, fogFar = 44f,
         sunColor = Hex(0xffe0bc), sunIntensity = 1.7f,
         ambientSky = Hex(0xa8c0f0), ambientEquator = Hex(0x90a8d0), ambientGround = Hex(0x607050),
-        background = Hex(0xa4c0ee), exposure = 0.55f, rolling = true,
+        background = Hex(0xa4c0ee), exposure = 0.55f, rolling = true, relief = 1.4f,
         groundDiffuse = "Assets/Art/Env/gtex_grass.png", groundNormal = "ForestFloor/forest_leaves_02_nor_gl_1k.jpg",
         groundTint = new Color(0.95f, 1.05f, 0.9f), pathTint = new Color(0.78f, 0.72f, 0.62f), sparkle = 0f,
         backdrop = "backdrop_highland.jpg", mist = new Color(0.34f, 0.38f, 0.46f, 1f), mistCount = 14, motes = 10, moteColor = new Color(1f, 0.9f, 0.6f),
@@ -306,12 +308,12 @@ public static class RegionDefs
         fog = Hex(0x4a3a58), fogNear = 10f, fogFar = 38f,
         sunColor = Hex(0xffc4a0), sunIntensity = 1.5f,
         ambientSky = Hex(0x8a70b0), ambientEquator = Hex(0x6c5a88), ambientGround = Hex(0x40343c),
-        background = Hex(0x2c2126), exposure = 0.45f, rolling = true,
+        background = Hex(0x2c2126), exposure = 0.45f, rolling = true, relief = 2.4f,
         groundDiffuse = "Cracked/mud_cracked_dry_03_diff_1k.jpg", groundNormal = "Cracked/mud_cracked_dry_03_nor_gl_1k.jpg",
         groundTint = new Color(0.60f, 0.54f, 0.56f), pathTint = new Color(0.72f, 0.66f, 0.74f), sparkle = 0f,
         backdrop = "backdrop_twilight.jpg", mist = new Color(0.30f, 0.18f, 0.22f, 1f), mistCount = 16, motes = 10, moteColor = new Color(1f, 0.7f, 0.5f),
         spawn = new Vector3(-14.8f, 0f, -0.4f),
-        keepClear = { new Vector2(0f, 4.2f), new Vector2(0f, 1.6f), new Vector2(0f, -6.2f), new Vector2(-14.8f, -0.4f), new Vector2(15.9f, -0.4f) },
+        keepClear = { new Vector2(0f, 4.2f), new Vector2(0f, 1.6f), new Vector2(0f, -6.2f), new Vector2(-14.8f, -0.4f), new Vector2(15.9f, -0.4f), new Vector2(12f, 2.6f), new Vector2(10.4f, 1.2f), new Vector2(13.6f, 1.2f), new Vector2(12f, 0f), new Vector2(12f, -1.6f) },
         exits =
         {
             new RegionExitDef { edge = "south", at = -7.5f, toScene = "Shakusa", spawn = new Vector2(0f, 4.2f), row = 0 },
@@ -340,9 +342,9 @@ public static class RegionDefs
             new RegionProp { kind = "ruin:Wall_small", pos = new Vector2(-12.4f, 1.9f), size = 1.4f, yaw = 98f, obstacle = 0.5f },
             new RegionProp { kind = "ruin:Gate_broken", pos = new Vector2(-1.0f, 2.8f), size = 0.9f, yaw = 4f, obstacle = 0.45f },
             // 右：アーチと折れた柱
-            new RegionProp { kind = "ruin:Arch_3", pos = new Vector2(9.2f, 2.6f), size = 0.75f, yaw = 190f, obstacle = 0.5f },
+            new RegionProp { kind = "ruin:Arch_3", pos = new Vector2(6.9f, 3.0f), size = 0.75f, yaw = 190f, obstacle = 0.5f },
             new RegionProp { kind = "ruin:Broken_column", pos = new Vector2(4.4f, 2.5f), size = 1.5f, yaw = 30f, obstacle = 0.5f },
-            new RegionProp { kind = "rock", pos = new Vector2(13.4f, -1.4f), size = 2.4f, yaw = 200f, obstacle = 1.0f },
+            new RegionProp { kind = "rock", pos = new Vector2(15.6f, -4.0f), size = 2.0f, yaw = 200f, obstacle = 0.8f },
             // 光る宝箱
             new RegionProp { kind = "chest", pos = new Vector2(-7.2f, 0.9f), size = 1.0f, yaw = 20f, obstacle = 0.45f },
             // 石畳：小道に沿って平らな石板
@@ -378,7 +380,7 @@ public static class RegionDefs
             new RegionScatter { kind = "rock", count = 8, seed = 149, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 2.6f, offMax = 7.6f, size = new Vector2(0.7f, 1.4f) },
             new RegionScatter { kind = "log", count = 6, seed = 151, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 2.2f, offMax = 7.4f, size = new Vector2(1.0f, 1.8f) },
             new RegionScatter { kind = "stump", count = 4, seed = 153, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 2.2f, offMax = 7.0f, size = new Vector2(0.7f, 1.0f) },
-            new RegionScatter { kind = "poplarRow", count = 90, seed = 157, xRange = new Vector2(-40f, 42f), zCenter = 9.5f, offMin = 0f, offMax = 3.4f, size = new Vector2(3.6f, 6.0f), side = 1 },
+            new RegionScatter { kind = "poplarRow", count = 45, seed = 157, xRange = new Vector2(-40f, 42f), zCenter = 9.5f, offMin = 0f, offMax = 3.4f, size = new Vector2(5.0f, 8.0f), side = 1 },
             new RegionScatter { kind = "forest", count = 40, seed = 159, xRange = new Vector2(-34f, 36f), zCenter = 6.8f, offMin = 0f, offMax = 3.6f, size = new Vector2(3.0f, 4.6f), side = 1 },
         },
     };
@@ -391,7 +393,7 @@ public static class RegionDefs
         fog = Hex(0xd9c496), fogNear = 16f, fogFar = 52f,
         sunColor = Hex(0xfff0cc), sunIntensity = 1.75f,
         ambientSky = Hex(0xb4c8f0), ambientEquator = Hex(0xc8b890), ambientGround = Hex(0x9a8058),
-        background = Hex(0x8ab4ea), exposure = 0.6f, rolling = true,
+        background = Hex(0x8ab4ea), exposure = 0.6f, rolling = true, relief = 2.2f,
         groundDiffuse = "Ground/gravelly_sand_diff_1k.jpg", groundNormal = "Ground/gravelly_sand_nor_gl_1k.jpg",
         groundTint = new Color(1.18f, 1.0f, 0.74f), pathTint = new Color(0.82f, 0.74f, 0.62f), sparkle = 0f,
         backdrop = "backdrop_desert.jpg", motes = 8, moteColor = new Color(1f, 0.9f, 0.6f),
@@ -436,12 +438,12 @@ public static class RegionDefs
     {
         id = "hyouga", label = "氷河", scene = "Hyouga", centerX = 170f,
         minX = -16.6f, maxX = 17.6f, minZ = -8.0f, maxZ = 3.4f,
-        fog = Hex(0x25407a), fogNear = 12f, fogFar = 42f,
-        sunColor = Hex(0x9cc0ff), sunIntensity = 0.75f,
-        ambientSky = Hex(0x4a68c0), ambientEquator = Hex(0x3c58a4), ambientGround = Hex(0x24386a),
-        background = Hex(0x0d1c4c), exposure = 0.42f, snow = true, rolling = true,
-        groundDiffuse = "Snow/snow_02_diff_1k.jpg", groundNormal = "Snow/snow_02_nor_gl_1k.jpg",
-        groundTint = new Color(0.40f, 0.56f, 1.0f), pathTint = new Color(0.50f, 0.60f, 0.85f), sparkle = 1f, soft = 1f, footprint = "snow",
+        fog = Hex(0x6f8da2), fogNear = 14f, fogFar = 48f,
+        sunColor = Hex(0xe6f2ff), sunIntensity = 1.0f,
+        ambientSky = Hex(0x9fb8cc), ambientEquator = Hex(0x8098ac), ambientGround = Hex(0x4c6074),
+        background = Hex(0x0d1c4c), exposure = 0.5f, snow = true, rolling = true, relief = 1.2f,
+        groundDiffuse = "Assets/Art/Env/gtex_ice.jpg", groundNormal = "Assets/Art/Env/gtex_ice_n.png",
+        groundTint = new Color(1.05f, 1.08f, 1.1f), pathTint = new Color(0.95f, 1.0f, 1.04f), sparkle = 0.55f, soft = 0f,
         backdrop = "backdrop_glacier.jpg", motes = 170, moteColor = new Color(0.7f, 0.95f, 1f),
         pool = new Vector3(-2.0f, 2.8f, 4.8f), poolIce = true,
         spawn = new Vector3(-14.8f, 0f, -0.4f),
@@ -468,7 +470,6 @@ public static class RegionDefs
         {
             new RegionScatter { kind = "crystal", count = 8, seed = 301, xRange = new Vector2(-16f, 17f), zCenter = -0.6f, offMin = 2.4f, offMax = 7.4f, size = new Vector2(0.5f, 1.0f) },
             new RegionScatter { kind = "crystal", count = 14, seed = 303, xRange = new Vector2(-34f, 36f), zCenter = 8.2f, offMin = 0f, offMax = 4.4f, size = new Vector2(1.4f, 3.0f), side = 1 },
-            new RegionScatter { kind = "reed", count = 70, seed = 305, xRange = new Vector2(-16f, 17f), zCenter = -0.6f, offMin = 1.8f, offMax = 6.8f, size = new Vector2(0.6f, 1.0f) },
             new RegionScatter { kind = "rock", count = 14, seed = 307, xRange = new Vector2(-16f, 17f), zCenter = -0.6f, offMin = 2.4f, offMax = 7.6f, size = new Vector2(0.8f, 1.6f) },
             new RegionScatter { kind = "rock", count = 40, seed = 309, xRange = new Vector2(-34f, 36f), zCenter = 8.4f, offMin = 0f, offMax = 4.6f, size = new Vector2(3.0f, 6.0f), side = 1 },
             new RegionScatter { kind = "pine", count = 5, seed = 311, xRange = new Vector2(-15.5f, 15.5f), zCenter = -0.6f, offMin = 5.0f, offMax = 8.6f, size = new Vector2(2.4f, 3.4f), side = 1 },
@@ -483,11 +484,12 @@ public static class RegionDefs
         fog = Hex(0x80604e), fogNear = 11f, fogFar = 42f,
         sunColor = Hex(0xffa468), sunIntensity = 1.5f,
         ambientSky = Hex(0xb08c78), ambientEquator = Hex(0x8c6454), ambientGround = Hex(0x3c2622),
-        background = Hex(0xa68068), exposure = 0.55f, rolling = true,
+        background = Hex(0xa68068), exposure = 0.55f, rolling = true, relief = 2.0f,
         groundDiffuse = "Wasteland/dry_ground_rocks_diff_1k.jpg", groundNormal = "Wasteland/dry_ground_rocks_nor_gl_1k.jpg",
         groundTint = new Color(0.36f, 0.31f, 0.31f), pathTint = new Color(0.8f, 0.7f, 0.68f), sparkle = 0f,
         backdrop = "backdrop_volcano.jpg", mist = new Color(0.46f, 0.30f, 0.22f, 1f), mistCount = 12, motes = 230, moteColor = new Color(1f, 0.6f, 0.25f),
         pool = new Vector3(-9.0f, 2.2f, 3.0f), poolLava = true,
+        ford = new Vector2(-2.2f, 1.4f),
         river = new[] { new Vector3(13.0f, 6.0f, 2.4f), new Vector3(10.5f, 3.6f, 2.8f), new Vector3(12.4f, 1.0f, 3.0f), new Vector3(10.0f, -1.8f, 3.0f), new Vector3(12.6f, -4.4f, 3.2f), new Vector3(11.0f, -7.8f, 3.6f) },
         spawn = new Vector3(0f, 0f, -6.2f),
         keepClear = { new Vector2(0f, 4.2f), new Vector2(0f, 1.6f), new Vector2(0f, -6.2f), new Vector2(-14.8f, -0.4f), new Vector2(15.9f, -0.4f) },
@@ -498,6 +500,7 @@ public static class RegionDefs
         },
         props =
         {
+            new RegionProp { kind = "causeway", pos = new Vector2(11.4f, -0.4f), size = 1.0f, yaw = 0f },
             new RegionProp { kind = "magma", pos = new Vector2(-14.2f, -1.0f), size = 2.2f, yaw = 20f, obstacle = 1.0f },
             new RegionProp { kind = "magma", pos = new Vector2(-12.6f, 4.4f), size = 1.9f, yaw = 80f },
             new RegionProp { kind = "magma", pos = new Vector2(-5.2f, -4.8f), size = 1.4f, yaw = 150f, obstacle = 0.9f },
@@ -523,7 +526,7 @@ public static class RegionDefs
         fog = Hex(0xe8cfa6), fogNear = 15f, fogFar = 52f,
         sunColor = Hex(0xffe4c0), sunIntensity = 1.75f,
         ambientSky = Hex(0xc0cef0), ambientEquator = Hex(0xcaa886), ambientGround = Hex(0x8a5c3a),
-        background = Hex(0xb4cdee), exposure = 0.55f, rolling = true,
+        background = Hex(0xb4cdee), exposure = 0.55f, rolling = true, relief = 2.0f,
         groundDiffuse = "Ground/gravelly_sand_diff_1k.jpg", groundNormal = "Ground/gravelly_sand_nor_gl_1k.jpg",
         groundTint = new Color(0.88f, 0.78f, 0.60f), pathTint = new Color(0.72f, 0.62f, 0.50f), sparkle = 0f,
         backdrop = "backdrop_canyon.jpg", motes = 14, moteColor = new Color(1f, 0.88f, 0.62f), soft = 0.3f, footprint = "sand",
@@ -559,9 +562,9 @@ public static class RegionDefs
         fog = Hex(0xcaa478), fogNear = 13f, fogFar = 46f,
         sunColor = Hex(0xffe0b4), sunIntensity = 1.4f,
         ambientSky = Hex(0xdcba90), ambientEquator = Hex(0xb08e6c), ambientGround = Hex(0x6a5440),
-        background = Hex(0xe4c498), exposure = 0.55f, rolling = true,
-        groundDiffuse = "Wasteland/dry_ground_rocks_diff_1k.jpg", groundNormal = "Wasteland/dry_ground_rocks_nor_gl_1k.jpg",
-        groundTint = new Color(0.70f, 0.66f, 0.58f), pathTint = new Color(0.78f, 0.72f, 0.64f), sparkle = 0f,
+        background = Hex(0xe4c498), exposure = 0.55f, rolling = true, relief = 1.4f,
+        groundDiffuse = "Assets/Art/Env/gtex_cobble.png", groundNormal = "Assets/Art/Env/gtex_cobble_n.png",
+        groundTint = new Color(1.05f, 0.92f, 0.76f), pathTint = new Color(0.95f, 0.85f, 0.72f), sparkle = 0f,
         backdrop = "backdrop_machine.jpg", mist = new Color(0.56f, 0.42f, 0.28f, 1f), mistCount = 8, motes = 60, moteColor = new Color(1f, 0.85f, 0.55f),
         spawn = new Vector3(0f, 0f, -6.2f),
         keepClear = { new Vector2(0f, 4.2f), new Vector2(0f, 1.6f), new Vector2(0f, -6.2f), new Vector2(-14.8f, -0.4f), new Vector2(15.9f, -0.4f) },
@@ -614,7 +617,7 @@ public static class RegionDefs
         fog = Hex(0xcfe0d2), fogNear = 5f, fogFar = 26f,
         sunColor = Hex(0xfff0d0), sunIntensity = 1.35f,
         ambientSky = Hex(0xd2e4dc), ambientEquator = Hex(0xb4cdb8), ambientGround = Hex(0x7a9474),
-        background = Hex(0xcfe0d2), exposure = 0.5f, rolling = true,
+        background = Hex(0xcfe0d2), exposure = 0.5f, rolling = true, relief = 1.5f,
         groundDiffuse = "ForestFloor/forest_leaves_02_diff_1k.jpg", groundNormal = "ForestFloor/forest_leaves_02_nor_gl_1k.jpg",
         groundTint = new Color(0.78f, 1.0f, 0.74f), pathTint = new Color(0.80f, 0.78f, 0.62f), sparkle = 0f,
         backdrop = "backdrop_kasumi.jpg", motes = 40, moteColor = new Color(0.95f, 1f, 0.85f), mist = new Color(0.30f, 0.34f, 0.30f), mistCount = 16,
@@ -663,7 +666,7 @@ public static class RegionDefs
         fog = Hex(0x2a2048), fogNear = 10f, fogFar = 44f,
         sunColor = Hex(0xa8b4ff), sunIntensity = 1.05f,
         ambientSky = Hex(0x7468b4), ambientEquator = Hex(0x5c5290), ambientGround = Hex(0x383058),
-        background = Hex(0x1a1436), exposure = 0.95f, rolling = true,
+        background = Hex(0x1a1436), exposure = 0.95f, rolling = true, relief = 0.7f,
         groundDiffuse = "Assets/Art/Env/gtex_cobble.png", groundNormal = "Assets/Art/Env/gtex_cobble_n.png",
         groundTint = new Color(0.92f, 0.88f, 1.05f), pathTint = new Color(0.9f, 0.85f, 1.0f), sparkle = 0f,
         backdrop = "backdrop_youkai.jpg", motes = 70, moteColor = new Color(1f, 0.62f, 0.78f),
@@ -728,7 +731,7 @@ public static class RegionDefs
         fog = Hex(0x6a8a62), fogNear = 8f, fogFar = 34f,
         sunColor = Hex(0xffe8a8), sunIntensity = 1.55f,
         ambientSky = Hex(0x9ac0a0), ambientEquator = Hex(0x6e9a70), ambientGround = Hex(0x3c5a38),
-        background = Hex(0x7ea88a), exposure = 0.5f, rolling = true,
+        background = Hex(0x7ea88a), exposure = 0.5f, rolling = true, relief = 1.8f,
         groundDiffuse = "ForestFloor/forest_leaves_02_diff_1k.jpg", groundNormal = "ForestFloor/forest_leaves_02_nor_gl_1k.jpg",
         groundTint = new Color(0.62f, 0.96f, 0.56f), pathTint = new Color(0.66f, 0.56f, 0.40f), sparkle = 0f,
         backdrop = "backdrop_jungle.jpg", motes = 36, moteColor = new Color(0.85f, 1f, 0.6f), mist = new Color(0.20f, 0.28f, 0.20f), mistCount = 10,
@@ -795,6 +798,7 @@ public static class RegionBuild
         var root = new GameObject("Region").transform;
         var arrival = root.gameObject.AddComponent<RegionArrival>();
         BuildLakesideScene.Set(arrival, "snowTerrain", p => p.boolValue = def.rolling);
+        BuildLakesideScene.Set(arrival, "relief", p => p.floatValue = def.relief);
 
         float centerX = (def.minX + def.maxX) / 2f, centerZ = (def.minZ + def.maxZ) / 2f;
         foreach (var exit in def.exits)

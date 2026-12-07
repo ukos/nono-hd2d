@@ -392,15 +392,22 @@ public static class ProceduralRuins
         float wob = 1f + 0.14f * Mathf.Sin(a * 3f + 1f) + 0.08f * Mathf.Sin(a * 7f + 2f) + 0.05f * Mathf.Sin(a * 13f);
         float r = Mathf.Sqrt(dx * dx + dz * dz) / (poolDef.z * wob);
         float bump = (Mathf.PerlinNoise(x * 2.1f, z * 2.1f) - 0.5f) * 0.12f;   // 底のでこぼこ
-        return Mathf.Clamp01(1f - Mathf.InverseLerp(0.6f, 1.25f, r)) * (0.36f + bump) * poolScale;
+        float nz = Mathf.PerlinNoise(x * 3.3f + 4f, z * 3.3f);
+        // 縁の盛り上がり（岸の土手）：1.25〜1.7R のあたりをこぶ状に持ち上げる
+        float lip = Mathf.Clamp01(1f - Mathf.Abs(r - 1.42f) / 0.3f);
+        lip = lip * lip * (3f - 2f * lip) * (0.10f + 0.16f * nz) * poolScale;
+        float dip = Mathf.Clamp01(1f - Mathf.InverseLerp(0.6f, 1.25f, r));
+        dip = dip * dip * (3f - 2f * dip);                     // なめらかな擂り鉢
+        return dip * (0.6f + bump + (nz - 0.5f) * 0.1f) * poolScale - lip;
     }
 
     static Material WaterMat(bool ice, bool water, bool lava = false)
     {
         if (ice && !water) return new Material(Shader.Find("NONO/Ice"));
         var m = new Material(Shader.Find("NONO/Toxic"));
+        if (!lava && !water) { m.SetColor("_A", new Color(0.20f, 0.07f, 0.28f)); m.SetColor("_B", new Color(0.15f, 0.30f, 0.15f)); m.SetFloat("_Glow", 0.08f); m.SetFloat("_Foam", 0.35f); m.SetFloat("_Soft", 0.45f); } // 毒の池：光らせない
         if (lava) { m.SetColor("_A", new Color(0.55f, 0.07f, 0.02f)); m.SetColor("_B", new Color(1.0f, 0.62f, 0.12f)); m.SetColor("_Rim", new Color(0.07f, 0.04f, 0.035f)); }
-        if (water) { m.SetColor("_A", new Color(0.10f, 0.34f, 0.46f)); m.SetColor("_B", new Color(0.30f, 0.62f, 0.62f)); m.SetFloat("_Fade", 1f); }
+        if (water) { m.SetColor("_A", new Color(0.10f, 0.34f, 0.46f)); m.SetColor("_B", new Color(0.30f, 0.62f, 0.62f)); m.SetFloat("_Fade", 1f); m.SetFloat("_Foam", 0.8f); m.SetFloat("_Soft", 0.4f); }
         return m;
     }
 
@@ -435,6 +442,7 @@ public static class ProceduralRuins
             var l = lg.AddComponent<Light>(); l.type = LightType.Point; l.color = new Color(1f, 0.45f, 0.15f); l.intensity = 9f; l.range = radius * 3.2f; l.shadows = LightShadows.None;
         }
         BuildLakesideScene.MeshObject(parent, "ToxicPool", mesh, mat, false, false);
+        if (!ice) ProceduralWorld.ShoreRocks(parent, id, center, radius, y, lava);
         // 歩けないように縁に障害物の輪（窪みの外側まで）
         for (int i = 0; i < 16; i++)
         {

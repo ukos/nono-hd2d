@@ -35,6 +35,7 @@ public class PlayerController : MonoBehaviour
             input = joystick.InputVector;
         if (RegionTransition.Busy) input = Vector2.zero;
         input = Vector2.ClampMagnitude(input, 1f);
+        if (CameraSettingsUI.Open) input = Vector2.zero; // 設定画面を開いている間は動かない
         MoveInput = input;
 
         // 目標速度へ指数追随（立ち上がり・停止をなめらかに）

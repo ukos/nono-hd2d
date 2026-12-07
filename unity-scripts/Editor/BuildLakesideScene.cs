@@ -262,11 +262,11 @@ public static class BuildLakesideScene
             SceneryModels.Place(parent, tall ? "Pine/Pine3.fbx" : "Pine/Pine1.fbx", "", new Vector3(x, -0.1f, Next(24.6f, 25.6f)),
                 tall ? Next(3.6f, 4.8f) : Next(2.6f, 3.4f), Next(0f, 360f), shadows: false);
         }
-        // 奥の列：ポプラの遠景用の板（1本4ポリゴン）を3列重ねて森の厚みを出す
+        // 奥の列：ポプラ（立体、いちばん軽い LOD）を3列重ねて森の厚みを出す。板の木は使わない
         for (int row = 0; row < 3; row++)
-            for (float x = -50f + row * 0.7f; x <= 50f; x += Next(1.2f, 1.8f))
-                SceneryModels.Place(parent, Poplar, "Billboard", new Vector3(x, -0.1f, 26.4f + row * 2.2f + Next(-0.6f, 0.6f)),
-                    Next(2.8f, 4.6f) + row * 0.5f, Next(0f, 360f), shadows: false);
+            for (float x = -50f + row * 0.7f; x <= 50f; x += Next(2.4f, 3.4f))
+                SceneryModels.Place(parent, Poplar, "PoplarTree001_LOD3", new Vector3(x, -0.1f, 26.4f + row * 2.2f + Next(-0.6f, 0.6f)),
+                    Next(3.6f, 6.0f) + row * 0.6f, Next(0f, 360f), shadows: false);
         // 根元の下草：隙間を埋める（いちばん軽い LOD）
         for (float x = -46f; x <= 46f; x += Next(0.8f, 1.7f))
             SceneryModels.Place(parent, "Bush/Bush01.FBX", "Bush01_LOD3", new Vector3(x, Next(-0.45f, -0.1f), Next(24.2f, 25.4f)),
@@ -766,6 +766,7 @@ public static class BuildLakesideScene
             var asset = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(AssetDatabase.GUIDToAssetPath(guid));
             asset.supportsHDR = true;
             asset.shadowDistance = 30f;
+            asset.supportsCameraDepthTexture = true; // 水際をぼかすため
             EditorUtility.SetDirty(asset);
         }
     }

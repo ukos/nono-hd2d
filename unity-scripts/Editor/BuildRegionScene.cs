@@ -42,7 +42,7 @@ public static class BuildRegionScene
         SceneryModels.ResetCount();
         SceneryModels.Snow = def.snow;
         SceneryModels.Bright = def.brightPines;
-        Meadow.Snow = def.rolling;
+        Meadow.Snow = def.rolling; Meadow.Relief = def.relief;
         BuildLakesideScene.BackdropFile = def.kind == "sea" ? def.backdrop : "backdrop_evening.jpg";
 
         Deepen(def);
@@ -318,7 +318,7 @@ public static class BuildRegionScene
                 SceneryModels.Place(parent, BuildLakesideScene.Poplar, "PoplarTree001_LOD3", new Vector3(pos.x, -0.1f, pos.z), size, yaw, shadows: false);
                 break;
             case "poplarRow":
-                SceneryModels.Place(parent, BuildLakesideScene.Poplar, "Billboard", new Vector3(pos.x, -0.1f, pos.z), size, yaw, shadows: false);
+                SceneryModels.Place(parent, BuildLakesideScene.Poplar, "PoplarTree001_LOD3", new Vector3(pos.x, -0.1f, pos.z), size, yaw, shadows: false); // 板ではなく立体の木
                 break;
             case "bush":
                 {
@@ -425,6 +425,9 @@ public static class BuildRegionScene
             case "jungleTree":
                 ProceduralWorld.JungleTree(parent, pos, size, yaw, pick, walkable);
                 break;
+            case "causeway":
+                ProceduralWorld.Causeway(parent, pos, size, yaw);
+                break;
             case "slab":
                 ProceduralWorld.Slab(parent, pos, size, yaw, pick);
                 break;
@@ -455,7 +458,8 @@ public static class BuildRegionScene
             default:
                 if (kind.StartsWith("ruin:") || kind.StartsWith("palm:"))
                 {
-                    var g = ProceduralRuins.PlaceModel(parent, kind, new Vector3(pos.x, Meadow.Height(pos.x, pos.z), pos.z), size, yaw);
+                    var g = ProceduralRuins.PlaceModel(parent, kind, new Vector3(pos.x, Meadow.Height(pos.x, pos.z) - (kind.StartsWith("ruin:") ? 0.07f : 0f), pos.z), size, yaw);
+                    if (kind.StartsWith("ruin:")) BuildLakesideScene.Blob(parent, Mathf.Clamp(size * 2.4f, 1.2f, 4.5f), new Vector3(pos.x, Meadow.Height(pos.x, pos.z), pos.z), BuildLakesideScene.BlobMaterial(), 1f); // 接地の柔らかい影
                     if (walkable && kind.StartsWith("palm:")) BuildLakesideScene.Obstacle(parent, pos, 0.3f);
                     return;
                 }

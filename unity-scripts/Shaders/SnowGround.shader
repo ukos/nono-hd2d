@@ -10,6 +10,7 @@ Shader "NONO/SnowGround"
         _PathTint ("Trampled path", Color) = (0.70, 0.70, 0.80, 1)
         _Sparkle ("Sparkle (snow)", Range(0, 1)) = 1
         _Soft ("Soft (ふかふか)", Range(0, 1)) = 0
+        _Variation ("Variation (大きなむら・しみ・汚し)", Range(0, 1.5)) = 1
     }
     SubShader
     {
@@ -27,7 +28,7 @@ Shader "NONO/SnowGround"
             TEXTURE2D(_SnowNormal); SAMPLER(sampler_SnowNormal);
             CBUFFER_START(UnityPerMaterial)
                 float4 _Tint, _PathTint;
-                float _Sparkle, _Soft;
+                float _Sparkle, _Soft, _Variation;
             CBUFFER_END
 
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; half4 color : COLOR; };
@@ -52,6 +53,8 @@ Shader "NONO/SnowGround"
             }
 
             float Hash(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
+            float VN(float2 p) { float2 i = floor(p), f = frac(p); f = f * f * (3.0 - 2.0 * f);
+                return lerp(lerp(Hash(i), Hash(i + float2(1, 0)), f.x), lerp(Hash(i + float2(0, 1)), Hash(i + float2(1, 1)), f.x), f.y); }
 
             half4 frag(Varyings IN) : SV_Target
             {
@@ -59,6 +62,20 @@ Shader "NONO/SnowGround"
                 half3 big = SAMPLE_TEXTURE2D(_SnowMap, sampler_SnowMap, p / 3.4).rgb;
                 half3 small = SAMPLE_TEXTURE2D(_SnowMap, sampler_SnowMap, p / 0.97 + 0.31).rgb;
                 half3 albedo = big * (0.55 + 0.9 * dot(small, half3(0.3, 0.55, 0.15))) * _Tint.rgb;
+                // 大きなむら・しみ・汚し：画一的な繰り返しを崩す（雪のふかふかな地面では弱める）
+                {
+                    float var = _Variation * (1.0 - 0.65 * _Soft);
+                    float n1 = VN(p * 0.11 + 3.1), n2 = VN(p * 0.37 + 9.2), n3 = VN(p * 1.3 + 1.7), n4 = VN(p * 5.0);
+                    float macro = (n1 - 0.5) * 0.7 + (n2 - 0.5) * 0.45;
+                    albedo *= 1.0 + macro * var;
+                    albedo = lerp(albedo, albedo * half3(1.1, 1.0, 0.84), saturate((n1 - 0.5) * 1.4) * var * 0.7);
+                    albedo = lerp(albedo, albedo * half3(0.86, 0.96, 1.08), saturate((0.5 - n1) * 1.4) * var * 0.7);
+                    float stain = smoothstep(0.55, 0.78, VN(p * 0.8 + 21.0) * 0.6 + n2 * 0.4);
+                    albedo *= 1.0 - stain * 0.38 * var;
+                    float scuff = smoothstep(0.6, 0.85, n3) * (1.0 - stain);
+                    albedo *= 1.0 - scuff * 0.16 * var;
+                    albedo *= 1.0 + (n4 - 0.5) * 0.16 * var;
+                }
                 // 踏み固めた道：青みの灰色に沈める
                 albedo = lerp(albedo, albedo * _PathTint.rgb, IN.path);
 

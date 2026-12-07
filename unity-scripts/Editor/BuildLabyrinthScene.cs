@@ -46,6 +46,7 @@ public static class BuildLabyrinthScene
         var flame = Emissive("LabFlame", new Color(0.4f, 0.2f, 0.05f), new Color(1.0f, 0.6f, 0.2f) * 2.2f);
         var dark = BuildLakesideScene.Lit("LabHole", null, new Color(0.01f, 0.01f, 0.03f));
 
+        var metal = BuildLakesideScene.Lit("LabMetal", null, new Color(0.78f, 0.78f, 0.84f));
         var run = new GameObject("Labyrinth").AddComponent<LabyrinthRun>();
         BuildLakesideScene.Set(run, "floorMat", p => p.objectReferenceValue = floor);
         BuildLakesideScene.Set(run, "wallMat", p => p.objectReferenceValue = wall);
@@ -54,6 +55,7 @@ public static class BuildLabyrinthScene
         BuildLakesideScene.Set(run, "orbMat", p => p.objectReferenceValue = orb);
         BuildLakesideScene.Set(run, "flameMat", p => p.objectReferenceValue = flame);
         BuildLakesideScene.Set(run, "darkMat", p => p.objectReferenceValue = dark);
+        BuildLakesideScene.Set(run, "metalMat", p => p.objectReferenceValue = metal);
 
         BuildLakesideScene.ConfigurePipelines();
         EditorSceneManager.SaveScene(scene, "Assets/Scenes/Labyrinth.unity");

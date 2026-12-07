@@ -6,10 +6,11 @@ using UnityEngine;
 public class RegionArrival : MonoBehaviour
 {
     [SerializeField] bool snowTerrain;
+    [SerializeField] float relief = 1f;
 
     void Awake()
     {
-        Meadow.Snow = snowTerrain;
+        Meadow.Snow = snowTerrain; Meadow.Relief = relief;
         if (!RegionTransition.TakeArrival(out var spawn, out int row)) return;
         var player = FindFirstObjectByType<PlayerController>();
         if (player == null) return;

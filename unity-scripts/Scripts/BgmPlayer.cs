@@ -10,6 +10,7 @@ public class BgmPlayer : MonoBehaviour
     string curName;
     float fade = 1f;
     const float FadeTime = 1.4f, Volume = 0.55f;
+    public static bool Muted;
 
     public static void Play(string song)
     {
@@ -40,11 +41,11 @@ public class BgmPlayer : MonoBehaviour
 
     void Update()
     {
-        if (fade >= 1f) return;
         fade = Mathf.Min(1f, fade + Time.unscaledDeltaTime / FadeTime);
-        src[cur].volume = Volume * fade;
+        float m = Muted ? 0f : 1f;
+        src[cur].volume = Volume * fade * m;
         var old = src[1 - cur];
-        old.volume = Volume * (1f - fade);
-        if (fade >= 1f) old.Stop();
+        old.volume = Volume * (1f - fade) * m;
+        if (fade >= 1f && old.isPlaying) old.Stop();
     }
 }

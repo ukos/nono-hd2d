@@ -22,12 +22,13 @@ public static class Meadow
     // 雪原の地形（白嶺の雪山）。RegionArrival がシーンの読み込み時に切り替える
     public static bool Snow;
     public static bool Flat; // 大迷宮：平らな床
+    public static float Relief = 1f; // 起伏の強さ（地方ごと。RegionArrival が設定）
 
     public static float Height(float x, float z)
     {
         if (Flat) return 0f;
         if (Snow)
-            return (Noise(x * 0.16f + 31.7f, z * 0.2f + 17.3f) * 0.9f + Noise(x * 0.5f + 5.1f, z * 0.55f + 9.7f) * 0.22f) * 0.9f;
+            return (Noise(x * 0.16f + 31.7f, z * 0.2f + 17.3f) * 0.9f + Noise(x * 0.5f + 5.1f, z * 0.55f + 9.7f) * 0.22f) * 0.9f * Relief;
         float fade = Mathf.SmoothStep(0f, 1f, (Shore.GrassEdge(x) - 0.2f - z) / 1.8f);
         if (fade <= 0f) return 0f;
         return (Noise(x * 0.19f + 107.3f, z * 0.26f + 103.1f) * 0.85f + Noise(x * 0.55f + 121f, z * 0.6f + 111f) * 0.2f) * fade;

@@ -41,11 +41,15 @@ public class CameraFollow : MonoBehaviour
 
     static Vector3 Ground(Vector3 p) => new Vector3(p.x, 0f, p.z);
 
-    Vector3 Desired(Vector3 f) => new Vector3(f.x, height - f.z * heightPerDepth, f.z - distance);
+    // 設定画面（右上の「設定」ボタン）で調整する値：距離・高さ・角度（注視点の高さ）
+    // 既定：距離 8.4・高さ 6.7・注視点の高さ 2.0（lite 版 CAM_DEFAULTS と同じ）。設定画面ではこれに足す形で持つ
+    public const float DefDist = 8.4f, DefHeight = 6.7f, DefLook = 2.0f;
+    public static float DistAdd, HeightAdd, LookAdd;
+    Vector3 Desired(Vector3 f) => new Vector3(f.x, height + HeightAdd - f.z * heightPerDepth, f.z - (distance + DistAdd));
 
     void Apply()
     {
         transform.position = position;
-        transform.LookAt(new Vector3(focus.x, lookHeight, focus.z + lookAhead));
+        transform.LookAt(new Vector3(focus.x, lookHeight + LookAdd, focus.z + lookAhead));
     }
 }
