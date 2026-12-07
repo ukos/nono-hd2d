@@ -39,7 +39,8 @@ public class PlayerController : MonoBehaviour
         MoveInput = input;
 
         // 目標速度へ指数追随（立ち上がり・停止をなめらかに）
-        float accel = 1f - Mathf.Pow(0.0025f, dt);
+        bool onIce = IceZone.On(transform.position.x, transform.position.z);
+        float accel = 1f - Mathf.Pow(onIce ? 0.40f : 0.0025f, dt); // 氷の上は加減速がゆっくり＝滑る
         velocity += (input * moveSpeed - velocity) * accel;
         float speed = velocity.magnitude;
 

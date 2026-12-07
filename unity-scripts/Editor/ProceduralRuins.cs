@@ -441,7 +441,12 @@ public static class ProceduralRuins
             var lg = new GameObject("LavaLight"); lg.transform.SetParent(parent, false); lg.transform.position = new Vector3(center.x, y + 0.8f, center.y);
             var l = lg.AddComponent<Light>(); l.type = LightType.Point; l.color = new Color(1f, 0.45f, 0.15f); l.intensity = 9f; l.range = radius * 3.2f; l.shadows = LightShadows.None;
         }
-        BuildLakesideScene.MeshObject(parent, "ToxicPool", mesh, mat, false, false);
+        var poolGo = BuildLakesideScene.MeshObject(parent, "ToxicPool", mesh, mat, false, false);
+        if (ice && !water)
+        {   // 凍った湖：歩ける（滑る）。障害物の輪は置かない
+            var iz = poolGo.AddComponent<IceZone>(); iz.center = center; iz.radius = R * 0.97f;
+            return;
+        }
         if (!ice) ProceduralWorld.ShoreRocks(parent, id, center, radius, y, lava);
         // 歩けないように縁に障害物の輪（窪みの外側まで）
         for (int i = 0; i < 16; i++)
