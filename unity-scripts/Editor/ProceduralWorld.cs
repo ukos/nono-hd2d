@@ -21,7 +21,7 @@ public static class ProceduralWorld
                 v.Add(a + r * ra); uv.Add(new Vector2(i * 0.5f, 0f));
                 v.Add(b + r * rb); uv.Add(new Vector2(i * 0.5f, len * 0.5f));
             }
-            for (int i = 0; i < sides; i++) { int k = s0 + i * 2; t.AddRange(new[] { k, k + 1, k + 2, k + 1, k + 3, k + 2 }); }
+            for (int i = 0; i < sides; i++) { int k = s0 + i * 2; t.AddRange(new[] { k, k + 2, k + 1, k + 1, k + 2, k + 3 }); } // 表向き（時計回り）
             int ca = v.Count; v.Add(a); uv.Add(Vector2.zero); int cb = v.Count; v.Add(b); uv.Add(Vector2.zero);
             for (int i = 0; i < sides; i++) { int k = s0 + i * 2; t.AddRange(new[] { ca, k + 2, k, cb, k + 1, k + 3 }); }
         }

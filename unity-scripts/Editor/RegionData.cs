@@ -69,6 +69,7 @@ public class RegionDef
     public Color groundTint = Color.white, pathTint = Color.white;
     public float sparkle;                    // 地面のきらめき（雪だけ）
     public float soft;                       // 地面のふかふか感（0〜1）
+    public string golem;                     // 巨大なゴーレム（sand / ice / lava / snow / wood / machine）か、龍（dragon）。地方ごとの現れ方は Golem.cs
     public bool sandstorm;                   // 砂嵐（砂の筋と砂ぼこり、ときどき突風で見通しが短くなる）
     public string footprint;                 // 足跡："snow" / "sand"（時間で薄れて消える）
     public string backdrop;                  // 遠景の写真（Assets/Art/Env/）
@@ -112,7 +113,7 @@ public static class RegionDefs
     // 白嶺の雪山（lite の hakurei、centerX 340）。北＝天嶺の霊峰、東＝灼砂の砂漠。西は地図の端、南（紅蓮の火山）は未作成。
     public static readonly RegionDef Hakurei = new RegionDef
     {
-        id = "hakurei", label = "白嶺の雪山", scene = "Hakurei", centerX = 340f,
+        id = "hakurei", label = "白嶺の雪山", scene = "Hakurei", golem = "snow", centerX = 340f,
         minX = -16.6f, maxX = 17.6f, minZ = -8.0f, maxZ = 3.4f,
         fog = Hex(0xb4b8dc), fogNear = 12f, fogFar = 42f,
         sunColor = Hex(0xffc29a), sunIntensity = 1.7f, // 低い夕日。影は青く
@@ -153,7 +154,7 @@ public static class RegionDefs
     // 大森林（lite の daishinrin、centerX 85）。西＝天嶺の霊峰、東＝黄昏の地、南＝灼砂の砂漠。北（氷河）はまだ壁。
     public static readonly RegionDef Daishinrin = new RegionDef
     {
-        id = "daishinrin", label = "大森林", scene = "Daishinrin", centerX = 85f,
+        id = "daishinrin", label = "大森林", scene = "Daishinrin", golem = "wood", centerX = 85f,
         minX = -16.4f, maxX = 17.5f, minZ = -8.0f, maxZ = 2.6f,
         fog = Hex(0x5a4a34), fogNear = 9f, fogFar = 32f,
         sunColor = Hex(0xffd08a), sunIntensity = 1.8f,
@@ -205,7 +206,7 @@ public static class RegionDefs
     // 終末の大地（lite の shumatsu、centerX 255）。西＝黄昏の地、北＝海の底。右端の地方。
     public static readonly RegionDef Shumatsu = new RegionDef
     {
-        id = "shumatsu", label = "終末の大地", scene = "Shumatsu", centerX = 255f,
+        id = "shumatsu", label = "終末の大地", scene = "Shumatsu", golem = "beast", centerX = 255f,
         minX = -16.6f, maxX = 17.6f, minZ = -8.0f, maxZ = 3.4f,
         fog = Hex(0x3a1c26), fogNear = 10f, fogFar = 38f,
         sunColor = Hex(0xff8050), sunIntensity = 1.35f,
@@ -274,7 +275,7 @@ public static class RegionDefs
     // 天嶺の霊峰（lite の reihou、centerX 510）。北＝はじまりの野、東＝大森林、南＝白嶺の雪山。左端の地方。
     public static readonly RegionDef Reihou = new RegionDef
     {
-        id = "reihou", label = "天嶺の霊峰", scene = "Reihou", centerX = 510f,
+        id = "reihou", label = "天嶺の霊峰", scene = "Reihou", golem = "dragon", centerX = 510f,
         minX = -16.6f, maxX = 17.6f, minZ = -8.0f, maxZ = 3.4f,
         fog = Hex(0xbccbe8), fogNear = 12f, fogFar = 44f,
         sunColor = Hex(0xffe0bc), sunIntensity = 1.7f,
@@ -305,7 +306,7 @@ public static class RegionDefs
     // 黄昏の地（lite の tasogare、centerX 765）。西＝大森林、東＝終末の大地、北＝群青の海。
     public static readonly RegionDef Tasogare = new RegionDef
     {
-        id = "tasogare", label = "黄昏の地", scene = "Tasogare", centerX = 765f,
+        id = "tasogare", label = "黄昏の地", scene = "Tasogare", golem = "hand", centerX = 765f,
         minX = -16.6f, maxX = 17.6f, minZ = -8.0f, maxZ = 3.4f,
         fog = Hex(0x4a3a58), fogNear = 10f, fogFar = 38f,
         sunColor = Hex(0xffc4a0), sunIntensity = 1.5f,
@@ -399,7 +400,7 @@ public static class RegionDefs
         groundDiffuse = "Ground/gravelly_sand_diff_1k.jpg", groundNormal = "Ground/gravelly_sand_nor_gl_1k.jpg",
         groundTint = new Color(1.18f, 1.0f, 0.74f), pathTint = new Color(0.82f, 0.74f, 0.62f), sparkle = 0f,
         backdrop = "backdrop_desert.jpg", motes = 8, moteColor = new Color(1f, 0.9f, 0.6f),
-        pool = new Vector3(-8.0f, 2.2f, 4.6f), poolWater = true, soft = 0.5f, footprint = "sand", sandstorm = true,
+        pool = new Vector3(-8.0f, 2.2f, 4.6f), poolWater = true, soft = 0.5f, footprint = "sand", sandstorm = true, golem = "sand",
         spawn = new Vector3(0f, 0f, 1.6f),
         keepClear = { new Vector2(0f, 4.2f), new Vector2(0f, 1.6f), new Vector2(0f, -6.2f), new Vector2(-14.8f, -0.4f), new Vector2(15.9f, -0.4f) },
         exits =
@@ -438,7 +439,7 @@ public static class RegionDefs
     // 氷河（行0・列1）。夜、オーロラ、氷の結晶と神殿、凍った湖。西＝はじまりの野、東＝群青の海、南＝大森林。北は地図の端。
     public static readonly RegionDef Hyouga = new RegionDef
     {
-        id = "hyouga", label = "氷河", scene = "Hyouga", centerX = 170f,
+        id = "hyouga", label = "氷河", scene = "Hyouga", golem = "ice", centerX = 170f,
         minX = -16.6f, maxX = 17.6f, minZ = -8.0f, maxZ = 3.4f,
         fog = Hex(0x6f8da2), fogNear = 14f, fogFar = 48f,
         sunColor = Hex(0xe6f2ff), sunIntensity = 1.0f,
@@ -481,7 +482,7 @@ public static class RegionDefs
     // 紅蓮の火山（行3・列0）。褐色の煙った空、溶岩の川と池、赤く光る岩。北＝白嶺の雪山。西は地図の端、東（霞の竹林）はまだ壁。
     public static readonly RegionDef Guren = new RegionDef
     {
-        id = "guren", label = "紅蓮の火山", scene = "Guren", centerX = 425f,
+        id = "guren", label = "紅蓮の火山", scene = "Guren", golem = "lava", centerX = 425f,
         minX = -16.6f, maxX = 17.6f, minZ = -8.0f, maxZ = 3.4f,
         fog = Hex(0x80604e), fogNear = 11f, fogFar = 42f,
         sunColor = Hex(0xffa468), sunIntensity = 1.5f,
@@ -523,7 +524,7 @@ public static class RegionDefs
     // 大溪谷（行2・列3）。霞む台地、崖沿いの小道、崖に張りついた木組みの街。北＝終末の大地、西＝機械遺跡。東は地図の端、南（ジャングル）はまだ壁。
     public static readonly RegionDef Daikeikoku = new RegionDef
     {
-        id = "daikeikoku", label = "大溪谷", scene = "Daikeikoku", centerX = 680f,
+        id = "daikeikoku", label = "大溪谷", scene = "Daikeikoku", golem = "griffon", centerX = 680f,
         minX = -16.6f, maxX = 17.6f, minZ = -8.0f, maxZ = 3.4f,
         fog = Hex(0xe8cfa6), fogNear = 15f, fogFar = 52f,
         sunColor = Hex(0xffe4c0), sunIntensity = 1.75f,
@@ -559,7 +560,7 @@ public static class RegionDefs
     // 機械遺跡（行2・列2）。琥珀色の空、青銅の歯車と石の塔、石畳。北＝黄昏の地、西＝灼砂の砂漠、東＝大溪谷。南（妖怪の里）はまだ壁。
     public static readonly RegionDef Kikai = new RegionDef
     {
-        id = "kikai", label = "機械遺跡", scene = "Kikai", centerX = 935f,
+        id = "kikai", label = "機械遺跡", scene = "Kikai", golem = "machine", centerX = 935f,
         minX = -16.6f, maxX = 17.6f, minZ = -8.0f, maxZ = 3.4f,
         fog = Hex(0xcaa478), fogNear = 13f, fogFar = 46f,
         sunColor = Hex(0xffe0b4), sunIntensity = 1.4f,
@@ -663,7 +664,7 @@ public static class RegionDefs
     // 妖怪の里（行3・列2）。宵、紫の提灯の灯る高床の家々と鳥居。北＝灼砂の砂漠、西＝霞の竹林、東＝ジャングル。
     public static readonly RegionDef Youkai = new RegionDef
     {
-        id = "youkai", label = "妖怪の里", scene = "Youkai", centerX = 680f,
+        id = "youkai", label = "妖怪の里", scene = "Youkai", golem = "fox", centerX = 680f,
         minX = -16.6f, maxX = 17.6f, minZ = -8.0f, maxZ = 3.4f,
         fog = Hex(0x2a2048), fogNear = 10f, fogFar = 44f,
         sunColor = Hex(0xa8b4ff), sunIntensity = 1.05f,
@@ -733,10 +734,10 @@ public static class RegionDefs
         fog = Hex(0x6a8a62), fogNear = 8f, fogFar = 34f,
         sunColor = Hex(0xffe8a8), sunIntensity = 1.55f,
         ambientSky = Hex(0x9ac0a0), ambientEquator = Hex(0x6e9a70), ambientGround = Hex(0x3c5a38),
-        background = Hex(0x7ea88a), exposure = 0.5f, rolling = true, relief = 1.8f,
-        groundDiffuse = "ForestFloor/forest_leaves_02_diff_1k.jpg", groundNormal = "ForestFloor/forest_leaves_02_nor_gl_1k.jpg",
-        groundTint = new Color(0.62f, 0.96f, 0.56f), pathTint = new Color(0.66f, 0.56f, 0.40f), sparkle = 0f,
-        backdrop = "backdrop_jungle.jpg", motes = 36, moteColor = new Color(0.85f, 1f, 0.6f), mist = new Color(0.20f, 0.28f, 0.20f), mistCount = 10,
+        background = Hex(0x7ea88a), exposure = 0.5f, rolling = true, relief = 3.0f,
+        groundDiffuse = "Altar/Moss_Diffuse.jpg", groundNormal = "Altar/Moss_Normal.jpg",
+        groundTint = new Color(1.5f, 2.0f, 1.2f), pathTint = new Color(0.66f, 0.56f, 0.40f), sparkle = 0f,
+        backdrop = "backdrop_jungle.jpg", motes = 14, moteColor = new Color(0.85f, 1f, 0.6f), mist = new Color(0.20f, 0.28f, 0.20f), mistCount = 10,
         spawn = new Vector3(-14.8f, 0f, -0.4f),
         keepClear = { new Vector2(0f, 4.2f), new Vector2(0f, 1.6f), new Vector2(0f, -6.2f), new Vector2(-14.8f, -0.4f), new Vector2(15.9f, -0.4f) },
         exits =
@@ -746,7 +747,6 @@ public static class RegionDefs
         },
         props =
         {
-            new RegionProp { kind = "pyramid", pos = new Vector2(-4.0f, 11.5f), size = 1.8f, yaw = 10f },
             new RegionProp { kind = "vines", pos = new Vector2(-12.0f, 2.8f), size = 1.1f, yaw = 0f },
             new RegionProp { kind = "vines", pos = new Vector2(-4.4f, 3.0f), size = 1.0f, yaw = 40f },
             new RegionProp { kind = "vines", pos = new Vector2(5.0f, 3.0f), size = 1.2f, yaw = 80f },

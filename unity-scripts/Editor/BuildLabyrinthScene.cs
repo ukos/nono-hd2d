@@ -47,6 +47,9 @@ public static class BuildLabyrinthScene
         var dark = BuildLakesideScene.Lit("LabHole", null, new Color(0.01f, 0.01f, 0.03f));
 
         var metal = BuildLakesideScene.Lit("LabMetal", null, new Color(0.78f, 0.78f, 0.84f));
+        var gMain = BuildLakesideScene.Lit("GolemStone", BuildLakesideScene.Tex("Assets/ThirdParty/Rock/rock_07_diff_1k.jpg", true, FilterMode.Bilinear), new Color(0.78f, 0.80f, 0.9f));
+        var gMoss = BuildLakesideScene.Lit("GolemStoneMoss", BuildLakesideScene.Tex("Assets/ThirdParty/Rock/rock_moss_set_02_diff_1k.jpg", true, FilterMode.Bilinear), new Color(0.8f, 0.9f, 0.8f));
+        var gGlow = Emissive("GolemStoneGlow", new Color(0.05f, 0.15f, 0.2f), new Color(0.3f, 0.85f, 1.0f) * 3f);
         var run = new GameObject("Labyrinth").AddComponent<LabyrinthRun>();
         BuildLakesideScene.Set(run, "floorMat", p => p.objectReferenceValue = floor);
         BuildLakesideScene.Set(run, "wallMat", p => p.objectReferenceValue = wall);
@@ -56,6 +59,9 @@ public static class BuildLabyrinthScene
         BuildLakesideScene.Set(run, "flameMat", p => p.objectReferenceValue = flame);
         BuildLakesideScene.Set(run, "darkMat", p => p.objectReferenceValue = dark);
         BuildLakesideScene.Set(run, "metalMat", p => p.objectReferenceValue = metal);
+        BuildLakesideScene.Set(run, "golemMat", p => p.objectReferenceValue = gMain);
+        BuildLakesideScene.Set(run, "golemAccent", p => p.objectReferenceValue = gMoss);
+        BuildLakesideScene.Set(run, "golemGlow", p => p.objectReferenceValue = gGlow);
 
         BuildLakesideScene.ConfigurePipelines();
         EditorSceneManager.SaveScene(scene, "Assets/Scenes/Labyrinth.unity");

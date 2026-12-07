@@ -25,7 +25,7 @@ public static class ProceduralRuins
             for (int i = 0; i < sides; i++)
             {
                 int k = s0 + i * 2;
-                t.AddRange(new[] { k, k + 1, k + 2, k + 1, k + 3, k + 2 });
+                t.AddRange(new[] { k, k + 2, k + 1, k + 1, k + 2, k + 3 }); // 表向き（時計回り）
             }
             // 上下のふた
             int ca = v.Count; v.Add(a); uv.Add(Vector2.zero); int cb = v.Count; v.Add(b); uv.Add(Vector2.zero);
@@ -263,7 +263,7 @@ public static class ProceduralRuins
             for (int j = 0; j < Sides; j++)
             {
                 int a = i * (Sides + 1) + j, b = a + Sides + 1;
-                mb.t.AddRange(new[] { a, a + 1, b, a + 1, b + 1, b });
+                mb.t.AddRange(new[] { a, b, a + 1, a + 1, b, b + 1 }); // 表向き（時計回り）
             }
         // 太い枝：幹の途中から斜めに伸ばす
         for (int k = 0; k < 4; k++)
@@ -278,7 +278,15 @@ public static class ProceduralRuins
     }
 
     static Material giantMat, plankMat, lanternMat;
-    static Material GiantBark() => giantMat ? giantMat : (giantMat = BuildLakesideScene.Save(BuildLakesideScene.Lit("RuinGiantBark", BuildLakesideScene.Tex("Assets/ThirdParty/Pine/bark01.png", true, FilterMode.Bilinear), new Color(0.78f, 0.74f, 0.58f)), "RuinGiantBark"));
+    // 巨木の樹皮：足元から高さ 5m ほどまで苔むす（汚し付きの材質）
+    static Material GiantBark()
+    {
+        if (giantMat) return giantMat;
+        var m = new Material(Shader.Find("NONO/Grime"));
+        m.SetTexture("_MainTex", BuildLakesideScene.Tex("Assets/ThirdParty/Pine/bark01.png", true, FilterMode.Bilinear));
+        m.SetColor("_Tint", new Color(0.78f, 0.74f, 0.58f)); m.SetFloat("_Dirt", 0.5f); m.SetFloat("_Moss", 1f); m.SetFloat("_MossH", 5.5f);
+        return giantMat = BuildLakesideScene.Save(m, "RuinGiantBark");
+    }
     static Material Plank() => plankMat ? plankMat : (plankMat = BuildLakesideScene.Save(BuildLakesideScene.Lit("RuinPlank", BuildLakesideScene.Tex("Assets/ThirdParty/Drift/dead_tree_trunk_diff_1k.jpg", true, FilterMode.Bilinear), new Color(1.2f, 0.95f, 0.7f)), "RuinPlank"));
 
     public static void GiantTree(Transform parent, Vector3 pos, float size, int pick)

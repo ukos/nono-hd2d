@@ -65,6 +65,7 @@ public static class BuildRegionScene
         BuildLakesideScene.AddBgm(def.id == "guren" ? "rg_kouren" : "rg_" + def.id);
         BuildFootprints(def);
         BuildFluff(def);
+        if (!string.IsNullOrEmpty(def.golem)) BuildGolem(def);
         foreach (var npc in def.npcs) BuildNpc(npc);
         BuildLakesideScene.BuildCamera(player.transform, def.background);
         BuildLakesideScene.BuildPostProcess(def.exposure, def.id + "Volume");
@@ -529,17 +530,151 @@ public static class BuildRegionScene
         BuildLakesideScene.Set(fp, "shoreOnly", p => p.boolValue = def.kind == "sea");
     }
 
+    // ---------- 巨大なゴーレムと龍（地方ごとに素材と現れ方が違う。動きは Golem.cs / EasternDragon.cs） ----------
+    static Material GolemLit(string name, string tex, Color tint, float smooth = 0f)
+    {
+        var m = BuildLakesideScene.Lit(name, string.IsNullOrEmpty(tex) ? null : BuildLakesideScene.Tex(tex, true, FilterMode.Bilinear), tint);
+        if (smooth > 0f) { m.SetFloat("_Smoothness", smooth); m.DisableKeyword("_SPECULARHIGHLIGHTS_OFF"); m.SetFloat("_SpecularHighlights", 1f); }
+        EditorUtility.SetDirty(m);
+        return m;
+    }
+
+    static Material GolemGlow(string name, Color baseColor, Color emission)
+    {
+        var m = BuildLakesideScene.Lit(name, null, baseColor);
+        m.SetColor("_EmissionColor", emission); m.EnableKeyword("_EMISSION");
+        m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+        EditorUtility.SetDirty(m);
+        return m;
+    }
+
+    static void BuildGolem(RegionDef def)
+    {
+        const string TP = "Assets/ThirdParty/";
+        if (def.golem == "dragon")
+        {
+            var dgo = new GameObject("EasternDragon"); var dr = dgo.AddComponent<EasternDragon>();
+            var body = GolemLit("DragonBody", null, Color.white, 0.35f);
+            var mane = GolemLit("DragonMane", null, new Color(0.95f, 0.72f, 0.22f), 0.25f);
+            var horn = GolemLit("DragonHorn", null, new Color(0.96f, 0.93f, 0.82f), 0.2f);
+            var eye = GolemGlow("DragonEye", new Color(0.3f, 0.05f, 0.03f), new Color(1f, 0.25f, 0.12f) * 3f);
+            BuildLakesideScene.Set(dr, "bodyMat", p => p.objectReferenceValue = body);
+            BuildLakesideScene.Set(dr, "maneMat", p => p.objectReferenceValue = mane);
+            BuildLakesideScene.Set(dr, "hornMat", p => p.objectReferenceValue = horn);
+            BuildLakesideScene.Set(dr, "eyeMat", p => p.objectReferenceValue = eye);
+            return;
+        }
+        if (def.golem == "griffon")
+        {
+            var ggo = new GameObject("Griffon"); var gr = ggo.AddComponent<Griffon>();
+            var fur = GolemLit("GriffonFur", null, new Color(0.72f, 0.5f, 0.24f), 0.15f);
+            var fea = GolemLit("GriffonFeather", null, new Color(0.93f, 0.9f, 0.8f), 0.2f);
+            var wing = GolemLit("GriffonWing", null, new Color(0.55f, 0.36f, 0.17f), 0.2f);
+            var beak = GolemLit("GriffonBeak", null, new Color(0.95f, 0.75f, 0.2f), 0.3f);
+            var geye = GolemGlow("GriffonEye", new Color(0.4f, 0.25f, 0.03f), new Color(1f, 0.7f, 0.1f) * 2.5f);
+            BuildLakesideScene.Set(gr, "furMat", p => p.objectReferenceValue = fur); BuildLakesideScene.Set(gr, "featherMat", p => p.objectReferenceValue = fea);
+            BuildLakesideScene.Set(gr, "wingMat", p => p.objectReferenceValue = wing); BuildLakesideScene.Set(gr, "beakMat", p => p.objectReferenceValue = beak);
+            BuildLakesideScene.Set(gr, "eyeMat", p => p.objectReferenceValue = geye);
+            BuildLakesideScene.Set(gr, "area", p => p.vector4Value = new Vector4(-9f, 9f, def.maxZ + 2f, def.maxZ + 4.5f));
+            return;
+        }
+        if (def.golem == "fox")
+        {
+            var fgo = new GameObject("NineTailedFox"); var fx = fgo.AddComponent<NineTailedFox>();
+            var fur = GolemLit("FoxFur", null, new Color(1f, 0.97f, 0.9f), 0.1f);
+            var gold = GolemLit("FoxGold", null, new Color(0.96f, 0.72f, 0.28f), 0.2f);
+            var fdark = GolemLit("FoxDark", null, new Color(0.08f, 0.06f, 0.07f));
+            var fire = GolemGlow("FoxFire", new Color(0.2f, 0.4f, 0.8f), new Color(0.35f, 0.7f, 1.0f) * 3.5f);
+            var feye = GolemGlow("FoxEye", new Color(0.4f, 0.1f, 0.05f), new Color(1f, 0.35f, 0.15f) * 3f);
+            BuildLakesideScene.Set(fx, "furMat", p => p.objectReferenceValue = fur); BuildLakesideScene.Set(fx, "goldMat", p => p.objectReferenceValue = gold);
+            BuildLakesideScene.Set(fx, "darkMat", p => p.objectReferenceValue = fdark); BuildLakesideScene.Set(fx, "fireMat", p => p.objectReferenceValue = fire);
+            BuildLakesideScene.Set(fx, "eyeMat", p => p.objectReferenceValue = feye);
+            return;
+        }
+        if (def.golem == "hand")
+        {
+            var hgo = new GameObject("EarthHand"); var eh = hgo.AddComponent<EarthHand>();
+            var earth = GolemLit("EarthHand", "Assets/ThirdParty/" + def.groundDiffuse, new Color(0.85f, 0.62f, 0.5f));
+            var dark = GolemLit("EarthHandDark", null, new Color(0.12f, 0.08f, 0.07f));
+            BuildLakesideScene.Set(eh, "earthMat", p => p.objectReferenceValue = earth); BuildLakesideScene.Set(eh, "darkMat", p => p.objectReferenceValue = dark);
+            return;
+        }
+        Material main, accent = null, extra = null, glow;
+        GolemKind kind; float size; var area = new Vector4(def.minX + 3f, def.maxX - 3f, def.maxZ + 1.8f, def.maxZ + 5.0f);
+        if (def.golem == "snow") area = new Vector4(def.minX + 3f, def.maxX - 3f, 0.8f, def.maxZ + 1.4f);   // 雪原の開けた所（森の手前）
+        if (def.golem == "wood") area = new Vector4(def.minX + 3f, def.maxX - 3f, -1.0f, def.maxZ + 1.0f);
+        if (def.golem == "machine") area = new Vector4(def.minX + 3f, def.maxX - 3f, 1.0f, def.maxZ + 2.5f); var avoid = Vector3.zero; var formAt = new Vector2(10.5f, 3.6f);
+        switch (def.golem)
+        {
+            case "sand":
+                kind = GolemKind.Sand; size = 1.0f; area = new Vector4(-14f, 14f, 5.0f, 8.2f); avoid = new Vector3(def.pool.x, def.pool.y, def.pool.z * 1.2f);
+                main = GolemLit("GolemSand", def.groundDiffuse.StartsWith("Assets/") ? def.groundDiffuse : TP + def.groundDiffuse, new Color(1.08f, 0.86f, 0.60f));
+                glow = GolemGlow("GolemSandEye", new Color(0.3f, 0.15f, 0.04f), new Color(1.0f, 0.62f, 0.15f) * 3f); break;
+            case "ice":
+                kind = GolemKind.Ice; size = 0.43f;
+                main = GolemLit("GolemIce", "Assets/Art/Env/gtex_ice.jpg", new Color(0.72f, 0.9f, 1.15f), 0.65f);
+                accent = GolemLit("GolemIceSpike", "Assets/Art/Env/gtex_ice.jpg", new Color(0.85f, 0.97f, 1.3f), 0.8f);
+                glow = GolemGlow("GolemIceEye", new Color(0.1f, 0.2f, 0.3f), new Color(0.5f, 0.9f, 1f) * 3f); break;
+            case "lava":
+                kind = GolemKind.Lava; size = 0.87f; area = new Vector4(-12f, 13f, 2.0f, 6.5f);
+                main = GolemLit("GolemLava", TP + "Rock/rock_09_diff_1k.jpg", new Color(0.42f, 0.34f, 0.32f));
+                main.SetColor("_EmissionColor", Color.white); main.EnableKeyword("_EMISSION"); main.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+                accent = GolemGlow("GolemLavaCore", new Color(0.5f, 0.12f, 0.02f), new Color(1.0f, 0.45f, 0.08f) * 2.0f);
+                glow = GolemGlow("GolemLavaEye", new Color(0.5f, 0.3f, 0.05f), new Color(1.0f, 0.85f, 0.3f) * 3f);
+                if (def.river != null && def.river.Length > 1) { var rp = def.river[1]; formAt = new Vector2(rp.x, rp.y); }
+                break;
+            case "snow":
+                kind = GolemKind.Snow; size = 0.43f;
+                main = GolemLit("GolemSnow", TP + "Snow/snow_02_diff_1k.jpg", new Color(1.05f, 1.08f, 1.2f));
+                accent = GolemLit("GolemSnowTwig", TP + "Oak/barkOak001.png", new Color(0.35f, 0.26f, 0.2f));
+                extra = GolemLit("GolemSnowCarrot", null, new Color(0.92f, 0.32f, 0.1f));
+                glow = GolemLit("GolemSnowCoal", null, new Color(0.04f, 0.04f, 0.05f)); break;
+            case "wood":
+                kind = GolemKind.Wood; size = 0.6f;
+                main = GolemLit("GolemWood", TP + "Oak/barkOak001.png", new Color(0.85f, 0.74f, 0.62f));
+                accent = GolemLit("GolemWoodMoss", TP + "Rock/rock_moss_set_02_diff_1k.jpg", new Color(0.7f, 0.9f, 0.6f));
+                extra = GolemLit("GolemWoodLeaf", null, new Color(0.22f, 0.52f, 0.16f));
+                glow = GolemGlow("GolemWoodEye", new Color(0.4f, 0.25f, 0.05f), new Color(1.0f, 0.7f, 0.2f) * 3f); break;
+            case "beast":
+                kind = GolemKind.Beast; size = 0.52f;
+                main = GolemLit("GolemBeast", TP + "Wasteland/dry_ground_rocks_diff_1k.jpg", new Color(0.13f, 0.11f, 0.11f));
+                accent = GolemLit("GolemBeastHorn", null, new Color(0.78f, 0.72f, 0.58f), 0.3f);
+                extra = GolemLit("GolemBeastRing", null, new Color(0.9f, 0.7f, 0.2f), 0.5f);
+                glow = GolemGlow("GolemBeastEye", new Color(0.3f, 0.03f, 0.02f), new Color(1f, 0.15f, 0.08f) * 3.5f); break;
+            default: // machine
+                kind = GolemKind.Machine; size = 0.7f;
+                main = GolemLit("GolemMachine", TP + "Altar/Trim_Sheet_Diffuse.jpg", new Color(1.0f, 0.68f, 0.38f), 0.3f);
+                accent = GolemLit("GolemMachineSteel", TP + "Altar/Trim_Sheet_Diffuse.jpg", new Color(0.6f, 0.64f, 0.7f), 0.3f);
+                extra = GolemLit("GolemMachineGear", TP + "Altar/Trim_Sheet_Diffuse.jpg", new Color(0.85f, 0.55f, 0.25f), 0.35f);
+                glow = GolemGlow("GolemMachineEye", new Color(0.3f, 0.05f, 0.03f), new Color(1f, 0.25f, 0.1f) * 3.5f); break;
+        }
+        var go = new GameObject("Golem"); var g = go.AddComponent<Golem>();
+        BuildLakesideScene.Set(g, "kind", p => p.enumValueIndex = (int)kind);
+        BuildLakesideScene.Set(g, "size", p => p.floatValue = size);
+        BuildLakesideScene.Set(g, "area", p => p.vector4Value = area);
+        BuildLakesideScene.Set(g, "avoid", p => p.vector3Value = avoid);
+        BuildLakesideScene.Set(g, "formAt", p => p.vector2Value = formAt);
+        BuildLakesideScene.Set(g, "mainMat", p => p.objectReferenceValue = main);
+        if (accent != null) BuildLakesideScene.Set(g, "accentMat", p => p.objectReferenceValue = accent);
+        if (extra != null) BuildLakesideScene.Set(g, "extraMat", p => p.objectReferenceValue = extra);
+        BuildLakesideScene.Set(g, "glowMat", p => p.objectReferenceValue = glow);
+    }
+
+    static Color DustColor(string golem) => golem == "ice" ? new Color(0.88f, 0.96f, 1f, 0.9f) : golem == "lava" ? new Color(0.38f, 0.32f, 0.30f, 0.6f)
+        : golem == "wood" ? new Color(0.52f, 0.44f, 0.30f, 0.5f) : new Color(0.62f, 0.60f, 0.56f, 0.55f);
+
     // 雪・砂のふかふか（歩くと粉が舞う）と砂嵐
     static void BuildFluff(RegionDef def)
     {
         var mat = BuildLakesideScene.Save(new Material(Shader.Find("NONO/Puff")), "PuffMat");
-        if (!string.IsNullOrEmpty(def.footprint) && def.kind == "land")
+        bool golemDust = !string.IsNullOrEmpty(def.golem) && def.golem != "dragon";
+        if ((!string.IsNullOrEmpty(def.footprint) && def.kind == "land") || golemDust)
         {
             bool snow = def.footprint == "snow";
             var go = new GameObject("WalkPuffs"); var fx = go.AddComponent<FluffFx>();
             BuildLakesideScene.Set(fx, "material", p => p.objectReferenceValue = mat);
             BuildLakesideScene.Set(fx, "mode", p => p.enumValueIndex = 0);
-            BuildLakesideScene.Set(fx, "color", p => p.colorValue = snow ? new Color(1f, 1f, 1f, 0.95f) : new Color(0.82f, 0.70f, 0.50f, 0.55f));
+            BuildLakesideScene.Set(fx, "color", p => p.colorValue = snow ? new Color(1f, 1f, 1f, 0.95f) : def.footprint == "sand" ? new Color(0.82f, 0.70f, 0.50f, 0.55f) : DustColor(def.golem));
         }
         if (def.sandstorm)
         {

@@ -12,7 +12,7 @@ public class FluffFx : MonoBehaviour
     [SerializeField] Color hazeColor = new Color(0.85f, 0.7f, 0.45f);
     [SerializeField] Vector2 wind = new Vector2(-1f, -0.25f); // 砂嵐の流れる向き（x, z）
 
-    const int PuffN = 110, StreakN = 120, BlobN = 26;
+    const int PuffN = 260, StreakN = 120, BlobN = 26;
     int n;
     Mesh mesh; Vector3[] vert; Color[] col; Vector3[] puffPos, puffVel; float[] age, life, size;
     PlayerController player; Transform cam;
@@ -20,8 +20,10 @@ public class FluffFx : MonoBehaviour
     float baseFogEnd, baseFogStart; Color baseFog;
     Vector3[] seed; // 砂嵐：粒ごとの乱数（箱の中の位置）
 
+    static FluffFx puffs;
     void Start()
     {
+        if (mode == Mode.Puffs) puffs = this;
         player = FindFirstObjectByType<PlayerController>();
         if (Camera.main != null) cam = Camera.main.transform;
         n = mode == Mode.Puffs ? PuffN : StreakN + BlobN;
@@ -122,6 +124,20 @@ public class FluffFx : MonoBehaviour
             age[i] = 0f; life[i] = Random.Range(0.6f, 1.0f); size[i] = Random.Range(0.14f, 0.24f);
             puffPos[i] = foot + back * 0.18f + away * 0.28f + new Vector3(Random.Range(-0.1f, 0.1f), 0.05f, Random.Range(-0.08f, 0.08f));
             puffVel[i] = back * Random.Range(0.2f, 0.6f) + new Vector3(Random.Range(-0.2f, 0.2f), Random.Range(0.12f, 0.35f), Random.Range(-0.2f, 0.2f));
+        }
+    }
+
+    // 大きな砂けむりを一度に出す（砂のゴーレムの足音・パンチ・せり上がり）。size は粒の大きさ、speed は広がる勢い
+    public static void Burst(Vector3 c, int count, float size, float speed)
+    {
+        if (puffs == null || puffs.mode != Mode.Puffs || puffs.n == 0) return;
+        for (int k = 0; k < count; k++)
+        {
+            int i = puffs.next; puffs.next = (puffs.next + 1) % puffs.n;
+            puffs.age[i] = 0f; puffs.life[i] = Random.Range(1.2f, 2.4f); puffs.size[i] = Random.Range(0.5f, 1f) * size;
+            Vector2 o = Random.insideUnitCircle;
+            puffs.puffPos[i] = c + new Vector3(o.x, 0.1f, o.y) * size * 0.6f;
+            puffs.puffVel[i] = new Vector3(o.x, 0f, o.y).normalized * speed * Random.Range(0.4f, 1f) + Vector3.up * speed * Random.Range(0.15f, 0.5f);
         }
     }
 

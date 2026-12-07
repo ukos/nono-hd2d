@@ -6,7 +6,7 @@ using UnityEngine;
 [DefaultExecutionOrder(-100)]
 public class LabyrinthRun : MonoBehaviour
 {
-    [SerializeField] Material floorMat, wallMat, stoneMat, lampMat, orbMat, flameMat, darkMat, metalMat;
+    [SerializeField] Material floorMat, wallMat, stoneMat, lampMat, orbMat, flameMat, darkMat, metalMat, golemMat, golemAccent, golemGlow;
     public static readonly Vector2 GateFront = new Vector2(12f, 2.6f); // 黄昏の地の石門の前（戻る位置）
     public const string ReturnScene = "Tasogare";
     const float T = 2.5f, WallH = 2.6f;
@@ -36,6 +36,7 @@ public class LabyrinthRun : MonoBehaviour
         Show(LabyrinthState.floor == 1 ? $"大迷宮に入った。今回の最奥は地下{LabyrinthState.deepest}階…" :
             $"地下{LabyrinthState.floor}階（{LabyrinthGen.BandName(d.band)}）" + (LabyrinthState.floor == LabyrinthState.deepest ? "　ここが最奥だ" : ""));
         MarkVisited();
+        if (golemMat != null) new GameObject("StoneGolem").AddComponent<Golem>().InitLab(golemMat, golemAccent, golemGlow, d, T); // 迷路をうろつく石のゴーレム
     }
 
     void Teleport(Vector3 p, int row)

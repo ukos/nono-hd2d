@@ -47,9 +47,20 @@ public class CameraFollow : MonoBehaviour
     public static float DistAdd, HeightAdd, LookAdd;
     Vector3 Desired(Vector3 f) => new Vector3(f.x, height + HeightAdd - f.z * heightPerDepth, f.z - (distance + DistAdd));
 
+    // 画面の揺れ（地面を揺らす演出）。Kick で与えた大きさは、すぐ弱まる
+    static float shake;
+    public static void Kick(float amount) { shake = Mathf.Max(shake, amount); }
+
     void Apply()
     {
-        transform.position = position;
+        Vector3 off = Vector3.zero;
+        if (shake > 0.002f)
+        {
+            float t = Time.time * 38f;
+            off = new Vector3(Mathf.PerlinNoise(t, 1f) - 0.5f, Mathf.PerlinNoise(t, 7f) - 0.5f, 0f) * 2f * shake;
+            shake *= Mathf.Exp(-5f * Time.deltaTime);
+        }
+        transform.position = position + off;
         transform.LookAt(new Vector3(focus.x, lookHeight + LookAdd, focus.z + lookAhead));
     }
 }

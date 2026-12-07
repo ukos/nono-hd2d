@@ -10,7 +10,7 @@ using UnityEngine;
 // GitHub Pages 対策として Decompression Fallback を必ず有効化する。
 public static class BuildWebGL
 {
-    const string OutputDir = "Build/WebGL";
+    static string OutputDir => System.Environment.GetEnvironmentVariable("NONO_OUT") ?? "Build/WebGL"; // 試験ビルドは NONO_OUT で出力先を変える
 
     [MenuItem("NONO/Build WebGL")]
     public static void Run()
@@ -37,6 +37,8 @@ public static class BuildWebGL
 
         // 地方のシーンは RegionDefs の順（先頭がはじまりの野）
         string[] scenes = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Concat(System.Array.ConvertAll(RegionDefs.All, r => $"Assets/Scenes/{r.scene}.unity"), new[] { "Assets/Scenes/Labyrinth.unity" }));
+        string first = System.Environment.GetEnvironmentVariable("NONO_FIRST"); // 試験用：このシーンから始める
+        if (!string.IsNullOrEmpty(first)) scenes = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.OrderBy(scenes, x => x.EndsWith("/" + first + ".unity") ? 0 : 1));
         foreach (string s in scenes)
             if (!File.Exists(s)) Debug.LogWarning($"シーンが見つかりません: {s}（パスを実際の構成に合わせてください）");
 

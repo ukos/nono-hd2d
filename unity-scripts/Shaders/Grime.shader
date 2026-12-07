@@ -9,6 +9,7 @@ Shader "NONO/Grime"
         _Dirt ("Dirt", Range(0, 1.5)) = 1
         _Moss ("Moss", Range(0, 1)) = 0.3
         _Rust ("Rust", Range(0, 1)) = 0
+        _MossH ("Moss height", Float) = 1.5
     }
     SubShader
     {
@@ -23,7 +24,7 @@ Shader "NONO/Grime"
             #include "Meadow.hlsl"
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
             CBUFFER_START(UnityPerMaterial)
-                float4 _Tint; float _Dirt; float _Moss; float _Rust;
+                float4 _Tint; float _Dirt; float _Moss; float _Rust; float _MossH;
             CBUFFER_END
             float h21(float2 p) { p = frac(p * float2(123.34, 456.21)); p += dot(p, p + 45.32); return frac(p.x * p.y); }
             float vn(float2 p) { float2 i = floor(p), f = frac(p); f = f * f * (3.0 - 2.0 * f);
@@ -53,7 +54,7 @@ Shader "NONO/Grime"
                 float dirt = saturate((blot - 0.38) * 1.9) * 0.55 + saturate((streak - 0.55) * 2.4) * 0.35;
                 albedo *= 1.0 - dirt * 0.62 * _Dirt;
                 albedo *= 1.0 - lowK * 0.35 * _Dirt;
-                float moss = saturate((vn(g * 1.7 + 5.0) - 0.45) * 3.0) * saturate(1.0 - IN.positionWS.y / 1.5) * _Moss;
+                float moss = saturate((vn(g * 1.7 + 5.0) - 0.45) * 3.0) * saturate(1.0 - IN.positionWS.y / _MossH) * _Moss;
                 albedo = lerp(albedo, albedo * half3(0.55, 0.9, 0.45), moss * 0.7);
                 float rust = saturate((vn(g * 3.3 + 21.0) - 0.5) * 3.5) * _Rust;
                 albedo = lerp(albedo, half3(0.36, 0.17, 0.08) * (0.7 + 0.5 * vn(g * 9.0)), rust * 0.8);
