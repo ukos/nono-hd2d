@@ -121,7 +121,7 @@ public static class RegionDefs
         groundDiffuse = "Snow/snow_02_diff_1k.jpg", groundNormal = "Snow/snow_02_nor_gl_1k.jpg",
         groundTint = new Color(0.82f, 0.95f, 1.25f), pathTint = new Color(0.70f, 0.70f, 0.80f), sparkle = 1f, soft = 1f, footprint = "snow",
         backdrop = "backdrop_snow.jpg", motes = 150,
-        pool = new Vector3(-6.0f, 2.0f, 3.2f), poolIce = true, moteColor = new Color(0.85f, 0.92f, 1f),
+        pool = new Vector3(-3.4f, 1.8f, 3.8f), poolIce = true, moteColor = new Color(0.85f, 0.92f, 1f),
         spawn = new Vector3(-14.8f, 0f, -0.4f),
         keepClear = { new Vector2(0f, 4.2f), new Vector2(0f, 1.6f), new Vector2(0f, -6.2f), new Vector2(-14.8f, -0.4f), new Vector2(15.9f, -0.4f) },
         exits =
@@ -132,7 +132,9 @@ public static class RegionDefs
         },
         props =
         {
-            new RegionProp { kind = "torii", pos = new Vector2(0.2f, 3.1f), size = 1.0f, yaw = 0f },
+            new RegionProp { kind = "torii", pos = new Vector2(1.6f, 4.9f), size = 1.0f, yaw = 0f },
+            new RegionProp { kind = "stoneLantern", pos = new Vector2(-0.6f, 4.6f), size = 0.9f, yaw = 10f },
+            new RegionProp { kind = "stoneLantern", pos = new Vector2(3.8f, 4.6f), size = 0.9f, yaw = -10f },
             new RegionProp { kind = "rock", pos = new Vector2(-9.8f, -3.7f), size = 3.3f, yaw = 30f, obstacle = 1.3f },
             new RegionProp { kind = "rock", pos = new Vector2(11.6f, -3.9f), size = 3.6f, yaw = 200f, obstacle = 1.4f },
             new RegionProp { kind = "rock", pos = new Vector2(13.4f, -2.4f), size = 2.2f, yaw = 80f, obstacle = 0.9f },
@@ -140,11 +142,11 @@ public static class RegionDefs
         npcs = { new RegionNpc { name = "Shiro", sheet = "shiro_sheet.png", height = 1.02f, pos = new Vector2(5.6f, 1.5f) } },
         scatter =
         {
-            new RegionScatter { kind = "pine", count = 16, seed = 71, xRange = new Vector2(-15.5f, 15.5f), zCenter = -0.6f, offMin = 4.6f, offMax = 8.6f, size = new Vector2(2.6f, 4.2f), side = 1 },
+            new RegionScatter { kind = "pine", count = 30, seed = 71, xRange = new Vector2(-15.5f, 15.5f), zCenter = -0.6f, offMin = 4.6f, offMax = 8.6f, size = new Vector2(2.6f, 4.2f), side = 1 },
             new RegionScatter { kind = "rock", count = 18, seed = 73, xRange = new Vector2(-16f, 16f), zCenter = -0.6f, offMin = 2.4f, offMax = 7.6f, size = new Vector2(0.9f, 1.8f) },
             new RegionScatter { kind = "reed", count = 70, seed = 79, xRange = new Vector2(-16f, 16f), zCenter = -0.6f, offMin = 1.8f, offMax = 6.8f, size = new Vector2(0.7f, 1.2f) },
             // 奥の低い針葉樹林（遠景の板の手前）。zCenter は絶対位置
-            new RegionScatter { kind = "forest", count = 110, seed = 83, xRange = new Vector2(-34f, 36f), zCenter = 8.2f, offMin = 0f, offMax = 4.6f, size = new Vector2(3.0f, 4.6f), side = 1 },
+            new RegionScatter { kind = "forest", count = 160, seed = 83, xRange = new Vector2(-34f, 36f), zCenter = 8.2f, offMin = 0f, offMax = 4.6f, size = new Vector2(3.0f, 4.6f), side = 1 },
         },
     };
 
@@ -153,13 +155,13 @@ public static class RegionDefs
     {
         id = "daishinrin", label = "大森林", scene = "Daishinrin", centerX = 85f,
         minX = -16.4f, maxX = 17.5f, minZ = -8.0f, maxZ = 2.6f,
-        fog = Hex(0x463257), fogNear = 9f, fogFar = 30f,
-        sunColor = Hex(0xffb36b), sunIntensity = 1.55f,
-        ambientSky = Hex(0x8a78b8), ambientEquator = Hex(0x6e6892), ambientGround = Hex(0x3a4a40),
+        fog = Hex(0x5a4a34), fogNear = 9f, fogFar = 32f,
+        sunColor = Hex(0xffd08a), sunIntensity = 1.8f,
+        ambientSky = Hex(0xa49064), ambientEquator = Hex(0x80745a), ambientGround = Hex(0x3a4a34),
         background = Hex(0x1e2b26), exposure = 0.45f, rolling = true, relief = 1.7f, brightPines = true, treeSimplify = 0.14f,
         groundDiffuse = "ForestFloor/forest_leaves_02_diff_1k.jpg", groundNormal = "ForestFloor/forest_leaves_02_nor_gl_1k.jpg",
         groundTint = new Color(0.62f, 0.84f, 0.66f), pathTint = new Color(0.80f, 0.74f, 0.66f), sparkle = 0f,
-        backdrop = "backdrop_forest.jpg", backdropTint = new Color(0.9f, 0.9f, 0.95f), motes = 16, moteColor = new Color(1f, 0.9f, 0.55f),
+        backdrop = "backdrop_forest.jpg", backdropTint = new Color(0.9f, 0.9f, 0.95f), motes = 70, moteColor = new Color(0.9f, 1f, 0.7f),
         spawn = new Vector3(-14.6f, 0f, -0.4f),
         keepClear = { new Vector2(0f, 4.2f), new Vector2(0f, 1.6f), new Vector2(0f, -6.2f), new Vector2(-14.8f, -0.4f), new Vector2(15.9f, -0.4f) },
         exits =
@@ -211,7 +213,7 @@ public static class RegionDefs
         background = Hex(0x2a1418), exposure = 0.35f, rolling = true, relief = 2.0f,
         groundDiffuse = "Wasteland/dry_ground_rocks_diff_1k.jpg", groundNormal = "Wasteland/dry_ground_rocks_nor_gl_1k.jpg",
         groundTint = new Color(0.46f, 0.37f, 0.36f), pathTint = new Color(0.80f, 0.70f, 0.66f), sparkle = 0f,
-        backdrop = "backdrop_shumatsu.jpg", motes = 30, moteColor = new Color(1f, 0.55f, 0.35f),
+        backdrop = "backdrop_shumatsu.jpg", mist = new Color(0.34f, 0.12f, 0.14f, 1f), mistCount = 14, motes = 60, moteColor = new Color(1f, 0.55f, 0.35f),
         pool = new Vector3(12.0f, 2.2f, 3.0f),
         spawn = new Vector3(0f, 0f, -6.2f),
         keepClear = { new Vector2(0f, 4.2f), new Vector2(0f, 1.6f), new Vector2(0f, -6.2f), new Vector2(-14.8f, -0.4f), new Vector2(15.9f, -0.4f) },

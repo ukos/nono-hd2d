@@ -8,7 +8,7 @@ public class CameraSettingsUI : MonoBehaviour
 {
     public static float BottomY;   // ボタンの下端（他の表示が避ける）
     public static bool Open;
-    Vector2 scroll; Font font; GUIStyle btn, label, small, cell, slider, thumb; int styleSize;
+    Vector2 scroll; bool dragging, dragMoved, dragOnSlider; readonly System.Collections.Generic.List<Rect> sliderRects = new System.Collections.Generic.List<Rect>(); Font font; GUIStyle btn, label, small, cell, slider, thumb; int styleSize;
 
     // 全体マップ（4×4、上が北）。シーン名・表示名・色
     static readonly string[] Scenes = { "Lakeside", "Hyouga", "Gunjou", "Umisoko", "Reihou", "Daishinrin", "Tasogare", "Shumatsu", "Hakurei", "Kikai", "Shakusa", "Daikeikoku", "Guren", "Kasumi", "Youkai", "Jungle" };
@@ -46,30 +46,44 @@ public class CameraSettingsUI : MonoBehaviour
         {
             styleSize = u;
             btn = new GUIStyle(GUI.skin.button) { font = font, fontSize = u, alignment = TextAnchor.MiddleCenter };
-            label = new GUIStyle(GUI.skin.label) { font = font, fontSize = u, alignment = TextAnchor.MiddleLeft }; label.normal.textColor = Color.white;
+            label = new GUIStyle(GUI.skin.label) { font = font, fontSize = u, alignment = TextAnchor.MiddleLeft, richText = true }; label.normal.textColor = Color.white;
             small = new GUIStyle(label) { alignment = TextAnchor.MiddleRight };
             cell = new GUIStyle(label) { fontSize = Mathf.Max(11, Mathf.RoundToInt(u * 0.62f)), alignment = TextAnchor.MiddleCenter, wordWrap = true };
             slider = new GUIStyle(GUI.skin.horizontalSlider) { fixedHeight = u * 0.45f };
             thumb = new GUIStyle(GUI.skin.horizontalSliderThumb) { fixedWidth = u * 1.1f, fixedHeight = u * 1.1f };
         }
         float pad = u * 0.6f, bw = u * 3.6f, bh = u * 1.6f;
-        var br = new Rect(Screen.width - bw - pad, pad, bw, bh);
+        // 画面端・ノッチ・角丸から離す余白
+        var sa = Screen.safeArea; float mm = Mathf.Min(Screen.width, Screen.height) * 0.045f;
+        float mL = sa.x + mm, mR = (Screen.width - sa.xMax) + mm, mT = (Screen.height - sa.yMax) + mm, mB = sa.y + mm;
+        var br = new Rect(Screen.width - bw - mR, mT, bw, bh);
         BottomY = br.yMax;
         var old = GUI.color; GUI.color = new Color(1f, 1f, 1f, Open ? 0.95f : 0.75f);
         if (!Open && GUI.Button(br, "設定", btn)) Open = true;
         GUI.color = old;
         if (!Open) return;
 
-        float ww = Mathf.Min(Screen.width - pad * 2f, u * 24f), rowH = u * 2.0f;
+        float ww = Mathf.Min(Screen.width - mL - mR, u * 24f), rowH = u * 2.0f;
         float cw = (ww - pad * 2f - u * 0.3f * 3f) / 4f, ch = cw * 0.46f;
-        float blankH = u * 1.6f;
-        float wh = rowH + 2f * (u * 1.5f + blankH + u * 0.3f) + (u * 1.5f + 4f * ch + u * 0.3f * 3f + u * 0.6f + u * 0.5f) + (u * 1.5f + rowH * 4f) + pad;
-        var wr = new Rect(Screen.width - ww - pad, pad, ww, Mathf.Min(wh, Screen.height - pad * 2f));
+        float blankH = u * 1.6f, camRow = u * 3.0f, btnH = u * 2.2f;
+        float wh = rowH + 2f * (u * 1.5f + blankH + u * 0.3f) + (u * 1.5f + 4f * ch + u * 0.3f * 3f + u * 0.6f + u * 0.5f) + (u * 1.5f + camRow * 3f + u * 0.4f + btnH) + pad * 2f;
+        var wr = new Rect(Screen.width - ww - mR, mT, ww, Mathf.Min(wh, Screen.height - mT - mB));
         GUI.color = new Color(0.02f, 0.03f, 0.08f, 0.62f); GUI.DrawTexture(wr, Texture2D.whiteTexture); GUI.color = old;
-        scroll = GUI.BeginScrollView(wr, scroll, new Rect(0, 0, ww - (wh > wr.height ? u * 1.2f : 0f), wh));
-        float x = pad, y = pad * 0.4f;
+
+        // スワイプでのスクロール（スライダー上から始めたドラッグは除く）
+        float maxScroll = Mathf.Max(0f, wh - wr.height);
+        var ev = Event.current;
+        if (ev.type == EventType.MouseDown) { dragging = wr.Contains(ev.mousePosition); dragMoved = false; dragOnSlider = false; var lp = ev.mousePosition - wr.position + scroll; foreach (var sr in sliderRects) if (sr.Contains(lp)) dragOnSlider = true; }
+        else if (ev.type == EventType.MouseDrag && dragging && !dragOnSlider) { if (Mathf.Abs(ev.delta.y) > 0f) { scroll.y -= ev.delta.y; dragMoved = true; } }
+        else if (ev.type == EventType.MouseUp) dragging = false;
+        if (ev.type == EventType.ScrollWheel && wr.Contains(ev.mousePosition)) { scroll.y += ev.delta.y * u * 1.5f; ev.Use(); }
+        scroll.y = Mathf.Clamp(scroll.y, 0f, maxScroll);
+        sliderRects.Clear();
+
+        scroll = GUI.BeginScrollView(wr, scroll, new Rect(0, 0, ww, wh), false, false, GUIStyle.none, GUIStyle.none);
+        float x = pad, y = pad;
         GUI.Label(new Rect(x, y, ww * 0.5f, rowH), "設定", label);
-        if (GUI.Button(new Rect(ww - pad - u * 5.5f - (wh > wr.height ? u * 1.2f : 0f), y + rowH * 0.08f, u * 5.5f, rowH * 0.84f), "閉じる", btn)) { Open = false; Save(); }
+        if (GUI.Button(new Rect(ww - pad - u * 5.5f, y + rowH * 0.08f, u * 5.5f, rowH * 0.84f), "閉じる", btn)) { Open = false; Save(); }
         y += rowH;
 
         // ---- 剣の進化状態・お宝（この試作にはまだ仕組みがないので、枠だけ） ----
@@ -109,24 +123,26 @@ public class CameraSettingsUI : MonoBehaviour
         if (inLab) { GUI.Label(new Rect(x, y - u * 0.2f, ww, u * 1.2f), "いまは大迷宮の中（入口は黄昏の地）", cell); }
         y += u * 0.5f;
 
-        // ---- カメラ・視点 ----
+        // ---- カメラ・視点（1項目＝上段に名前と値、下段にスライダー） ----
         GUI.Label(new Rect(x, y, ww, u * 1.4f), "カメラ・視点", label); y += u * 1.5f;
-        float lw = u * 5.6f, vw = u * 2.6f, sw = ww - pad * 2f - lw - vw;
+        float cwid = ww - pad * 2f;
         bool changed = false;
-        float Row(string name, float v, float lo, float hi)
+        float Row(string name, string hint, float v, float lo, float hi)
         {
-            GUI.Label(new Rect(x, y, lw, rowH), name, label);
-            float nv = GUI.HorizontalSlider(new Rect(x + lw, y + rowH * 0.3f, sw, rowH * 0.5f), v, lo, hi, slider, thumb);
-            GUI.Label(new Rect(x + lw + sw, y, vw, rowH), nv.ToString("0.0"), small);
+            GUI.Label(new Rect(x, y, cwid * 0.7f, u * 1.3f), name + "  <size=" + Mathf.RoundToInt(u * 0.6f) + "><color=#b8c4e0>" + hint + "</color></size>", label);
+            var sr = new Rect(x, y + u * 1.55f, cwid, u * 1.2f); sliderRects.Add(new Rect(sr.x - u * 0.5f, sr.y - u * 0.4f, sr.width + u, sr.height + u * 0.8f));
+            float nv = GUI.HorizontalSlider(new Rect(sr.x, sr.y + u * 0.35f, sr.width, u * 0.6f), v, lo, hi, slider, thumb);
+            GUI.Label(new Rect(x + cwid * 0.7f, y, cwid * 0.3f, u * 1.3f), nv.ToString("0.0"), small);
             if (!Mathf.Approximately(nv, v)) changed = true;
-            y += rowH; return nv;
+            y += camRow; return nv;
         }
-        CameraFollow.DistAdd = Row("距離", CameraFollow.DefDist + CameraFollow.DistAdd, 5f, 14f) - CameraFollow.DefDist;
-        CameraFollow.HeightAdd = Row("高さ", CameraFollow.DefHeight + CameraFollow.HeightAdd, 3f, 12f) - CameraFollow.DefHeight;
-        CameraFollow.LookAdd = Row("角度（注視点）", CameraFollow.DefLook + CameraFollow.LookAdd, 0f, 4f) - CameraFollow.DefLook;
-        float bx = x;
-        if (GUI.Button(new Rect(bx, y + rowH * 0.08f, u * 11f, rowH * 0.84f), "カメラを初期値に戻す", btn)) { CameraFollow.DistAdd = CameraFollow.HeightAdd = CameraFollow.LookAdd = 0f; changed = true; }
-        if (GUI.Button(new Rect(ww - pad - u * 6f - (wh > wr.height ? u * 1.2f : 0f), y + rowH * 0.08f, u * 6f, rowH * 0.84f), BgmPlayer.Muted ? "BGM OFF" : "BGM ON", btn)) { BgmPlayer.Muted = !BgmPlayer.Muted; changed = true; }
+        CameraFollow.DistAdd = Row("距離", "近い ↔ 遠い", CameraFollow.DefDist + CameraFollow.DistAdd, 5f, 14f) - CameraFollow.DefDist;
+        CameraFollow.HeightAdd = Row("高さ", "低い ↔ 高い", CameraFollow.DefHeight + CameraFollow.HeightAdd, 3f, 12f) - CameraFollow.DefHeight;
+        CameraFollow.LookAdd = Row("角度（注視点）", "手前 ↔ 奥", CameraFollow.DefLook + CameraFollow.LookAdd, 0f, 4f) - CameraFollow.DefLook;
+        y += u * 0.4f;
+        float gap = u * 0.6f, half = (cwid - gap) / 2f;
+        if (GUI.Button(new Rect(x, y, half, btnH), "カメラを初期値に戻す", btn)) { CameraFollow.DistAdd = CameraFollow.HeightAdd = CameraFollow.LookAdd = 0f; changed = true; }
+        if (GUI.Button(new Rect(x + half + gap, y, half, btnH), BgmPlayer.Muted ? "BGM OFF" : "BGM ON", btn)) { BgmPlayer.Muted = !BgmPlayer.Muted; changed = true; }
         GUI.EndScrollView();
         if (changed) Save();
     }

@@ -19,8 +19,9 @@ public class RegionLabel : MonoBehaviour
             shadow = new GUIStyle(style);
             shadow.normal.textColor = new Color(0f, 0f, 0f, 0.75f);
         }
+        var sa = Screen.safeArea; float mm = Mathf.Min(Screen.width, Screen.height) * 0.045f;
         float pad = size * 0.5f, off = Mathf.Max(2f, size * 0.06f);
-        var rect = new Rect(pad, pad * 0.6f, Screen.width - pad * 2f, size * 1.6f);
+        var rect = new Rect(sa.x + mm, (Screen.height - sa.yMax) + mm, Screen.width - (sa.x + mm) * 2f, size * 1.6f);
         GUI.Label(new Rect(rect.x + off, rect.y + off, rect.width, rect.height), label, shadow);
         GUI.Label(rect, label, style);
     }
