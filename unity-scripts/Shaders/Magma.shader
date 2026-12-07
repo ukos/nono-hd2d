@@ -44,7 +44,8 @@ Shader "NONO/Magma"
                 float vein = 1.0 - smoothstep(0.0, 0.032, abs(n - 0.5));
                 float pulse = 0.8 + 0.2 * sin(_Time.y * 1.6 + n * 12.0);
                 half3 albedo = _Rock.rgb * (0.7 + 0.8 * Nn(q * 0.7 + 3.0));
-                half4 color = MeadowLight(p, IN.positionHCS, normalize(IN.normalWS), albedo, IN.fog);
+                float3 nn = IN.normalWS; nn = dot(nn, nn) > 1e-6 ? normalize(nn) : float3(0, 1, 0);
+                half4 color = MeadowLight(p, IN.positionHCS, nn, albedo, IN.fog);
                 color.rgb += _Vein.rgb * vein * _Heat * pulse * (1.0 - IN.fog * 0.5);
                 return color;
             }

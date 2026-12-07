@@ -548,8 +548,77 @@ public static class BuildRegionScene
         return m;
     }
 
+    internal static AnimationClip ClipOf(string path)
+    {
+        if (string.IsNullOrEmpty(path)) return null;
+        var mi = AssetImporter.GetAtPath(path) as ModelImporter;
+        if (mi != null && !mi.importAnimation) { mi.importAnimation = true; mi.SaveAndReimport(); }   // 取り込み直後はアニメが無効になっていることがある
+        foreach (var o in AssetDatabase.LoadAllAssetsAtPath(path)) if (o is AnimationClip c && !c.name.StartsWith("__preview__")) return c;
+        Debug.LogWarning("アニメが見つかりません: " + path); return null;
+    }
+
+    // 龍・ミノタウロス（Asset Store のモデル）。動きは ModelCreature.cs
+    static bool BuildCreature(RegionDef def)
+    {
+        const string D = "Assets/ThirdParty/Creatures/FourEvilDragonsHP/", M = "Assets/ThirdParty/Creatures/minotaur1/";
+        string fbx, tex, idle = null, move = null, fast = null, takeOff = null, land = null; CreatureMode mode; float size = 7.5f; bool byHeight = false, cracks = false, walks = false; var tint = Color.white;
+        var area = new Vector4(def.minX + 3f, def.maxX - 3f, def.maxZ + 1.8f, def.maxZ + 5.0f); var emerge = new Vector2(def.maxX - 4f, def.maxZ + 1.0f);
+        switch (def.golem)
+        {
+            case "dragon":   // 天嶺の霊峰：空を周回
+                fbx = D + "Mesh/DragonSoulEaterMesh.fbx"; tex = D + "Texture/DragonSoulEater/GreenHP.png"; mode = CreatureMode.FlyCircuit;
+                idle = D + "Animations/DragonSoulEater/Idle.fbx"; move = D + "Animations/DragonSoulEater/Fly Forward.fbx"; fast = D + "Animations/DragonSoulEater/Fly Glide.fbx"; break;
+            case "fox":      // 妖怪の里：東の地面から現れて飛び立つ
+                fbx = D + "Mesh/DragonTerrorBringerMesh.fbx"; tex = D + "Texture/DragonTerrorBringer/purpleHP.png"; mode = CreatureMode.EmergeFly;
+                idle = D + "Animations/DragonTerrorBringer/idle01.fbx"; move = D + "Animations/DragonTerrorBringer/FlyForward.fbx"; fast = D + "Animations/DragonTerrorBringer/FlyGlide.fbx"; takeOff = D + "Animations/DragonTerrorBringer/TakeOff.fbx"; break;
+            case "griffon":  // 大溪谷：空から降りて着地
+                fbx = D + "Mesh/DragonUsurperMesh.fbx"; tex = D + "Texture/DragonUsurper/RedHP.png"; mode = CreatureMode.FlyLand; area = new Vector4(-6f, 6f, def.maxZ + 0.5f, def.maxZ + 2.5f);
+                idle = D + "Animations/DragonUsurper/idle01.fbx"; move = D + "Animations/DragonUsurper/FlyForward.fbx"; land = D + "Animations/DragonUsurper/Land.fbx"; break;
+            case "ice":      // 氷河：氷が割れて出てきて、歩く
+                fbx = D + "Mesh/DragonTheNightmareMesh.fbx"; tex = D + "Texture/DragonNightmare/AlbinoHP.png"; mode = CreatureMode.Ground; cracks = true;
+                idle = D + "Animations/DragonNightMare/idle01.fbx"; move = D + "Animations/DragonNightMare/walk.fbx"; break;
+            case "beast": case "sand": case "snow": case "wood": case "lava": case "machine":   // ゴーレムは、どの地方もミノタウロス（体色は、そのままと、赤と、終末の大地のこげ茶）
+                fbx = M + "Base mesh/minotaur1.fbx"; tex = M + "Textures/t_minotaur1_AlbedoTransparency.png"; mode = CreatureMode.Ground; size = def.golem == "beast" ? 5f : 4.5f; byHeight = true; walks = def.golem != "sand" && def.golem != "lava";
+                if (def.golem == "beast") tint = new Color(0.52f, 0.34f, 0.24f);                       // こげ茶
+                else if (def.golem == "lava" || def.golem == "machine") tint = new Color(1.7f, 0.42f, 0.38f); // 赤
+                if (def.golem == "sand") area = new Vector4(-14f, 14f, 5.0f, 8.2f);
+                if (def.golem == "snow") area = new Vector4(def.minX + 3f, def.maxX - 3f, 0.8f, def.maxZ + 1.4f);
+                if (def.golem == "wood") area = new Vector4(def.minX + 3f, def.maxX - 3f, -1.0f, def.maxZ + 1.0f);
+                if (def.golem == "lava") area = new Vector4(-12f, 13f, 2.0f, 6.5f);
+                if (def.golem == "machine") area = new Vector4(def.minX + 3f, def.maxX - 3f, 1.0f, def.maxZ + 2.5f);
+                idle = M + "Animations/minotaur1@idle.fbx"; move = M + "Animations/minotaur1@walk_forward.fbx"; break;
+            default: return false;
+        }
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);
+        if (prefab == null) { Debug.LogWarning("モデルが見つかりません: " + fbx); return false; }
+        bool mino = fbx.Contains("minotaur1");
+        var body = GolemLit("Creature_" + def.id, tex, tint, 0.2f);
+        body.SetFloat("_Cull", 0f); body.SetFloat("_Smoothness", mino ? 0.15f : 0.25f);
+        if (mino) { body.SetTexture("_BumpMap", BuildLakesideScene.LinearTex(M + "Textures/t_minotaur1_Normal.png")); body.EnableKeyword("_NORMALMAP"); }
+        EditorUtility.SetDirty(body);
+        var mats = new System.Collections.Generic.List<Material> { body };
+        if (mino) mats.Add(GolemLit("Creature_axe", M + "Textures/t_minotaur1_axe_AlbedoTransparency.png", Color.white, 0.3f));
+        var go = new GameObject("Creature"); var mc = go.AddComponent<ModelCreature>();
+        BuildLakesideScene.Set(mc, "modelPrefab", p => p.objectReferenceValue = prefab);
+        BuildLakesideScene.Set(mc, "mats", p => { p.arraySize = mats.Count; for (int i = 0; i < mats.Count; i++) p.GetArrayElementAtIndex(i).objectReferenceValue = mats[i]; });
+        BuildLakesideScene.Set(mc, "idleClip", p => p.objectReferenceValue = ClipOf(idle));
+        BuildLakesideScene.Set(mc, "moveClip", p => p.objectReferenceValue = ClipOf(move));
+        BuildLakesideScene.Set(mc, "fastClip", p => p.objectReferenceValue = ClipOf(fast));
+        BuildLakesideScene.Set(mc, "takeOffClip", p => p.objectReferenceValue = ClipOf(takeOff));
+        BuildLakesideScene.Set(mc, "landClip", p => p.objectReferenceValue = ClipOf(land));
+        BuildLakesideScene.Set(mc, "mode", p => p.enumValueIndex = (int)mode);
+        BuildLakesideScene.Set(mc, "targetSize", p => p.floatValue = size);
+        BuildLakesideScene.Set(mc, "sizeByHeight", p => p.boolValue = byHeight);
+        BuildLakesideScene.Set(mc, "cracks", p => p.boolValue = cracks);
+        BuildLakesideScene.Set(mc, "startsWalking", p => p.boolValue = walks);
+        BuildLakesideScene.Set(mc, "area", p => p.vector4Value = area);
+        BuildLakesideScene.Set(mc, "emergeAt", p => p.vector2Value = emerge);
+        return true;
+    }
+
     static void BuildGolem(RegionDef def)
     {
+        if (BuildCreature(def)) return;
         const string TP = "Assets/ThirdParty/";
         if (def.golem == "dragon")
         {
@@ -596,6 +665,7 @@ public static class BuildRegionScene
             var hgo = new GameObject("EarthHand"); var eh = hgo.AddComponent<EarthHand>();
             var earth = GolemLit("EarthHand", "Assets/ThirdParty/" + def.groundDiffuse, new Color(0.85f, 0.62f, 0.5f));
             var dark = GolemLit("EarthHandDark", null, new Color(0.12f, 0.08f, 0.07f));
+            BuildLakesideScene.Set(eh, "size", p => p.floatValue = 0.4f); BuildLakesideScene.Set(eh, "at", p => p.vector2Value = new Vector2(-5.0f, 3.0f));
             BuildLakesideScene.Set(eh, "earthMat", p => p.objectReferenceValue = earth); BuildLakesideScene.Set(eh, "darkMat", p => p.objectReferenceValue = dark);
             return;
         }

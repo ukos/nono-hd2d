@@ -150,8 +150,6 @@ public class Golem : MonoBehaviour
         {   // 胸の溶岩の核
             Part(spine, "Core", new Vector3(0, 2.9f, 1.4f), Lump(1.0f, 1.1f, 0.5f, 19, 0.12f, false, 1f), accentMat);
             Part(spine, "CoreBack", new Vector3(0, 3.4f, -1.9f), Lump(1.1f, 1.0f, 0.5f, 20, 0.12f, false, 1f), accentMat);
-            var lg = new GameObject("LavaLight"); lg.transform.SetParent(spine, false); lg.transform.localPosition = new Vector3(0, 3f, 2f);
-            glowLight = lg.AddComponent<Light>(); glowLight.type = LightType.Point; glowLight.color = new Color(1f, 0.45f, 0.15f); glowLight.intensity = 14f; glowLight.range = 20f; glowLight.shadows = LightShadows.None;
         }
         if (ice)
         {   // からだ中がとがった氷

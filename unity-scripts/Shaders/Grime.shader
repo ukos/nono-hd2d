@@ -44,7 +44,7 @@ Shader "NONO/Grime"
             half4 frag(Varyings IN) : SV_Target
             {
                 half3 albedo = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, IN.uv).rgb * _Tint.rgb;
-                float3 n = normalize(IN.normalWS);
+                float3 n = IN.normalWS; n = dot(n, n) > 1e-6 ? normalize(n) : float3(0, 1, 0); // 法線がゼロでも NaN にしない
                 // 回転する歯車でも汚れが回らないよう、ワールド座標ではなくオブジェクト座標を使う
                 float3 q = IN.posOS * 2.3;
                 float2 g = abs(n.y) > 0.7 ? q.xz : float2(q.x + q.z, q.y);

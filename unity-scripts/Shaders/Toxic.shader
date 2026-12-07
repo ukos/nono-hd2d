@@ -58,14 +58,14 @@ Shader "NONO/Toxic"
                 float alpha = lerp(1.0, 1.0 - smoothstep(0.30, 0.52, r + (N(p * 2.5) - 0.5) * 0.14), _Fade);
                 // 水際：地面との深さの差で、浅いほど透明にし、きわに泡を立てる（くっきりした線を出さない）
                 float2 suv = IN.positionHCS.xy / _ScaledScreenParams.xy;
-                float diff = LinearEyeDepth(SampleSceneDepth(suv), _ZBufferParams) - LinearEyeDepth(IN.positionHCS.z, _ZBufferParams);
+                float diff = 100.0; // 深度テクスチャは端末によって値が乱れ、白い斑点・光の玉になるため使わない（縁は円盤・川の端の透明で処理する）
                 float soft = smoothstep(0.0, _Soft, diff);
                 float foamBand = (1.0 - smoothstep(0.0, _Soft * 0.8, diff)) * smoothstep(0.35, 0.7, N(p * 5.0 + t * 2.0) + (N(p * 11.0 - t * 3.0) - 0.5) * 0.4);
                 c = lerp(c, half3(0.88, 0.94, 0.95), saturate(foamBand * _Foam * 1.6));
                 alpha *= lerp(0.0, 1.0, soft);
                 alpha = max(alpha, saturate(foamBand * _Foam) * 0.85 * (1.0 - step(diff, 0.0)));
-                c = MixFog(c, IN.fog);
-                return half4(c, alpha);
+                c = MixFog(saturate(c), IN.fog);
+                return half4(c, saturate(alpha));
             }
             ENDHLSL
         }

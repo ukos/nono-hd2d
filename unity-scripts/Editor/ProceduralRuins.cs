@@ -456,6 +456,7 @@ public static class ProceduralRuins
             return;
         }
         if (!ice) ProceduralWorld.ShoreRocks(parent, id, center, radius, y, lava);
+        if (water) return; // オアシスの浅い水は歩いて入れる
         // 歩けないように縁に障害物の輪（窪みの外側まで）
         for (int i = 0; i < 16; i++)
         {

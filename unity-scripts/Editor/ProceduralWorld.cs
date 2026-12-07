@@ -742,7 +742,9 @@ public static class ProceduralWorld
                     }
             }
             var bmesh = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32, vertices = bm.ToArray(), uv = bu.ToArray(), triangles = bt.ToArray() };
-            bmesh.RecalculateNormals(); bmesh.RecalculateBounds();
+            bmesh.RecalculateNormals();
+            { var up = new Vector3[bm.Count]; for (int ni = 0; ni < up.Length; ni++) up[ni] = Vector3.up; bmesh.normals = up; } // 表裏の面が重なって法線がゼロになるのを防ぐ（NaN → 白い光の玉の原因だった）
+            bmesh.RecalculateBounds();
             string bp = $"{BuildLakesideScene.Gen}/{id}Bank.asset"; AssetDatabase.DeleteAsset(bp); AssetDatabase.CreateAsset(bmesh, bp);
             var bmat = water ? GrimeMat("RiverBankMat", null, new Color(0.36f, 0.30f, 0.22f), 0.9f, 0.7f, 0f) : GrimeMat("LavaBankMat", null, new Color(0.16f, 0.13f, 0.13f), 0.8f, 0f, 0.15f);
             BuildLakesideScene.MeshObject(parent, "Bank", bmesh, bmat, false, true);
@@ -803,7 +805,7 @@ public static class ProceduralWorld
     static Material LavaMat()
     {
         var m = new Material(Shader.Find("NONO/Toxic"));
-        m.SetColor("_A", new Color(0.55f, 0.07f, 0.02f)); m.SetColor("_B", new Color(1.0f, 0.62f, 0.12f)); m.SetColor("_Rim", new Color(0.07f, 0.04f, 0.035f)); m.SetFloat("_Fade", 1f);
+        m.SetColor("_A", new Color(0.50f, 0.07f, 0.02f)); m.SetColor("_B", new Color(0.85f, 0.38f, 0.07f)); m.SetColor("_Rim", new Color(0.07f, 0.04f, 0.035f)); m.SetFloat("_Fade", 1f); m.SetFloat("_Glow", 0.25f);
         return m;
     }
 

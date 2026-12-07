@@ -60,7 +60,8 @@ Shader "NONO/LabWall"
                 albedo = lerp(albedo, albedo * half3(0.55, 0.9, 0.45) + half3(0.0, 0.03, 0.0), moss * 0.75);
                 float fine = vn(g * 14.0);
                 albedo *= 0.82 + 0.36 * fine;
-                return MeadowLight(IN.positionWS, IN.positionHCS, normalize(IN.normalWS), albedo, IN.fog);
+                float3 nn = IN.normalWS; nn = dot(nn, nn) > 1e-6 ? normalize(nn) : float3(0, 1, 0);
+                return MeadowLight(IN.positionWS, IN.positionHCS, nn, albedo, IN.fog);
             }
             ENDHLSL
         }

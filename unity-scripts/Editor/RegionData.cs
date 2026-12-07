@@ -338,15 +338,15 @@ public static class RegionDefs
         props =
         {
             // 大迷宮の入口（石の大門）。戻る位置は LabyrinthRun.GateFront と合わせる（門の手前）
-            new RegionProp { kind = "labGate", pos = new Vector2(12.0f, 4.3f), size = 0.85f, yaw = 0f },
+            new RegionProp { kind = "labGate", pos = new Vector2(6.0f, 7.0f), size = 2.55f, yaw = 0f }, // 入口の幅は従来の約3倍
             // 左：崩れた石壁の連なり（壁は z 方向に長いので 90° 回して横に伸ばす）
             new RegionProp { kind = "ruin:Wall_broken_1", pos = new Vector2(-9.0f, 2.2f), size = 1.25f, yaw = 92f, obstacle = 0.45f },
             new RegionProp { kind = "ruin:Wall_broken_2", pos = new Vector2(-5.2f, 2.5f), size = 1.5f, yaw = 86f, obstacle = 0.5f },
             new RegionProp { kind = "ruin:Wall_small", pos = new Vector2(-12.4f, 1.9f), size = 1.4f, yaw = 98f, obstacle = 0.5f },
             new RegionProp { kind = "ruin:Gate_broken", pos = new Vector2(-1.0f, 2.8f), size = 0.9f, yaw = 4f, obstacle = 0.45f },
             // 右：アーチと折れた柱
-            new RegionProp { kind = "ruin:Arch_3", pos = new Vector2(6.9f, 3.0f), size = 0.75f, yaw = 190f, obstacle = 0.5f },
-            new RegionProp { kind = "ruin:Broken_column", pos = new Vector2(4.4f, 2.5f), size = 1.5f, yaw = 30f, obstacle = 0.5f },
+            new RegionProp { kind = "ruin:Arch_3", pos = new Vector2(12.2f, 2.5f), size = 0.75f, yaw = 190f, obstacle = 0.5f },
+            new RegionProp { kind = "ruin:Broken_column", pos = new Vector2(10.2f, 1.6f), size = 1.5f, yaw = 30f, obstacle = 0.5f },
             new RegionProp { kind = "rock", pos = new Vector2(15.6f, -4.0f), size = 2.0f, yaw = 200f, obstacle = 0.8f },
             // 光る宝箱
             new RegionProp { kind = "chest", pos = new Vector2(-7.2f, 0.9f), size = 1.0f, yaw = 20f, obstacle = 0.45f },
@@ -617,7 +617,7 @@ public static class RegionDefs
     {
         id = "kasumi", label = "霞の竹林", scene = "Kasumi", centerX = 425f,
         minX = -16.6f, maxX = 17.6f, minZ = -8.0f, maxZ = 3.0f,
-        fog = Hex(0xcfe0d2), fogNear = 5f, fogFar = 26f,
+        fog = Hex(0xcfe0d2), fogNear = 14f, fogFar = 46f,
         sunColor = Hex(0xfff0d0), sunIntensity = 1.35f,
         ambientSky = Hex(0xd2e4dc), ambientEquator = Hex(0xb4cdb8), ambientGround = Hex(0x7a9474),
         background = Hex(0xcfe0d2), exposure = 0.5f, rolling = true, relief = 1.5f,
@@ -734,9 +734,9 @@ public static class RegionDefs
         fog = Hex(0x6a8a62), fogNear = 8f, fogFar = 34f,
         sunColor = Hex(0xffe8a8), sunIntensity = 1.55f,
         ambientSky = Hex(0x9ac0a0), ambientEquator = Hex(0x6e9a70), ambientGround = Hex(0x3c5a38),
-        background = Hex(0x7ea88a), exposure = 0.5f, rolling = true, relief = 3.0f,
+        background = Hex(0x7ea88a), exposure = 0.5f, rolling = true, relief = 2.0f,
         groundDiffuse = "Altar/Moss_Diffuse.jpg", groundNormal = "Altar/Moss_Normal.jpg",
-        groundTint = new Color(1.5f, 2.0f, 1.2f), pathTint = new Color(0.66f, 0.56f, 0.40f), sparkle = 0f,
+        groundTint = new Color(1.5f, 2.0f, 1.2f), pathTint = new Color(1.5f, 2.0f, 1.2f), sparkle = 0f,
         backdrop = "backdrop_jungle.jpg", motes = 14, moteColor = new Color(0.85f, 1f, 0.6f), mist = new Color(0.20f, 0.28f, 0.20f), mistCount = 10,
         spawn = new Vector3(-14.8f, 0f, -0.4f),
         keepClear = { new Vector2(0f, 4.2f), new Vector2(0f, 1.6f), new Vector2(0f, -6.2f), new Vector2(-14.8f, -0.4f), new Vector2(15.9f, -0.4f) },
