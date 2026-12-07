@@ -141,6 +141,19 @@ public class FluffFx : MonoBehaviour
         }
     }
 
+    // 砂が体から舞い落ちる：下向きの初速を大きくして、空気抵抗で止まるまでに数m落ちる
+    public static void Fall(Vector3 c, int count, float size)
+    {
+        if (puffs == null || puffs.mode != Mode.Puffs || puffs.n == 0) return;
+        for (int k = 0; k < count; k++)
+        {
+            int i = puffs.next; puffs.next = (puffs.next + 1) % puffs.n;
+            puffs.age[i] = 0f; puffs.life[i] = Random.Range(0.9f, 1.8f); puffs.size[i] = Random.Range(0.4f, 1f) * size;
+            puffs.puffPos[i] = c;
+            puffs.puffVel[i] = new Vector3(Random.Range(-0.8f, 0.8f), -Random.Range(5f, 12f), Random.Range(-0.8f, 0.8f));
+        }
+    }
+
     // 突風：基本の弱い風に、およそ30秒ごとの強い風が重なる
     float Gust(float t)
     {

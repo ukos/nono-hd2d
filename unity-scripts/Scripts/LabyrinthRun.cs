@@ -179,6 +179,9 @@ public class LabyrinthRun : MonoBehaviour
             var c = tile + dir * (0.05f + depth * (i + 0.5f)) + Vector3.up * (h / 2f);
             Step(c, alongX ? new Vector3(depth, h, w) : new Vector3(w, h, depth), floorMat);
         }
+        var ramp = new GameObject("StairRamp"); ramp.transform.SetParent(content, false);
+        ramp.transform.position = tile; ramp.transform.rotation = Quaternion.LookRotation(dir);
+        var rz = ramp.AddComponent<RampZone>(); rz.halfW = w / 2f; rz.z0 = 0.05f; rz.z1 = 0.05f + depth * 6f; rz.h0 = 0f; rz.h1 = 0.16f * 6f; // 階段は坂として登れる
         float len = 1.2f, topH = 1.0f;
         foreach (float sgn in new[] { -1f, 1f })
         {
@@ -392,9 +395,11 @@ public class LabyrinthRun : MonoBehaviour
             styleBig = new GUIStyle(GUI.skin.label) { font = font, fontSize = big, alignment = TextAnchor.UpperLeft, wordWrap = false }; styleBig.normal.textColor = Color.white;
             shadowBig = new GUIStyle(styleBig); shadowBig.normal.textColor = new Color(0, 0, 0, 0.8f);
         }
-        float pad = big * 0.6f, regionH = Mathf.Max(22, Mathf.RoundToInt(Mathf.Min(Screen.width, Screen.height) * 0.06f)) * 1.7f;
+        float pad = big * 0.6f, regionSize = Mathf.Max(22, Mathf.RoundToInt(Mathf.Min(Screen.width, Screen.height) * 0.06f));
+        var sa = Screen.safeArea; float mm = Mathf.Min(Screen.width, Screen.height) * 0.045f;
+        float regionH = (Screen.height - sa.yMax) + mm + regionSize * 1.75f; // 地方名（左上）の下に、階層の表示を置く
         string hud = $"地下{d.floor}階（{LabyrinthGen.BandName(d.band)}） 最奥は地下{LabyrinthState.deepest}階";
-        var hr = new Rect(pad, regionH, Screen.width - pad * 2f, big * 1.6f);
+        var hr = new Rect(sa.x + mm, regionH, Screen.width - (sa.x + mm) * 2f, big * 1.6f);
         GUI.Label(new Rect(hr.x + 2, hr.y + 2, hr.width, hr.height), hud, shadowBig); GUI.Label(hr, hud, styleBig);
         if (Time.time < toastUntil && !string.IsNullOrEmpty(toast))
         {
@@ -402,6 +407,7 @@ public class LabyrinthRun : MonoBehaviour
             GUI.Label(new Rect(tr.x + 2, tr.y + 2, tr.width, tr.height), toast, shadowBig); GUI.Label(tr, toast, styleBig);
         }
         if (Time.time < flashUntil) { GUI.color = new Color(0.85f, 0.1f, 0.1f, 0.35f * (flashUntil - Time.time) / 0.35f); GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture); GUI.color = Color.white; }
+        if (CameraSettingsUI.Open) return; // 設定画面の上にミニマップを重ねない
         // ミニマップ（右上）。北が上
         float cell = Mathf.Max(4f, Mathf.Round(Mathf.Min(Screen.width, Screen.height) * 0.0085f));
         float mw = d.w * cell, mh = d.h * cell, mx = Screen.width - mw - pad, my = Mathf.Max(pad + big * 1.5f, CameraSettingsUI.BottomY + pad * 0.6f + big * 1.4f);

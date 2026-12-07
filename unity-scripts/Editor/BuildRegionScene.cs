@@ -42,6 +42,8 @@ public static class BuildRegionScene
         SceneryModels.ResetCount();
         SceneryModels.Snow = def.snow;
         SceneryModels.Bright = def.brightPines;
+        SceneryModels.Mossy = def.id == "kasumi";
+        ProceduralWorld.StoneMoss = def.id == "kasumi" ? 0.9f : 0.12f;
         Meadow.Snow = def.rolling; Meadow.Relief = def.relief;
         BuildLakesideScene.BackdropFile = def.kind == "sea" ? def.backdrop : "backdrop_evening.jpg";
 
@@ -76,6 +78,7 @@ public static class BuildRegionScene
         EditorSceneManager.SaveScene(scene, $"Assets/Scenes/{def.scene}.unity");
         SceneryModels.Snow = false;
         SceneryModels.Bright = false;
+        SceneryModels.Mossy = false;
         Meadow.Snow = false;
         BuildLakesideScene.BackdropFile = "backdrop_evening.jpg";
         RegionDefs.RegisterScenes();
@@ -575,10 +578,11 @@ public static class BuildRegionScene
                 fbx = D + "Mesh/DragonUsurperMesh.fbx"; tex = D + "Texture/DragonUsurper/RedHP.png"; mode = CreatureMode.FlyLand; area = new Vector4(-6f, 6f, def.maxZ + 0.5f, def.maxZ + 2.5f);
                 idle = D + "Animations/DragonUsurper/idle01.fbx"; move = D + "Animations/DragonUsurper/FlyForward.fbx"; land = D + "Animations/DragonUsurper/Land.fbx"; break;
             case "ice":      // 氷河：氷が割れて出てきて、歩く
-                fbx = D + "Mesh/DragonTheNightmareMesh.fbx"; tex = D + "Texture/DragonNightmare/AlbinoHP.png"; mode = CreatureMode.Ground; cracks = true;
-                idle = D + "Animations/DragonNightMare/idle01.fbx"; move = D + "Animations/DragonNightMare/walk.fbx"; break;
-            case "beast": case "sand": case "snow": case "wood": case "lava": case "machine":   // ゴーレムは、どの地方もミノタウロス（体色は、そのままと、赤と、終末の大地のこげ茶）
-                fbx = M + "Base mesh/minotaur1.fbx"; tex = M + "Textures/t_minotaur1_AlbedoTransparency.png"; mode = CreatureMode.Ground; size = def.golem == "beast" ? 5f : 4.5f; byHeight = true; walks = def.golem != "sand" && def.golem != "lava";
+                fbx = "ICEGOLEM"; tex = null; mode = CreatureMode.Ground; cracks = true; size = 10f; byHeight = true; break;   // 先のとがった氷の柱でできた氷のゴーレム（前回の2倍、10m）
+            case "sand":     // 灼砂の砂漠：砂の中から石柱のゴーレム（15m）が現れる。歩き回らず、砂が体から舞い落ちる
+                fbx = "STONEGOLEM"; tex = null; mode = CreatureMode.Ground; size = 15f; byHeight = true; area = new Vector4(-14f, 14f, 5.0f, 8.2f); break;
+            case "beast": case "snow": case "wood": case "lava": case "machine":   // ゴーレムは、どの地方もミノタウロス（体色は、そのままと、赤と、終末の大地のこげ茶）
+                fbx = M + "Base mesh/minotaur1.fbx"; tex = M + "Textures/t_minotaur1_AlbedoTransparency.png"; mode = CreatureMode.Ground; size = def.golem == "beast" ? 10f : 4.5f; byHeight = true; walks = def.golem != "sand" && def.golem != "lava";
                 if (def.golem == "beast") tint = new Color(0.52f, 0.34f, 0.24f);                       // こげ茶
                 else if (def.golem == "lava" || def.golem == "machine") tint = new Color(1.7f, 0.42f, 0.38f); // 赤
                 if (def.golem == "sand") area = new Vector4(-14f, 14f, 5.0f, 8.2f);
@@ -588,6 +592,32 @@ public static class BuildRegionScene
                 if (def.golem == "machine") area = new Vector4(def.minX + 3f, def.maxX - 3f, 1.0f, def.maxZ + 2.5f);
                 idle = M + "Animations/minotaur1@idle.fbx"; move = M + "Animations/minotaur1@walk_forward.fbx"; break;
             default: return false;
+        }
+        if (fbx == "ICEGOLEM" || fbx == "STONEGOLEM")
+        {
+            bool stoneG = fbx == "STONEGOLEM";
+            Material imat;
+            if (stoneG)
+            {
+                imat = GolemLit("GolemStonePillar", "Assets/ThirdParty/Rock/rock_07_diff_1k.jpg", new Color(1.5f, 1.32f, 1.12f), 0.05f);
+                imat.SetTexture("_BumpMap", BuildLakesideScene.LinearTex("Assets/ThirdParty/Rock/rock_07_nor_gl_1k.jpg")); imat.EnableKeyword("_NORMALMAP");
+            }
+            else imat = GolemLit("GolemIcePillar", "Assets/Art/Env/gtex_ice.jpg", new Color(0.78f, 0.93f, 1.2f), 0.75f);
+            imat.SetFloat("_Cull", 2f); EditorUtility.SetDirty(imat);
+            var ip = IceGolemModel.Build(imat, stoneG, 3);
+            var igo = new GameObject("Creature"); var imc = igo.AddComponent<ModelCreature>();
+            BuildLakesideScene.Set(imc, "modelPrefab", p => p.objectReferenceValue = ip);
+            BuildLakesideScene.Set(imc, "mats", p => { p.arraySize = 1; p.GetArrayElementAtIndex(0).objectReferenceValue = imat; });
+            BuildLakesideScene.Set(imc, "mode", p => p.enumValueIndex = (int)mode);
+            BuildLakesideScene.Set(imc, "targetSize", p => p.floatValue = size);
+            BuildLakesideScene.Set(imc, "sizeByHeight", p => p.boolValue = true);
+            BuildLakesideScene.Set(imc, "cracks", p => p.boolValue = !stoneG);
+            BuildLakesideScene.Set(imc, "startsWalking", p => p.boolValue = false);
+            BuildLakesideScene.Set(imc, "shedSand", p => p.boolValue = stoneG);
+            BuildLakesideScene.Set(imc, "stayPut", p => p.boolValue = stoneG);
+            BuildLakesideScene.Set(imc, "area", p => p.vector4Value = area);
+            BuildLakesideScene.Set(imc, "emergeAt", p => p.vector2Value = emerge);
+            return true;
         }
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);
         if (prefab == null) { Debug.LogWarning("モデルが見つかりません: " + fbx); return false; }

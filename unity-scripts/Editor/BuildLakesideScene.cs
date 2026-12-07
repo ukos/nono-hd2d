@@ -293,6 +293,20 @@ public static class BuildLakesideScene
             Obstacle(parent, pos, 0.3f * t.z + 0.08f);
         }
 
+        // 木の数を3倍に：各木のそばに、位置と大きさをずらした2本を足す（出入口・スタート地点・湖の際は避ける）
+        var rng2 = new System.Random(23);
+        float N2(float a, float b) => Mathf.Lerp(a, b, (float)rng2.NextDouble());
+        foreach (var t in trees)
+            for (int c = 0; c < 2; c++)
+            {
+                var pos = new Vector3(Mathf.Clamp(t.x + N2(-3.2f, 3.2f), -15f, 15.2f), 0f, Mathf.Clamp(-t.y + N2(-2.4f, 2.0f), -7.6f, 2.6f));
+                if (new Vector2(pos.x, pos.z + 0.6f).magnitude < 2.6f || Mathf.Abs(pos.x) > 14.2f && Mathf.Abs(pos.z + 0.5f) < 1.8f) continue;
+                float sz = t.z * N2(0.8f, 1.1f);
+                if (t.w < 0.5f) SceneryModels.Place(parent, Oak, OakMesh, pos, 2.65f * sz * 1.15f, N2(0f, 360f), clearBelow: 1.9f, denseLeaves: true);
+                else SceneryModels.Place(parent, Poplar, "PoplarTree001_LOD2", pos, 2.65f * sz * 1.5f, N2(0f, 360f), denseLeaves: true);
+                Obstacle(parent, pos, 0.3f * sz + 0.08f);
+            }
+
         // 大きなオーク（左右に1本ずつ）。下枝を高めに払い、岸を歩く nono が葉に隠れないようにする
         // (x, z, 高さ, 向き)
         foreach (var big in new[] { new Vector4(-5.8f, 1.2f, 5.8f, 200f), new Vector4(6.7f, 0.4f, 5.4f, 40f) })
@@ -450,7 +464,7 @@ public static class BuildLakesideScene
         importer.sRGBTexture = false; // 凹凸の向きを数値のまま読む
         importer.wrapMode = TextureWrapMode.Repeat;
         importer.mipmapEnabled = true;
-        importer.maxTextureSize = 1024;
+        importer.maxTextureSize = 512; // 凹凸の画像は 512 で十分（容量削減）
         importer.SaveAndReimport();
         return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
     }

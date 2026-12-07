@@ -50,7 +50,9 @@ public class PlayerController : MonoBehaviour
         {
             Vector3 before = transform.position;
             // カメラが固定角（斜め見下ろし）前提なので、そのまま XZ に写す
-            cc.Move(new Vector3(velocity.x, 0f, velocity.y) * dt);
+            // 坂（RampZone）の上は高さを合わせる。段差では少しずつ昇り降りする
+            float dy = Mathf.Clamp((RampZone.Height(transform.position.x, transform.position.z) - transform.position.y) / Mathf.Max(dt, 0.001f), -6f, 6f);
+            cc.Move(new Vector3(velocity.x, dy, velocity.y) * dt);
             Vector3 delta = transform.position - before;
             delta.y = 0f;
             moved = delta.magnitude;
@@ -59,7 +61,7 @@ public class PlayerController : MonoBehaviour
 
         // 起伏：当たり判定は平らな面のまま、見た目（Body）だけ高さを合わせる
         if (body != null)
-            body.localPosition = new Vector3(0f, Meadow.Height(transform.position.x, transform.position.z) - transform.position.y, 0f);
+            body.localPosition = new Vector3(0f, Meadow.Height(transform.position.x, transform.position.z), 0f);
 
         if (anim != null)
             anim.Tick(velocity, moved, dt);

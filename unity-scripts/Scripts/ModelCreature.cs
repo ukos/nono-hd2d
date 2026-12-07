@@ -23,7 +23,7 @@ public class ModelCreature : MonoBehaviour
     [SerializeField] Vector4 area = new Vector4(-14f, 14f, 5f, 8f);       // うろつく範囲／降りる範囲
     [SerializeField] Vector2 emergeAt = new Vector2(13.5f, 4.2f);
     [SerializeField] float flySpeed = 7f;
-    [SerializeField] bool cracks, startsWalking;
+    [SerializeField] bool cracks, startsWalking, shedSand, stayPut; // shedSand：現れるとき体から砂が舞い落ちる／stayPut：歩き回らない
 
     enum S { Wait, Intro, Ascend, Fly, Approach, Landing, Rest, Idle, Walk }
     S state = S.Wait; float stateT, waitT, riseOff, bank, pitch, yaw, pathDist, scale = 1f, modelH = 5f, footY;
@@ -60,7 +60,7 @@ public class ModelCreature : MonoBehaviour
         scale = dim > 0.001f ? targetSize / dim : 1f;
         model.localScale = Vector3.one * scale;
         Debug.Log("CREATURE size " + name + " bounds=" + b.size + " dim=" + dim + " scale=" + scale + " mode=" + mode);
-        if (Application.absoluteURL.Contains("golemview")) { CameraFollow.DistAdd = 7f; CameraFollow.HeightAdd = 5f; CameraFollow.LookAdd = 2f; } // 確認用：全身が見えるよう引く
+        if (Application.absoluteURL.Contains("golemview")) { CameraFollow.DistAdd = Mathf.Max(7f, targetSize * 1.1f); CameraFollow.HeightAdd = Mathf.Max(5f, targetSize * 0.55f); CameraFollow.LookAdd = Mathf.Max(2f, targetSize * 0.3f); } // 確認用：全身が見えるよう引く
         footY = -(b.min.y - model.position.y) * scale; modelH = b.size.y * scale;
         if (mode == CreatureMode.Ground || mode == CreatureMode.EmergeFly) model.localPosition = new Vector3(0, footY, 0);
         SetupAnimation();
@@ -202,6 +202,7 @@ public class ModelCreature : MonoBehaviour
         riseOff = modelH * Mathf.Pow(1f - k, 1.7f);
         if (Random.value < dt * 12f) FluffFx.Burst(new Vector3(pos.x + Random.Range(-3f, 3f), Meadow.Height(pos.x, pos.z), pos.z + Random.Range(-2f, 2f)), 2, 2.8f, 1.8f);
         CameraFollow.Kick(0.06f * (1f - k) + 0.01f);
+        if (shedSand) Shed(1f, modelH - riseOff);
         Place();
         if (k >= 1f)
         {
@@ -270,9 +271,38 @@ public class ModelCreature : MonoBehaviour
 
     // ---- 地上をうろつく ----
     bool Inside(float x, float z) => false;
+    // 体の出ている部分（地面から h[m]）の表面から、砂のつぶが落ちる。rate は 0〜1 の勢い
+    void Shed(float rate, float h)
+    {
+        if (h <= 0.3f) return;
+        float n = rate * 90f * Time.deltaTime; int c = Mathf.FloorToInt(n) + (Random.value < n - Mathf.Floor(n) ? 1 : 0);
+        float g = Meadow.Height(pos.x, pos.z), r = targetSize * 0.2f;
+        for (int i = 0; i < c; i++)
+        {
+            float a = Random.value * 6.283f, y = g + Random.Range(0.3f, 1f) * h;
+            FluffFx.Fall(new Vector3(pos.x + Mathf.Cos(a) * r * Random.Range(0.4f, 1f), y, pos.z + Mathf.Sin(a) * r * Random.Range(0.4f, 1f)), 1, 0.8f);
+        }
+    }
+    static readonly Collider[] hits = new Collider[16];
+    // 置物（Obstacle などの当たり判定）に足元が触れるか。プレイヤーと Trigger は無視
+    bool Blocked(Vector3 p)
+    {
+        float r = Mathf.Clamp(targetSize * 0.18f, 0.5f, 1.1f);
+        int n = Physics.OverlapCapsuleNonAlloc(p + Vector3.up * 0.5f, p + Vector3.up * 1.8f, r, hits, ~0, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < n; i++)
+        {
+            var c = hits[i];
+            if (c == null || c.transform.IsChildOf(transform)) continue;
+            if (player != null && c.transform.IsChildOf(player)) continue;
+            if (c.GetComponent<CharacterController>() != null) continue;
+            return true;
+        }
+        return false;
+    }
     void UpdateWalk(float dt)
     {
         if (inMaze) { WalkMaze(dt); return; }
+        if (stayPut) { if (shedSand && stateT < 5f) Shed(1f - stateT / 5f, modelH); Place(); return; }
         Vector3 to = goal - pos; to.y = 0f; float dist = to.magnitude;
         if (state == S.Walk && dist < 0.8f) { state = S.Idle; stateT = 0f; wanderCool = Random.Range(2f, 4f); PlayLoop(idleClip, 0.5f); }
         if (state == S.Idle && stateT > wanderCool) { PickGoal(); state = S.Walk; stateT = 0f; PlayLoop(moveClip != null ? moveClip : idleClip, 0.4f); }
@@ -283,7 +313,10 @@ public class ModelCreature : MonoBehaviour
             float want = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg; yaw = Mathf.MoveTowardsAngle(yaw, want, 28f * dt);
             Vector3 f = Quaternion.Euler(0, yaw, 0) * Vector3.forward;
             float v = walkSpeed * Mathf.Clamp01(1.4f - Mathf.Abs(Mathf.DeltaAngle(yaw, want)) / 60f);
-            pos += f * v * dt; pos = new Vector3(Mathf.Clamp(pos.x, area.x, area.y), 0f, Mathf.Clamp(pos.z, area.z, area.w));
+            Vector3 np = pos + f * v * dt;
+            if (Blocked(np)) { state = S.Idle; stateT = 0f; wanderCool = 0.3f; PlayLoop(idleClip, 0.3f); goal = pos; yaw += Random.Range(40f, 120f) * (Random.value < 0.5f ? -1f : 1f); } // 置物に当たったら止まって向きを変える
+            else pos = np;
+            pos = new Vector3(Mathf.Clamp(pos.x, area.x, area.y), 0f, Mathf.Clamp(pos.z, area.z, area.w));
         }
         Place();
     }

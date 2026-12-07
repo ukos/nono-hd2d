@@ -115,8 +115,9 @@ Shader "NONO/LakeWater"
                 float2 uv = float2((hit.x - _BackRect.x) / _BackRect.y + 0.5, saturate((hit.y - _BackRect.z) / _BackRect.w));
                 half3 sky = SAMPLE_TEXTURE2D_LOD(_BackTex, sampler_BackTex, uv, 1.5).rgb * _BackTint.rgb;
 
-                float3 deep = lerp(float3(0.020, 0.095, 0.130), float3(0.035, 0.160, 0.175), 1.0 - smoothstep(1.0, 7.0, d));
-                float3 col = lerp(deep, sky, saturate(fres * 2.0 + 0.45));
+                float3 deep = lerp(float3(0.015, 0.110, 0.330), float3(0.030, 0.210, 0.470), 1.0 - smoothstep(1.0, 7.0, d));
+                sky *= float3(0.78, 0.92, 1.25); // 空の映り込みを青寄りに
+                float3 col = lerp(deep, sky, saturate(fres * 1.8 + 0.30));
 
                 // 夕日のきらめき：太陽の方角に帯ができ、その中で細かい光が瞬く
                 float rl = max(dot(R, L), 0.0);

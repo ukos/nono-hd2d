@@ -55,6 +55,8 @@ public static class SceneryModels
     public static bool Snow;
     // 森の地方：遠景用に暗くしてある松の色を、近くで見る色（緑）に戻す
     public static bool Bright;
+    // 岩に苔をかぶせる地方（霞の竹林）：rock_07 / rock_09 を NONO/Grime（苔つき）で描く
+    public static bool Mossy;
     static readonly Dictionary<string, Color> BrightTint = new Dictionary<string, Color>
     {
         { "Tree_0Mat", new Color(1.2f, 1.1f, 1.05f) }, { "Tree_1Mat", new Color(0.85f, 1.2f, 0.9f) },
@@ -71,6 +73,9 @@ public static class SceneryModels
     };
 
     static readonly Dictionary<string, Material> materials = new Dictionary<string, Material>();
+    static readonly Dictionary<string, Mesh> sharedMeshes = new Dictionary<string, Mesh>();
+    static string curKey;
+    static string Fnv(string k) { uint h = 2166136261; foreach (char c in k) { h ^= c; h *= 16777619; } return h.ToString("x8"); }
 
     // 取り込み設定。モデルは圧縮し、画像は用途ごとに解像度を絞る。
     public static void ConfigureImports()
@@ -91,7 +96,7 @@ public static class SceneryModels
             var importer = (TextureImporter)AssetImporter.GetAtPath(path);
             if (importer == null) throw new FileNotFoundException(path);
             importer.textureType = TextureImporterType.Default;
-            importer.maxTextureSize = entry.foliage || path.Contains("rock_moss") ? 1024 : 512;
+            importer.maxTextureSize = path.Contains("rock_moss") ? 1024 : 512; // 葉の板も 512（容量削減）
             importer.mipmapEnabled = true;
             importer.alphaIsTransparency = entry.foliage;
             // 遠くで葉が痩せて消えないように、縮小しても透過の面積を保つ
@@ -112,6 +117,16 @@ public static class SceneryModels
 
     static Material MaterialFor(string name)
     {
+        if (Mossy && !Snow && (name == "rock_07" || name == "rock_09") && Table.TryGetValue(name, out var re))
+        {
+            string mk = name + "@moss";
+            if (materials.TryGetValue(mk, out var mc)) return mc;
+            var gm = new Material(Shader.Find("NONO/Grime"));
+            gm.SetTexture("_MainTex", AssetDatabase.LoadAssetAtPath<Texture2D>(Root + re.texture));
+            gm.SetColor("_Tint", re.tint); gm.SetFloat("_Dirt", 0.5f); gm.SetFloat("_Moss", 1f); gm.SetFloat("_MossH", 1.6f); gm.SetFloat("_Rust", 0f);
+            string gp = $"{Gen}/Scenery_{name}_moss.mat"; AssetDatabase.DeleteAsset(gp); AssetDatabase.CreateAsset(gm, gp);
+            return materials[mk] = gm;
+        }
         string key = Snow ? name + "@snow" : Bright && BrightTint.ContainsKey(name) ? name + "@bright" : name;
         if (materials.TryGetValue(key, out var cached)) return cached;
         if (!Table.TryGetValue(name, out var entry)) throw new System.ArgumentException("未登録のマテリアル名: " + name);
@@ -161,6 +176,8 @@ public static class SceneryModels
     public static GameObject Place(Transform parent, string model, string mesh, Vector3 pos, float size,
         float yaw = 0f, bool byWidth = false, bool centerXZ = false, bool shadows = true, float clearBelow = 0f, bool denseLeaves = false, float simplify = 0f)
     {
+        bool modify = simplify > 0f || denseLeaves || clearBelow > 0f;
+        if (modify) size = Mathf.Round(size * 4f) / 4f; // 大きさを 0.25m 刻みに丸めて、同じ形の木は加工したメッシュを共有する（容量削減）
         var asset = AssetDatabase.LoadAssetAtPath<GameObject>(Root + model);
         if (asset == null) throw new FileNotFoundException(Root + model);
         var renderers = asset.GetComponentsInChildren<MeshRenderer>(true);
@@ -191,20 +208,31 @@ public static class SceneryModels
         holder.isStatic = true;
         child.isStatic = true;
 
-        if (simplify > 0f)
+        if (modify)
         {
-            sharedMesh = Simplify(sharedMesh, child.transform, pos, simplify);
-            child.GetComponent<MeshFilter>().sharedMesh = sharedMesh;
-        }
-        if (denseLeaves)
-        {
-            sharedMesh = AddLeaves(sharedMesh, child.transform, pos, mr.sharedMaterials);
-            child.GetComponent<MeshFilter>().sharedMesh = sharedMesh;
-        }
-        if (clearBelow > 0f)
-        {
-            sharedMesh = TrimLowBranches(sharedMesh, child.transform, pos, clearBelow, mr.sharedMaterials, size);
-            child.GetComponent<MeshFilter>().sharedMesh = sharedMesh;
+            string key = $"{model}|{mesh}|{size:F2}|{simplify:F2}|{denseLeaves}|{clearBelow:F2}|{Snow}";
+            if (!sharedMeshes.TryGetValue(key, out var shared) || shared == null)
+            {
+                curKey = key;
+            if (simplify > 0f)
+            {
+                sharedMesh = Simplify(sharedMesh, child.transform, pos, simplify);
+                child.GetComponent<MeshFilter>().sharedMesh = sharedMesh;
+            }
+            if (denseLeaves)
+            {
+                sharedMesh = AddLeaves(sharedMesh, child.transform, pos, mr.sharedMaterials);
+                child.GetComponent<MeshFilter>().sharedMesh = sharedMesh;
+            }
+            if (clearBelow > 0f)
+            {
+                sharedMesh = TrimLowBranches(sharedMesh, child.transform, pos, clearBelow, mr.sharedMaterials, size);
+                child.GetComponent<MeshFilter>().sharedMesh = sharedMesh;
+            }
+
+                curKey = null; shared = sharedMesh; sharedMeshes[key] = shared;
+            }
+            sharedMesh = shared; child.GetComponent<MeshFilter>().sharedMesh = shared;
         }
 
         for (int i = 0; i < sharedMesh.subMeshCount; i++) Triangles += (int)(sharedMesh.GetIndexCount(i) / 3);
@@ -357,7 +385,7 @@ public static class SceneryModels
 
     static void Save(Mesh mesh, string kind, Vector3 foot)
     {
-        string path = $"{Gen}/{kind}_{Mathf.RoundToInt(foot.x * 10)}_{Mathf.RoundToInt(foot.z * 10)}.asset";
+        string path = curKey != null ? $"{Gen}/{kind}_{Fnv(curKey)}.asset" : $"{Gen}/{kind}_{Mathf.RoundToInt(foot.x * 10)}_{Mathf.RoundToInt(foot.z * 10)}.asset";
         AssetDatabase.DeleteAsset(path);
         AssetDatabase.CreateAsset(mesh, path);
     }

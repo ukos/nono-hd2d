@@ -297,8 +297,8 @@ public static class RegionDefs
         {
             new RegionScatter { kind = "reed", count = 220, seed = 127, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 1.7f, offMax = 7.6f, size = new Vector2(0.9f, 1.4f) },
             new RegionScatter { kind = "rock", count = 14, seed = 131, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 2.4f, offMax = 7.8f, size = new Vector2(0.8f, 1.6f) },
-            new RegionScatter { kind = "poplar", count = 6, seed = 137, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 4.4f, offMax = 7.6f, size = new Vector2(4.4f, 6.0f), side = 1 },
-            new RegionScatter { kind = "forest", count = 40, seed = 139, xRange = new Vector2(-34f, 36f), zCenter = 8.0f, offMin = 0f, offMax = 4.0f, size = new Vector2(2.6f, 4.0f), side = 1 },
+            new RegionScatter { kind = "poplar", count = 18, seed = 137, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 4.4f, offMax = 7.6f, size = new Vector2(4.4f, 6.0f), side = 1 },
+            new RegionScatter { kind = "forest", count = 120, seed = 139, xRange = new Vector2(-34f, 36f), zCenter = 8.0f, offMin = 0f, offMax = 4.0f, size = new Vector2(2.6f, 4.0f), side = 1 },
         },
         props = { new RegionProp { kind = "oak", pos = new Vector2(10f, 3.0f), size = 6.2f, yaw = 40f, obstacle = 0.45f } },
     };
@@ -338,7 +338,7 @@ public static class RegionDefs
         props =
         {
             // 大迷宮の入口（石の大門）。戻る位置は LabyrinthRun.GateFront と合わせる（門の手前）
-            new RegionProp { kind = "labGate", pos = new Vector2(6.0f, 7.0f), size = 2.55f, yaw = 0f }, // 入口の幅は従来の約3倍
+            new RegionProp { kind = "labGate", pos = new Vector2(6.0f, 7.0f), size = 1.7f, yaw = 0f }, // 入口の幅は従来の約2倍（柱の間隔も2倍）
             // 左：崩れた石壁の連なり（壁は z 方向に長いので 90° 回して横に伸ばす）
             new RegionProp { kind = "ruin:Wall_broken_1", pos = new Vector2(-9.0f, 2.2f), size = 1.25f, yaw = 92f, obstacle = 0.45f },
             new RegionProp { kind = "ruin:Wall_broken_2", pos = new Vector2(-5.2f, 2.5f), size = 1.5f, yaw = 86f, obstacle = 0.5f },
@@ -466,13 +466,19 @@ public static class RegionDefs
             new RegionProp { kind = "crystal", pos = new Vector2(-13.4f, -6.2f), size = 1.9f, yaw = 200f },
             new RegionProp { kind = "crystal", pos = new Vector2(-8.6f, -4.2f), size = 1.5f, yaw = 15f },
             new RegionProp { kind = "crystal", pos = new Vector2(7.0f, -4.4f), size = 1.4f, yaw = 160f },
+            new RegionProp { kind = "crystal", pos = new Vector2(10.4f, -2.2f), size = 2.4f, yaw = 75f },
+            new RegionProp { kind = "crystal", pos = new Vector2(-12.6f, 0.6f), size = 2.2f, yaw = 140f },
+            new RegionProp { kind = "crystal", pos = new Vector2(-6.2f, 3.6f), size = 1.8f, yaw = 25f },
+            new RegionProp { kind = "crystal", pos = new Vector2(3.4f, -6.0f), size = 2.0f, yaw = 190f },
+            new RegionProp { kind = "crystal", pos = new Vector2(14.2f, 3.2f), size = 1.6f, yaw = 55f },
+            new RegionProp { kind = "crystal", pos = new Vector2(-3.0f, -5.4f), size = 1.7f, yaw = 120f },
             new RegionProp { kind = "rock", pos = new Vector2(-10.4f, -3.2f), size = 3.6f, yaw = 60f, obstacle = 1.4f },
             new RegionProp { kind = "rock", pos = new Vector2(-14.2f, 3.4f), size = 2.6f, yaw = 200f, obstacle = 1.0f },
         },
         scatter =
         {
-            new RegionScatter { kind = "crystal", count = 8, seed = 301, xRange = new Vector2(-16f, 17f), zCenter = -0.6f, offMin = 2.4f, offMax = 7.4f, size = new Vector2(0.5f, 1.0f) },
-            new RegionScatter { kind = "crystal", count = 14, seed = 303, xRange = new Vector2(-34f, 36f), zCenter = 8.2f, offMin = 0f, offMax = 4.4f, size = new Vector2(1.4f, 3.0f), side = 1 },
+            new RegionScatter { kind = "crystal", count = 16, seed = 301, xRange = new Vector2(-16f, 17f), zCenter = -0.6f, offMin = 2.4f, offMax = 7.4f, size = new Vector2(0.5f, 1.0f) },
+            new RegionScatter { kind = "crystal", count = 28, seed = 303, xRange = new Vector2(-34f, 36f), zCenter = 8.2f, offMin = 0f, offMax = 4.4f, size = new Vector2(1.4f, 3.0f), side = 1 },
             new RegionScatter { kind = "rock", count = 14, seed = 307, xRange = new Vector2(-16f, 17f), zCenter = -0.6f, offMin = 2.4f, offMax = 7.6f, size = new Vector2(0.8f, 1.6f) },
             new RegionScatter { kind = "rock", count = 40, seed = 309, xRange = new Vector2(-34f, 36f), zCenter = 8.4f, offMin = 0f, offMax = 4.6f, size = new Vector2(3.0f, 6.0f), side = 1 },
             new RegionScatter { kind = "pine", count = 5, seed = 311, xRange = new Vector2(-15.5f, 15.5f), zCenter = -0.6f, offMin = 5.0f, offMax = 8.6f, size = new Vector2(2.4f, 3.4f), side = 1 },
@@ -565,9 +571,9 @@ public static class RegionDefs
         fog = Hex(0xcaa478), fogNear = 13f, fogFar = 46f,
         sunColor = Hex(0xffe0b4), sunIntensity = 1.4f,
         ambientSky = Hex(0xdcba90), ambientEquator = Hex(0xb08e6c), ambientGround = Hex(0x6a5440),
-        background = Hex(0xe4c498), exposure = 0.55f, rolling = true, relief = 1.4f,
-        groundDiffuse = "Assets/Art/Env/gtex_cobble.png", groundNormal = "Assets/Art/Env/gtex_cobble_n.png",
-        groundTint = new Color(1.05f, 0.92f, 0.76f), pathTint = new Color(0.95f, 0.85f, 0.72f), sparkle = 0f,
+        background = Hex(0xe4c498), exposure = 0.55f, rolling = true, relief = 0f,
+        groundDiffuse = "Assets/Art/Env/gtex_paving_moss.png", groundNormal = "Assets/Art/Env/gtex_cobble_n.png",
+        groundTint = new Color(1.0f, 0.98f, 0.93f), pathTint = new Color(1.05f, 1.03f, 0.98f), sparkle = 0f,
         backdrop = "backdrop_machine.jpg", mist = new Color(0.56f, 0.42f, 0.28f, 1f), mistCount = 8, motes = 60, moteColor = new Color(1f, 0.85f, 0.55f),
         spawn = new Vector3(0f, 0f, -6.2f),
         keepClear = { new Vector2(0f, 4.2f), new Vector2(0f, 1.6f), new Vector2(0f, -6.2f), new Vector2(-14.8f, -0.4f), new Vector2(15.9f, -0.4f) },
@@ -654,8 +660,8 @@ public static class RegionDefs
         scatter =
         {
             new RegionScatter { kind = "slab", count = 80, seed = 811, xRange = new Vector2(-16f, 17f), zCenter = -0.6f, offMin = 0f, offMax = 1.0f, size = new Vector2(0.9f, 1.3f) },
-            new RegionScatter { kind = "bamboo", count = 30, seed = 801, xRange = new Vector2(-16f, 17f), zCenter = -0.6f, offMin = 2.6f, offMax = 7.6f, size = new Vector2(0.8f, 1.1f) },
-            new RegionScatter { kind = "bamboo", count = 50, seed = 803, xRange = new Vector2(-34f, 36f), zCenter = 6.4f, offMin = 0f, offMax = 4.6f, size = new Vector2(0.9f, 1.3f), side = 1 },
+            new RegionScatter { kind = "bamboo", count = 150, seed = 801, xRange = new Vector2(-16f, 17f), zCenter = -0.6f, offMin = 2.6f, offMax = 7.6f, size = new Vector2(0.8f, 1.1f) },
+            new RegionScatter { kind = "bamboo", count = 250, seed = 803, xRange = new Vector2(-34f, 36f), zCenter = 6.4f, offMin = 0f, offMax = 4.6f, size = new Vector2(0.9f, 1.3f), side = 1 },
             new RegionScatter { kind = "fern", count = 70, seed = 805, xRange = new Vector2(-16f, 17f), zCenter = -0.6f, offMin = 1.8f, offMax = 6.8f, size = new Vector2(0.5f, 0.9f) },
             new RegionScatter { kind = "rock", count = 10, seed = 807, xRange = new Vector2(-16f, 17f), zCenter = -0.6f, offMin = 2.4f, offMax = 7.2f, size = new Vector2(0.6f, 1.2f) },
         },

@@ -52,11 +52,11 @@ public class CameraSettingsUI : MonoBehaviour
             slider = new GUIStyle(GUI.skin.horizontalSlider) { fixedHeight = u * 0.45f };
             thumb = new GUIStyle(GUI.skin.horizontalSliderThumb) { fixedWidth = u * 1.1f, fixedHeight = u * 1.1f };
         }
-        float pad = u * 0.6f, bw = u * 3.6f, bh = u * 1.6f;
+        float pad = u * 0.6f, bw = u * 4.5f, bh = u * 2.0f; // 設定ボタン（ひとまわり大きく）
         // 画面端・ノッチ・角丸から離す余白
         var sa = Screen.safeArea; float mm = Mathf.Min(Screen.width, Screen.height) * 0.045f;
         float mL = sa.x + mm, mR = (Screen.width - sa.xMax) + mm, mT = (Screen.height - sa.yMax) + mm, mB = sa.y + mm;
-        var br = new Rect(Screen.width - bw - mR, mT, bw, bh);
+        var br = new Rect(Screen.width - bw - mR - u * 1.6f, mT, bw, bh); // 少し左へ
         BottomY = br.yMax;
         var old = GUI.color; GUI.color = new Color(1f, 1f, 1f, Open ? 0.95f : 0.75f);
         if (!Open && GUI.Button(br, "設定", btn)) Open = true;

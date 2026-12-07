@@ -58,7 +58,8 @@ public static class ProceduralWorld
 
     static readonly Dictionary<string, Material> mats = new Dictionary<string, Material>();
     static readonly Dictionary<string, Mesh> meshes = new Dictionary<string, Mesh>();
-    public static void Reset() { mats.Clear(); meshes.Clear(); }
+    public static void Reset() { mats.Clear(); meshes.Clear(); SmoothMesh.Reset(); }
+    public static float StoneMoss = 0.3f; // 石（敷石・苔岩）の苔の量。地方ごとに BuildRegionScene が決める
 
     static Material LitMat(string name, string tex, Color c)
     {
@@ -67,12 +68,12 @@ public static class ProceduralWorld
         return mats[name] = BuildLakesideScene.Lit(name, t, c);
     }
     // 汚し付きの材質（NONO/Grime）。tex は Assets 内のパスか null
-    static Material GrimeMat(string name, string tex, Color c, float dirt = 1f, float moss = 0.3f, float rust = 0f)
+    static Material GrimeMat(string name, string tex, Color c, float dirt = 1f, float moss = 0.3f, float rust = 0f, float mossH = 1.5f)
     {
         if (mats.TryGetValue(name, out var m) && m) return m;
         var nm = new Material(Shader.Find("NONO/Grime"));
         nm.SetTexture("_MainTex", tex == null ? Texture2D.whiteTexture : BuildLakesideScene.Tex(tex, true, FilterMode.Bilinear));
-        nm.SetColor("_Tint", c); nm.SetFloat("_Dirt", dirt); nm.SetFloat("_Moss", moss); nm.SetFloat("_Rust", rust);
+        nm.SetColor("_Tint", c); nm.SetFloat("_Dirt", dirt); nm.SetFloat("_Moss", moss); nm.SetFloat("_Rust", rust); nm.SetFloat("_MossH", mossH);
         return mats[name] = BuildLakesideScene.Save(nm, name);
     }
     static Material ShaderMat(string name, string shader, System.Action<Material> setup)
@@ -80,6 +81,11 @@ public static class ProceduralWorld
         if (mats.TryGetValue(name, out var m) && m) return m;
         var nm = new Material(Shader.Find(shader)); setup(nm);
         return mats[name] = BuildLakesideScene.Save(nm, name);
+    }
+    static Mesh CachedS(string name, System.Func<SmoothMesh> build)
+    {
+        if (meshes.TryGetValue(name, out var m) && m) return m;
+        return meshes[name] = build().ToMesh(name);
     }
     static Mesh Cached(string name, System.Func<M> build)
     {
@@ -173,27 +179,31 @@ public static class ProceduralWorld
     // ---------- 氷の神殿（階段、柱、屋根、光る入口） ----------
     public static void IceTemple(Transform parent, Vector3 pos, float size, float yaw, bool obstacle)
     {
-        var mesh = Cached("IceTemple", () =>
-        {
-            var m = new M();
-            m.Box(new Vector3(0, 0.12f, 0), new Vector3(2.1f, 0.12f, 1.5f));
-            m.Box(new Vector3(0, 0.36f, 0), new Vector3(1.8f, 0.12f, 1.25f));
-            m.Box(new Vector3(0, 0.6f, -0.1f), new Vector3(1.55f, 0.12f, 1.05f));
-            foreach (float x in new[] { -1.3f, -0.55f, 0.55f, 1.3f }) m.Frustum(new Vector3(x, 0.7f, 0.7f), new Vector3(x, 2.3f, 0.7f), 0.14f, 0.12f, 6);
-            m.Box(new Vector3(-1.0f, 1.5f, -0.5f), new Vector3(0.55f, 0.85f, 0.12f));
-            m.Box(new Vector3(1.0f, 1.5f, -0.5f), new Vector3(0.55f, 0.85f, 0.12f));
-            m.Box(new Vector3(0, 2.0f, -0.5f), new Vector3(0.5f, 0.35f, 0.12f));
-            m.Box(new Vector3(0, 2.42f, 0.1f), new Vector3(1.65f, 0.12f, 0.95f));
-            m.Frustum(new Vector3(-1.65f, 2.54f, 0.1f), new Vector3(1.65f, 2.54f, 0.1f), 0.78f, 0.78f, 3, Mathf.PI * 1.5f);
-            foreach (float x in new[] { -1.5f, 1.5f }) Spire(m, new Vector3(x, 2.5f, 0.1f), Vector3.up, 0.9f, 0.1f);
-            Spire(m, new Vector3(0, 3.1f, 0.1f), Vector3.up, 0.9f, 0.12f);
-            return m;
-        });
+        // 氷の低ポリではなく、石柱・石板・石壁のオブジェ（Altar Ruins）で組み立てる。ローカル座標(x, 高さ, z)は大きさ倍率 size を掛けて置く
         var root = Root(parent, "IceTemple", pos, size, yaw);
-        BuildLakesideScene.MeshObject(root, "Mesh", mesh, CrystalMat(), false, false);
+        var q = Quaternion.Euler(0f, yaw, 0f);
+        void Stone(string kind, Vector3 local, float fit, float yawLocal)
+        {
+            // 元の大きさのまま置いて、いちばん長い辺が fit[m] になる倍率を求めて置き直す
+            var probe = ProceduralRuins.PlaceModel(root, kind, Vector3.zero, 1f, 0f);
+            var bb = new Bounds(); bool first = true;
+            foreach (var r in probe.GetComponentsInChildren<MeshRenderer>()) { if (first) { bb = r.bounds; first = false; } else bb.Encapsulate(r.bounds); }
+            float longest = Mathf.Max(bb.size.x, bb.size.y, bb.size.z) / Mathf.Max(0.001f, root.lossyScale.x);
+            Object.DestroyImmediate(probe);
+            var w = ProceduralRuins.PlaceModel(root, kind, pos + q * (local * size), fit / Mathf.Max(0.01f, longest) * size / 1f, yaw + yawLocal);
+            w.transform.SetParent(root, true);
+        }
+        Stone("ruin:Stone_slab_1", new Vector3(0, 0f, 0.1f), 4.6f, 0f);               // 基壇（二段）
+        Stone("ruin:Stone_slab_2", new Vector3(0, 0.28f, 0.0f), 3.8f, 90f);
+        foreach (float x in new[] { -1.45f, -0.5f, 0.5f, 1.45f }) Stone("ruin:Column", new Vector3(x, 0.55f, 0.75f), 2.6f, x * 40f); // 前の石柱
+        foreach (float x in new[] { -1.5f, 1.5f }) Stone("ruin:Stone_post_1", new Vector3(x, 0.55f, -0.55f), 2.4f, 0f);           // 奥の石柱
+        foreach (float x in new[] { -1.0f, 1.0f }) Stone("ruin:Wall_small", new Vector3(x, 0.55f, -0.6f), 1.5f, 0f);               // 入口の脇の石壁
+        Stone("ruin:Stone_slab_2", new Vector3(0, 3.1f, 0.1f), 4.0f, 0f);             // 屋根の石板（二枚）
+        Stone("ruin:Stone_slab_1", new Vector3(0, 3.4f, 0.1f), 2.8f, 90f);
+        Stone("ruin:Column_broken_small", new Vector3(0, 3.6f, 0.1f), 0.9f, 0f);      // 頂の飾り
         var glow = BuildLakesideScene.Additive("IceTempleGlow", BuildLakesideScene.Tex(BuildLakesideScene.Env + "glow_dot.png", false, FilterMode.Bilinear), new Color(1f, 0.82f, 0.55f, 1f));
-        var q = BuildLakesideScene.MeshObject(root, "Glow", BuildLakesideScene.QuadMesh(false), glow, false, false);
-        q.transform.localPosition = new Vector3(0, 1.4f, 0.45f); q.transform.localScale = new Vector3(2.4f, 2.4f, 1f);
+        var gq = BuildLakesideScene.MeshObject(root, "Glow", BuildLakesideScene.QuadMesh(false), glow, false, false);
+        gq.transform.localPosition = new Vector3(0, 1.4f, 0.45f); gq.transform.localScale = new Vector3(2.4f, 2.4f, 1f);
         var lg = new GameObject("TempleLight"); lg.transform.SetParent(root, false); lg.transform.localPosition = new Vector3(0, 1.2f, 0.6f);
         var l = lg.AddComponent<Light>(); l.type = LightType.Point; l.color = new Color(1f, 0.82f, 0.6f); l.intensity = 7f; l.range = 6f; l.shadows = LightShadows.None;
         if (obstacle) foreach (float dx in new[] { -1.3f, 0f, 1.3f }) BuildLakesideScene.Obstacle(parent, pos + Quaternion.Euler(0, yaw, 0) * new Vector3(dx * size, 0, 0), 0.9f * size);
@@ -352,9 +362,9 @@ public static class ProceduralWorld
             }
             return m;
         });
-        var leaf = Cached("BambooLeaf2_" + variant, () =>
+        var leaf = CachedS("BambooLeaf3_" + variant, () =>
         {
-            var m = new M(); var r = new System.Random(520 + variant);
+            var m = new SmoothMesh(); var r = new System.Random(520 + variant);
             int n = 3 + variant;
             for (int i = 0; i < n; i++)
             {
@@ -362,20 +372,19 @@ public static class ProceduralWorld
                 Vector3 b = new Vector3(Mathf.Cos(ang) * rad, 0f, Mathf.Sin(ang) * rad);
                 float h = 4.6f + (float)r.NextDouble() * 3.4f, lean = 0.14f + (float)r.NextDouble() * 0.22f;
                 Vector3 top = b + Vector3.up * h + new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang)) * lean * h * 0.25f;
-                for (int k = 0; k < 6; k++)
+                for (int k = 0; k < 9; k++)
                 {
-                    float a = k * 1.05f + (float)r.NextDouble(), up = 0.6f - (k % 3) * 0.55f;
-                    Vector3 d = new Vector3(Mathf.Cos(a), up * 0.5f - 0.35f, Mathf.Sin(a)).normalized;
-                    Vector3 s = top - Vector3.up * (0.1f + k * 0.17f);
-                    m.Frustum(s, s + d * 0.5f, 0.008f, 0.04f, 4);
-                    m.Frustum(s + d * 0.5f, s + d * 0.78f + Vector3.down * 0.1f, 0.04f, 0.006f, 4);
+                    float a2 = k * 0.7f + (float)r.NextDouble() * 0.5f, lift = 0.35f - (k % 3) * 0.28f;
+                    Vector3 d = new Vector3(Mathf.Cos(a2), lift, Mathf.Sin(a2)).normalized;
+                    Vector3 s0 = top - Vector3.up * (0.05f + k * 0.2f);
+                    m.LeafCard(s0, d, 0.95f, 1.05f, 0.3f, 4);
                 }
             }
             return m;
         });
         var root = Root(parent, "Bamboo", new Vector3(pos.x, Ground(pos.x, pos.z) - 0.05f, pos.z), size, yaw);
         BuildLakesideScene.MeshObject(root, "Stalk", stalk, LitMat("BambooStalkMat", null, new Color(0.34f, 0.50f, 0.24f)), true, true);
-        BuildLakesideScene.MeshObject(root, "Leaf", leaf, LitMat("BambooLeafMat", null, new Color(0.26f, 0.48f, 0.22f)), true, true);
+        BuildLakesideScene.MeshObject(root, "Leaf", leaf, SmoothMesh.Leaf("BambooLeafTex", "Assets/Art/Env/leaf_bamboo.png", new Color(1.1f, 1.25f, 0.95f)), true, true); // 絵を貼った葉の板
         if (obstacle) BuildLakesideScene.Obstacle(parent, pos, 0.5f * size);
     }
 
@@ -436,67 +445,74 @@ public static class ProceduralWorld
     public static void JungleTree(Transform parent, Vector3 pos, float size, float yaw, int pick, bool obstacle)
     {
         int variant = Mathf.Abs(pick) % 3;
-        var trunk = Cached("JTrunk2_" + variant, () =>
+        var trunk = CachedS("JTrunk3_" + variant, () =>
         {
-            var m = new M(); var r = new System.Random(600 + variant);
-            m.Frustum(Vector3.down * 0.1f, new Vector3(0.1f, 3.4f, 0f), 0.38f, 0.2f, 7);
-            m.Frustum(new Vector3(0.1f, 3.4f, 0f), new Vector3(0f, 6.2f + variant * 0.5f, 0.1f), 0.2f, 0.15f, 7);
-            for (int k = 0; k < 5; k++) // 板根
+            var m = new SmoothMesh(); var r = new System.Random(600 + variant);
+            float top = 6.2f + variant * 0.5f; int N = 14;
+            var pts = new Vector3[N]; var rad = new float[N];
+            for (int i = 0; i < N; i++)
+            {
+                float f = i / (float)(N - 1), y = -0.1f + (top + 0.1f) * f;
+                pts[i] = new Vector3(0.1f * Mathf.Sin(f * 3.1f), y, 0.1f * Mathf.Sin(f * 2.2f + 1f));
+                rad[i] = 0.17f - 0.04f * f + 0.34f * Mathf.Exp(-y * 1.5f); // 根元がふくらむ
+            }
+            m.Tube(pts, rad, 14, 2f, 0.35f);
+            for (int k = 0; k < 5; k++) // 板根（なだらかに幹へ）
             {
                 float a = k * 1.256f + (float)r.NextDouble() * 0.4f; Vector3 d = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
-                m.Frustum(d * 0.9f + Vector3.up * 0.02f, d * 0.22f + Vector3.up * 1.3f, 0.13f, 0.05f, 4);
+                int M2 = 7; var bp = new Vector3[M2]; var br = new float[M2];
+                for (int i = 0; i < M2; i++)
+                {
+                    float f = i / (float)(M2 - 1);
+                    bp[i] = d * Mathf.Lerp(1.05f, 0.18f, f) + Vector3.up * (0.0f + 1.45f * f * f);
+                    br[i] = Mathf.Lerp(0.15f, 0.05f, f);
+                }
+                m.Tube(bp, br, 8, 1f, 0.5f);
             }
             for (int k = 0; k < 6; k++) // 蔓
             {
-                float a = k * 1.05f + 0.3f; Vector3 d = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)); float top = 6.0f + variant * 0.5f;
-                Vector3 c = d * (1.7f + (float)r.NextDouble() * 0.8f);
-                m.Frustum(c + Vector3.up * top, c + Vector3.up * (top - 2.8f - (float)r.NextDouble() * 1.8f), 0.04f, 0.025f, 4);
+                float a = k * 1.05f + 0.3f; Vector3 d = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                Vector3 c = d * (1.7f + (float)r.NextDouble() * 0.8f); float len = 2.8f + (float)r.NextDouble() * 1.8f;
+                var vp = new Vector3[5]; var vr = new float[5];
+                for (int i = 0; i < 5; i++) { float f = i / 4f; vp[i] = c + Vector3.up * (top - 0.2f - len * f) + d * Mathf.Sin(f * 3f) * 0.08f; vr[i] = Mathf.Lerp(0.045f, 0.022f, f); }
+                m.Tube(vp, vr, 6, 1f, 1f);
             }
             return m;
         });
-        var canopy = Cached("JCanopy2_" + variant, () =>
+        var canopy = CachedS("JCanopy3_" + variant, () =>
         {
-            var m = new M(); var r = new System.Random(620 + variant);
+            var m = new SmoothMesh(); var r = new System.Random(620 + variant);
             float top = 6.2f + variant * 0.5f;
-            for (int k = 0; k < 6; k++)
+            for (int k = 0; k < 7; k++)
             {
-                float a = k * 1.047f, rad = k == 0 ? 0f : 1.2f; Vector3 c = new Vector3(Mathf.Cos(a) * rad, top + (k % 2) * 0.4f, Mathf.Sin(a) * rad);
-                m.Frustum(c + Vector3.up * -0.35f, c + Vector3.up * 0.05f, 1.5f - (k % 2) * 0.2f, 1.0f, 8);
-                m.Frustum(c + Vector3.up * 0.05f, c + Vector3.up * 0.5f, 1.0f, 0.4f, 8);
+                float a = k * 1.047f + variant, rad = k == 0 ? 0f : 1.35f; Vector3 c = new Vector3(Mathf.Cos(a) * rad, top + 0.1f + (k % 2) * 0.45f, Mathf.Sin(a) * rad);
+                m.Blob(c, new Vector3(1.55f - (k % 2) * 0.2f, 0.8f, 1.55f - (k % 2) * 0.2f), 9, 16, 700 + k + variant * 10, 0.16f, 3f);
             }
             return m;
         });
         var root = Root(parent, "JungleTree", new Vector3(pos.x, Ground(pos.x, pos.z) - 0.05f, pos.z), size, yaw);
-        BuildLakesideScene.MeshObject(root, "Trunk", trunk, LitMat("JTrunkMat", null, new Color(0.46f, 0.37f, 0.25f)), true, true);
-        BuildLakesideScene.MeshObject(root, "Canopy", canopy, LitMat("JCanopyMat", null, new Color(0.24f, 0.56f, 0.24f)), true, true);
+        BuildLakesideScene.MeshObject(root, "Trunk", trunk, GrimeMat("JTrunkMoss", "Assets/ThirdParty/Pine/bark01.png", new Color(1.5f, 1.35f, 1.15f), 0.4f, 1f, 0f, 3.2f), true, true); // 樹皮の絵＋根元は苔
+        BuildLakesideScene.MeshObject(root, "Canopy", canopy, SmoothMesh.Canopy("JCanopyTex", "Assets/Art/Env/foliage_canopy.png", new Color(1.05f, 1.3f, 0.95f)), true, true);
         if (obstacle) BuildLakesideScene.Obstacle(parent, pos, 0.85f * size);
     }
 
     // ---------- 大きな葉の草（放射状にしなる広い葉）と、苔むした飛び石、蘭の花 ----------
     public static void Fern(Transform parent, Vector3 pos, float size, float yaw, int pick)
     {
-        var mesh = Cached("BroadLeaf", () =>
+        var mesh = CachedS("BroadLeaf2", () =>
         {
-            var m = new M(); var r = new System.Random(710);
+            var m = new SmoothMesh(); var r = new System.Random(710);
             for (int k = 0; k < 9; k++)
             {
-                float a = k * 40f + (float)r.NextDouble() * 15f; float len = 1.0f + (float)r.NextDouble() * 0.6f, wid = 0.22f + (float)r.NextDouble() * 0.12f;
-                float p0 = 55f - (float)r.NextDouble() * 15f; // 立ち上がり角
-                Vector3 cur = new Vector3(0, 0.05f, 0); float pitch = p0;
-                for (int sgm = 0; sgm < 4; sgm++)
-                {
-                    float segLen = len / 4f;
-                    var dir = Quaternion.Euler(0, a, 0) * (Quaternion.Euler(-pitch, 0, 0) * Vector3.forward);
-                    Vector3 mid = cur + dir * segLen * 0.5f;
-                    float w = wid * (sgm == 0 ? 0.5f : sgm == 1 ? 1f : sgm == 2 ? 0.85f : 0.4f);
-                    m.Box(mid, new Vector3(w, 0.012f, segLen * 0.5f), a, -pitch);
-                    cur += dir * segLen; pitch -= 28f;
-                }
+                float a = (k * 40f + (float)r.NextDouble() * 15f) * Mathf.Deg2Rad; float len = 1.0f + (float)r.NextDouble() * 0.6f, wid = len * (0.5f + (float)r.NextDouble() * 0.12f);
+                float lift = 0.9f - (float)r.NextDouble() * 0.35f;
+                Vector3 d = new Vector3(Mathf.Cos(a), lift, Mathf.Sin(a)).normalized;
+                m.LeafCard(new Vector3(Mathf.Cos(a) * 0.05f, 0.04f, Mathf.Sin(a) * 0.05f), d, len, wid, len * 0.65f, 6);
             }
             return m;
         });
         var root = Root(parent, "BroadLeaf", new Vector3(pos.x, Ground(pos.x, pos.z), pos.z), size, yaw);
-        BuildLakesideScene.MeshObject(root, "Mesh", mesh, LitMat("BroadLeafMat", null, new Color(0.30f, 0.62f, 0.26f)), true, true);
+        BuildLakesideScene.MeshObject(root, "Mesh", mesh, SmoothMesh.Leaf("BroadLeafTex", "Assets/Art/Env/leaf_broad.png", new Color(1.15f, 1.3f, 1.05f)), true, true);
     }
 
     public static void MossRock(Transform parent, Vector3 pos, float size, float yaw)
@@ -504,8 +520,8 @@ public static class ProceduralWorld
         var rock = Cached("MossRockBase", () => { var m = new M(); m.Frustum(Vector3.zero, new Vector3(0, 0.3f, 0), 0.62f, 0.5f, 7, 0.2f); return m; });
         var moss = Cached("MossRockTop", () => { var m = new M(); m.Frustum(new Vector3(0, 0.3f, 0), new Vector3(0, 0.38f, 0), 0.5f, 0.34f, 7, 0.2f); return m; });
         var root = Root(parent, "MossRock", new Vector3(pos.x, Ground(pos.x, pos.z) + 0.02f, pos.z), size, yaw);
-        BuildLakesideScene.MeshObject(root, "Rock", rock, LitMat("MossRockMat", null, new Color(0.42f, 0.38f, 0.32f)), true, true);
-        BuildLakesideScene.MeshObject(root, "Moss", moss, LitMat("MossTopMat", null, new Color(0.32f, 0.52f, 0.20f)), true, true);
+        BuildLakesideScene.MeshObject(root, "Rock", rock, GrimeMat("MossRockStone", "Assets/ThirdParty/Rock/rock_09_diff_1k.jpg", new Color(1.5f, 1.45f, 1.35f), 0.5f, 1f, 0f, 3f), true, true);
+        BuildLakesideScene.MeshObject(root, "Moss", moss, GrimeMat("MossRockTop", "Assets/ThirdParty/Altar/Moss_Diffuse.jpg", new Color(1.3f, 1.7f, 1.0f), 0f, 0f), true, true);
     }
 
     public static void Orchid(Transform parent, Vector3 pos, float size, float yaw, int pick)
@@ -540,7 +556,7 @@ public static class ProceduralWorld
         });
         var root = Root(parent, "Slab", new Vector3(pos.x, Ground(pos.x, pos.z) - 0.015f, pos.z), size, yaw);
         root.localScale = new Vector3(size * (1f + 0.25f * (v % 3)), size, size * (1.1f - 0.1f * (v % 2)));
-        BuildLakesideScene.MeshObject(root, "Slab", mesh, LitMat("SlabMat" + (v % 2), null, v % 2 == 0 ? new Color(0.30f, 0.33f, 0.30f) : new Color(0.25f, 0.30f, 0.24f)), false, true);
+        BuildLakesideScene.MeshObject(root, "Slab", mesh, GrimeMat("SlabStone" + (v % 2), "Assets/ThirdParty/Rock/rock_07_diff_1k.jpg", v % 2 == 0 ? new Color(1.25f, 1.2f, 1.2f) : new Color(1.05f, 1.1f, 1.0f), 0.5f, StoneMoss, 0f, 1.5f), false, true);
     }
 
 
@@ -822,7 +838,7 @@ public static class ProceduralWorld
         var stone = Cached("GateStone", () =>
         {
             var m = new M();
-            foreach (float x in new[] { -1.5f, 1.5f })
+            foreach (float x in new[] { -3.0f, 3.0f })
             {
                 m.Box(new Vector3(x, 0.2f, 0), new Vector3(1.05f, 0.2f, 1.05f));           // 基壇
                 m.Box(new Vector3(x, 0.55f, 0), new Vector3(0.92f, 0.15f, 0.92f));
@@ -831,37 +847,37 @@ public static class ProceduralWorld
                 m.Box(new Vector3(x, 5.1f, 0), new Vector3(1.0f, 0.2f, 1.0f));              // 柱頭
                 m.Box(new Vector3(x, 5.4f, 0), new Vector3(0.85f, 0.1f, 0.85f));
             }
-            m.Box(new Vector3(0, 5.95f, 0), new Vector3(2.7f, 0.42f, 0.9f));                  // 楣（二段）
-            m.Box(new Vector3(0, 6.6f, 0), new Vector3(3.1f, 0.26f, 1.0f));
-            m.Box(new Vector3(0, 7.0f, 0), new Vector3(2.3f, 0.2f, 0.75f));                    // 冠
-            foreach (float x in new[] { -3.0f, 3.0f }) m.Box(new Vector3(x, 6.95f, 0), new Vector3(0.28f, 0.28f, 0.28f)); // 隅飾り
-            m.Box(new Vector3(0, 5.15f, 0), new Vector3(1.5f, 0.18f, 0.8f));                  // 通路の天井石
-            foreach (float x in new[] { -3.9f, 3.9f })                                         // 袖壁（厚い石積み）
+            m.Box(new Vector3(0, 5.95f, 0), new Vector3(4.2f, 0.42f, 0.9f));                  // 楣（二段）
+            m.Box(new Vector3(0, 6.6f, 0), new Vector3(4.6f, 0.26f, 1.0f));
+            m.Box(new Vector3(0, 7.0f, 0), new Vector3(3.8f, 0.2f, 0.75f));                    // 冠
+            foreach (float x in new[] { -4.5f, 4.5f }) m.Box(new Vector3(x, 6.95f, 0), new Vector3(0.28f, 0.28f, 0.28f)); // 隅飾り
+            m.Box(new Vector3(0, 5.15f, 0), new Vector3(3.0f, 0.18f, 0.8f));                  // 通路の天井石
+            foreach (float x in new[] { -5.4f, 5.4f })                                         // 袖壁（厚い石積み）
             {
                 m.Box(new Vector3(x, 1.5f, 0), new Vector3(1.4f, 1.5f, 0.85f));
                 m.Box(new Vector3(x, 3.05f, 0), new Vector3(1.55f, 0.12f, 1.0f));
-                m.Box(new Vector3(x * 1.37f, 1.1f, 0), new Vector3(0.45f, 1.1f, 1.05f));        // 控え壁
-                m.Box(new Vector3(x * 0.85f, 0.35f, -0.85f), new Vector3(0.9f, 0.35f, 0.3f));   // 根元の石段
+                m.Box(new Vector3(x + Mathf.Sign(x) * 1.45f, 1.1f, 0), new Vector3(0.45f, 1.1f, 1.05f));        // 控え壁
+                m.Box(new Vector3(x * 0.9f, 0.35f, -0.85f), new Vector3(0.9f, 0.35f, 0.3f));   // 根元の石段
             }
-            m.Box(new Vector3(0, 0.12f, -1.5f), new Vector3(2.6f, 0.12f, 0.45f)); m.Box(new Vector3(0, 0.3f, -1.15f), new Vector3(2.35f, 0.1f, 0.4f)); // 門前の石段
-            foreach (float x in new[] { -2.7f, 2.7f }) { m.Box(new Vector3(x, 0.15f, -1.5f), new Vector3(0.28f, 0.15f, 0.28f)); m.Frustum(new Vector3(x, 0.3f, -1.5f), new Vector3(x, 1.3f, -1.5f), 0.12f, 0.1f, 6); m.Box(new Vector3(x, 1.5f, -1.5f), new Vector3(0.24f, 0.2f, 0.24f)); m.Frustum(new Vector3(x, 1.7f, -1.5f), new Vector3(x, 2.0f, -1.5f), 0.3f, 0.04f, 4, Mathf.PI / 4f); } // 石灯籠
+            m.Box(new Vector3(0, 0.12f, -1.5f), new Vector3(4.2f, 0.12f, 0.45f)); m.Box(new Vector3(0, 0.3f, -1.15f), new Vector3(3.9f, 0.1f, 0.4f)); // 門前の石段
+            foreach (float x in new[] { -4.2f, 4.2f }) { m.Box(new Vector3(x, 0.15f, -1.5f), new Vector3(0.28f, 0.15f, 0.28f)); m.Frustum(new Vector3(x, 0.3f, -1.5f), new Vector3(x, 1.3f, -1.5f), 0.12f, 0.1f, 6); m.Box(new Vector3(x, 1.5f, -1.5f), new Vector3(0.24f, 0.2f, 0.24f)); m.Frustum(new Vector3(x, 1.7f, -1.5f), new Vector3(x, 2.0f, -1.5f), 0.3f, 0.04f, 4, Mathf.PI / 4f); } // 石灯籠
             return m;
         });
         var gold = Cached("GateGold", () =>
         {
             var m = new M();
-            foreach (float x in new[] { -1.5f, 1.5f }) m.Frustum(new Vector3(x, 2.05f, 0), new Vector3(x, 2.25f, 0), 0.72f, 0.72f, 8, Mathf.PI / 8f);
-            m.Box(new Vector3(0, 6.3f, -0.92f), new Vector3(2.7f, 0.04f, 0.03f)); m.Box(new Vector3(0, 6.88f, -1.02f), new Vector3(3.1f, 0.04f, 0.03f)); m.Box(new Vector3(0, 5.55f, -0.9f), new Vector3(2.65f, 0.05f, 0.03f));
+            foreach (float x in new[] { -3.0f, 3.0f }) m.Frustum(new Vector3(x, 2.05f, 0), new Vector3(x, 2.25f, 0), 0.72f, 0.72f, 8, Mathf.PI / 8f);
+            m.Box(new Vector3(0, 6.3f, -0.92f), new Vector3(4.2f, 0.04f, 0.03f)); m.Box(new Vector3(0, 6.88f, -1.02f), new Vector3(4.6f, 0.04f, 0.03f)); m.Box(new Vector3(0, 5.55f, -0.9f), new Vector3(4.15f, 0.05f, 0.03f));
             return m;
         });
         var orb = Cached("GateOrb", () =>
         {
             var m = new M();
             m.Frustum(new Vector3(0, 7.25f, 0), new Vector3(0, 7.55f, 0), 0.08f, 0.28f, 8); m.Frustum(new Vector3(0, 7.55f, 0), new Vector3(0, 7.9f, 0), 0.28f, 0.03f, 8);
-            foreach (float x in new[] { -2.7f, 2.7f }) m.Box(new Vector3(x, 1.5f, -1.5f), new Vector3(0.1f, 0.12f, 0.1f));
+            foreach (float x in new[] { -4.2f, 4.2f }) m.Box(new Vector3(x, 1.5f, -1.5f), new Vector3(0.1f, 0.12f, 0.1f));
             return m;
         });
-        var dark = Cached("GateDark", () => { var m = new M(); m.Box(new Vector3(0, 2.5f, 0.05f), new Vector3(0.92f, 2.5f, 0.05f)); return m; });
+        var dark = Cached("GateDark", () => { var m = new M(); m.Box(new Vector3(0, 2.5f, 0.05f), new Vector3(2.4f, 2.5f, 0.05f)); return m; });
         var root = Root(parent, "StoneGate", new Vector3(pos.x, Ground(pos.x, pos.z), pos.z), size, yaw);
         BuildLakesideScene.MeshObject(root, "Stone", stone, GrimeMat("GateStoneMat", "Assets/ThirdParty/Altar/Trim_Sheet_Diffuse.jpg", new Color(1.5f, 1.5f, 1.45f), 1.15f, 0.35f, 0f), true, true);
         BuildLakesideScene.MeshObject(root, "Gold", gold, EmissiveMat("GateGoldMat", new Color(0.78f, 0.58f, 0.18f), new Color(0.35f, 0.22f, 0.04f)), true, true);
@@ -869,7 +885,7 @@ public static class ProceduralWorld
         BuildLakesideScene.MeshObject(root, "Dark", dark, LitMat("GateDarkMat", null, new Color(0.01f, 0.01f, 0.03f)), false, false);
         var lg = new GameObject("OrbLight"); lg.transform.SetParent(root, false); lg.transform.localPosition = new Vector3(0, 7.8f, -0.4f);
         var l = lg.AddComponent<Light>(); l.type = LightType.Point; l.color = new Color(0.2f, 1f, 0.78f); l.intensity = 6f; l.range = 8f; l.shadows = LightShadows.None;
-        foreach (float x in new[] { -2.7f, 2.7f })
+        foreach (float x in new[] { -4.2f, 4.2f })
         {
             var f = new GameObject("LanternLight"); f.transform.SetParent(root, false); f.transform.localPosition = new Vector3(x, 1.5f, -1.8f);
             var fl = f.AddComponent<Light>(); fl.type = LightType.Point; fl.color = new Color(1f, 0.65f, 0.3f); fl.intensity = 4f; fl.range = 5f; fl.shadows = LightShadows.None;
@@ -877,14 +893,19 @@ public static class ProceduralWorld
         if (obstacle)
         {
             var q = Quaternion.Euler(0, yaw, 0);
-            foreach (float x in new[] { -1.5f, 1.5f }) BuildLakesideScene.Obstacle(parent, pos + q * new Vector3(x * size, 0, 0), 0.62f * size);
-            foreach (float x in new[] { -2.7f, -3.5f, -4.3f, -5.1f, -5.8f, 2.7f, 3.5f, 4.3f, 5.1f, 5.8f }) BuildLakesideScene.Obstacle(parent, pos + q * new Vector3(x * size, 0, 0), 0.62f * size);
-            foreach (float x in new[] { -2.7f, 2.7f }) BuildLakesideScene.Obstacle(parent, pos + q * new Vector3(x * size, 0, -1.5f * size), 0.3f * size);
+            foreach (float x in new[] { -3.0f, 3.0f }) BuildLakesideScene.Obstacle(parent, pos + q * new Vector3(x * size, 0, 0), 0.62f * size);
+            foreach (float x in new[] { -4.0f, -4.7f, -5.4f, -6.1f, -6.8f, -7.4f, 4.0f, 4.7f, 5.4f, 6.1f, 6.8f, 7.4f }) BuildLakesideScene.Obstacle(parent, pos + q * new Vector3(x * size, 0, 0), 0.62f * size);
+            foreach (float x in new[] { -4.2f, 4.2f }) BuildLakesideScene.Obstacle(parent, pos + q * new Vector3(x * size, 0, -1.5f * size), 0.3f * size);
+            // 門前の石段は坂として登れる
+        }
+        {
+            var rg = new GameObject("GateRamp"); rg.transform.SetParent(parent, true); rg.transform.position = pos; rg.transform.rotation = Quaternion.Euler(0, yaw, 0);
+            var rz = rg.AddComponent<RampZone>(); rz.halfW = 3.9f * size; rz.z0 = -1.95f * size; rz.z1 = -0.75f * size; rz.h0 = 0f; rz.h1 = 0.4f * size;
         }
         // 入口（歩いて入ると大迷宮へ）：門の下の通路に置く Trigger
         var trg = new GameObject("LabEntrance"); trg.transform.SetParent(parent, true);
         trg.transform.position = pos + Quaternion.Euler(0, yaw, 0) * new Vector3(0, 3.0f, -0.7f * size); trg.transform.rotation = Quaternion.Euler(0, yaw, 0);
-        var box = trg.AddComponent<BoxCollider>(); box.isTrigger = true; box.size = new Vector3(2.2f * size, 7.0f, 2.0f * size);
+        var box = trg.AddComponent<BoxCollider>(); box.isTrigger = true; box.size = new Vector3(4.4f * size, 7.0f, 2.0f * size);
         var exit = trg.AddComponent<RegionExit>();
         BuildLakesideScene.Set(exit, "scene", p => p.stringValue = "Labyrinth");
         BuildLakesideScene.Set(exit, "spawn", p => p.vector2Value = Vector2.zero);
