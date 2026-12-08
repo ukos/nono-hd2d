@@ -719,6 +719,14 @@ public static class BuildLakesideScene
         hint.anchorMin = hint.anchorMax = new Vector2(0.5f, 0.258f);
         hint.pivot = new Vector2(0.5f, 1f);
         hint.sizeDelta = new Vector2(500f, 40f);
+        // 公開日時（version.json から読む）。「tap or press any key」の下
+        var stamp = Label(logo, "", 18, Vector2.zero);
+        stamp.anchorMin = stamp.anchorMax = new Vector2(0.5f, 0.258f);
+        stamp.pivot = new Vector2(0.5f, 1f);
+        stamp.sizeDelta = new Vector2(500f, 34f);
+        stamp.anchoredPosition = new Vector2(0f, -46f);
+        stamp.GetComponent<UnityEngine.UI.Text>().color = new Color(0.82f, 0.78f, 0.7f, 0.85f);
+        stamp.gameObject.AddComponent<PublishStamp>();
     }
 
     internal static RectTransform UIImage(Transform parent, string name, Sprite sprite, Color color, Vector2 size)
