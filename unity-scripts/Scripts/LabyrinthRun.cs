@@ -37,7 +37,7 @@ public class LabyrinthRun : MonoBehaviour
         Show(LabyrinthState.floor == 1 ? $"大迷宮に入った。今回の最奥は地下{LabyrinthState.deepest}階…" :
             $"地下{LabyrinthState.floor}階（{LabyrinthGen.BandName(d.band)}）" + (LabyrinthState.floor == LabyrinthState.deepest ? "　ここが最奥だ" : ""));
         MarkVisited();
-        if (creaturePrefab != null) new GameObject("Minotaur").AddComponent<ModelCreature>().InitLab(d, T, creaturePrefab, creatureMats, creatureIdle, creatureMove, 4.5f); // 迷路をうろつくミノタウロス
+        if (creaturePrefab != null) new GameObject("LabGolem").AddComponent<ModelCreature>().InitLab(d, T, creaturePrefab, creatureMats, creatureIdle, creatureMove, 4.5f); // 迷路をうろつくミノタウロス
         else if (golemMat != null) new GameObject("StoneGolem").AddComponent<Golem>().InitLab(golemMat, golemAccent, golemGlow, d, T);
     }
 

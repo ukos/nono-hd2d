@@ -133,6 +133,7 @@ public static class ProceduralRuins
 
     // ---- 取り込んだ外部モデル（Altar Ruins のトリムシート、ヤシ）----
     static Material altarMat, mossMat, palmMat;
+    public static Material AltarMat(bool moss) => Altar(moss);
     static Material Altar(bool moss)
     {
         if (moss ? mossMat : altarMat) return moss ? mossMat : altarMat;

@@ -10,6 +10,8 @@ Shader "NONO/Grime"
         _Moss ("Moss", Range(0, 1)) = 0.3
         _Rust ("Rust", Range(0, 1)) = 0
         _MossH ("Moss height", Float) = 1.5
+        _DetailTex ("Detail", 2D) = "gray" {}
+        _DetailAmt ("Detail amount", Range(0, 1)) = 0
     }
     SubShader
     {
@@ -23,8 +25,9 @@ Shader "NONO/Grime"
             #pragma fragment frag
             #include "Meadow.hlsl"
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
+            TEXTURE2D(_DetailTex); SAMPLER(sampler_DetailTex);
             CBUFFER_START(UnityPerMaterial)
-                float4 _Tint; float _Dirt; float _Moss; float _Rust; float _MossH;
+                float4 _Tint; float _Dirt; float _Moss; float _Rust; float _MossH; float _DetailAmt;
             CBUFFER_END
             float h21(float2 p) { p = frac(p * float2(123.34, 456.21)); p += dot(p, p + 45.32); return frac(p.x * p.y); }
             float vn(float2 p) { float2 i = floor(p), f = frac(p); f = f * f * (3.0 - 2.0 * f);
@@ -48,6 +51,8 @@ Shader "NONO/Grime"
                 // 回転する歯車でも汚れが回らないよう、ワールド座標ではなくオブジェクト座標を使う
                 float3 q = IN.posOS * 2.3;
                 float2 g = abs(n.y) > 0.7 ? q.xz : float2(q.x + q.z, q.y);
+                half3 det = SAMPLE_TEXTURE2D(_DetailTex, sampler_DetailTex, g * 0.45).rgb; // 石の細かい模様（色は元のまま、明暗だけ重ねる）
+                albedo *= lerp(1.0, saturate(dot(det, half3(0.33, 0.33, 0.33)) * 1.9), _DetailAmt);
                 float blot = vn(g * 0.9) * 0.6 + vn(g * 2.9 + 11.0) * 0.4;
                 float streak = vn(float2(g.x * 6.0, g.y * 0.5 + 3.0));
                 float lowK = saturate(1.0 - IN.positionWS.y / 0.8);

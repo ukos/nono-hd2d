@@ -59,19 +59,8 @@ public static class BuildLabyrinthScene
         BuildLakesideScene.Set(run, "flameMat", p => p.objectReferenceValue = flame);
         BuildLakesideScene.Set(run, "darkMat", p => p.objectReferenceValue = dark);
         BuildLakesideScene.Set(run, "metalMat", p => p.objectReferenceValue = metal);
-        const string MN = "Assets/ThirdParty/Creatures/minotaur1/";
-        var mPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(MN + "Base mesh/minotaur1.fbx");
-        if (mPrefab != null)
-        {
-            var mBody = BuildLakesideScene.Lit("Creature_lab", BuildLakesideScene.Tex(MN + "Textures/t_minotaur1_AlbedoTransparency.png", true, FilterMode.Bilinear), Color.white);
-            mBody.SetFloat("_Cull", 0f); mBody.SetFloat("_Smoothness", 0.15f);
-            mBody.SetTexture("_BumpMap", BuildLakesideScene.LinearTex(MN + "Textures/t_minotaur1_Normal.png")); mBody.EnableKeyword("_NORMALMAP"); EditorUtility.SetDirty(mBody);
-            var mAxe = BuildLakesideScene.Lit("Creature_lab_axe", BuildLakesideScene.Tex(MN + "Textures/t_minotaur1_axe_AlbedoTransparency.png", true, FilterMode.Bilinear), Color.white);
-            BuildLakesideScene.Set(run, "creaturePrefab", p => p.objectReferenceValue = mPrefab);
-            BuildLakesideScene.Set(run, "creatureMats", p => { p.arraySize = 2; p.GetArrayElementAtIndex(0).objectReferenceValue = mBody; p.GetArrayElementAtIndex(1).objectReferenceValue = mAxe; });
-            BuildLakesideScene.Set(run, "creatureIdle", p => p.objectReferenceValue = BuildRegionScene.ClipOf(MN + "Animations/minotaur1@idle.fbx"));
-            BuildLakesideScene.Set(run, "creatureMove", p => p.objectReferenceValue = BuildRegionScene.ClipOf(MN + "Animations/minotaur1@walk_forward.fbx"));
-        }
+        // 迷宮をうろつくのは、くすんだ金色の柱のゴーレム（設計図 A・金）。ミノタウロスは廃止
+        { var gPrefab = PartGolem.Build('A', "gold"); BuildLakesideScene.Set(run, "creaturePrefab", p => p.objectReferenceValue = gPrefab); }
         BuildLakesideScene.Set(run, "golemMat", p => p.objectReferenceValue = gMain);
         BuildLakesideScene.Set(run, "golemAccent", p => p.objectReferenceValue = gMoss);
         BuildLakesideScene.Set(run, "golemGlow", p => p.objectReferenceValue = gGlow);

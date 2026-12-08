@@ -90,6 +90,7 @@ public class RegionDef
     public bool poolLava;                    // 池を溶岩にする
     public bool poolIce;                     // 池を凍った湖にする
     public Vector3 pool;                     // 毒の池（x, z, 半径。半径0でなし）
+    public Vector3[] grassPatches;           // 草むら（x, z, 半径）。はじまりの野と同じ草を、池ぐらいの広さで生やす
 }
 
 public static class RegionDefs
@@ -223,10 +224,10 @@ public static class RegionDefs
     {
         id = "shumatsu", label = "終末の大地", scene = "Shumatsu", golem = "beast", centerX = 255f,
         minX = -16.6f, maxX = 17.6f, minZ = -8.0f, maxZ = 3.4f,
-        fog = Hex(0x3a1c26), fogNear = 10f, fogFar = 38f,
+        fog = Hex(0x3a1c26), fogNear = 14f, fogFar = 50f,
         sunColor = Hex(0xff8050), sunIntensity = 1.35f,
-        ambientSky = Hex(0x7a4a58), ambientEquator = Hex(0x5a3a48), ambientGround = Hex(0x3a2630),
-        background = Hex(0x2a1418), exposure = 0.35f, rolling = true, relief = 2.0f,
+        ambientSky = Hex(0x9a6270), ambientEquator = Hex(0x7a5260), ambientGround = Hex(0x503a44),
+        background = Hex(0x2a1418), exposure = 0.68f, rolling = true, relief = 2.0f,
         groundDiffuse = "Wasteland/dry_ground_rocks_diff_1k.jpg", groundNormal = "Wasteland/dry_ground_rocks_nor_gl_1k.jpg",
         groundTint = new Color(0.46f, 0.37f, 0.36f), pathTint = new Color(0.80f, 0.70f, 0.66f), sparkle = 0f,
         backdrop = "backdrop_shumatsu.jpg", mist = new Color(0.34f, 0.12f, 0.14f, 1f), mistCount = 14, motes = 60, moteColor = new Color(1f, 0.55f, 0.35f),
@@ -256,14 +257,14 @@ public static class RegionDefs
         },
         props =
         {
-            new RegionProp { kind = "pk:Castle/Castle|wg", pos = new Vector2(0f, 11f), size = 17f, yaw = 0f },
-            new RegionProp { kind = "pk:Castle/Tower B|g", pos = new Vector2(-11f, 9.5f), size = 9f, yaw = 10f },
-            new RegionProp { kind = "pk:Castle/Tower A|g", pos = new Vector2(12.5f, 9f), size = 11f, yaw = -10f },
-            new RegionProp { kind = "pk:Castle/Tower A|g", pos = new Vector2(-17f, 8f), size = 10f, yaw = 0f },
-            new RegionProp { kind = "pk:Castle/Wall|wg", pos = new Vector2(-6f, 8.2f), size = 7f, yaw = 0f },
-            new RegionProp { kind = "pk:Castle/Wall|wg", pos = new Vector2(6.5f, 8.2f), size = 7f, yaw = 0f },
-            new RegionProp { kind = "pk:Castle/Wall|wg", pos = new Vector2(-14f, 8.6f), size = 7f, yaw = 5f },
-            new RegionProp { kind = "pk:Castle/Wall|wg", pos = new Vector2(15f, 8.6f), size = 7f, yaw = -5f },
+            new RegionProp { kind = "pk:Castle/Castle|wgb", pos = new Vector2(0f, 11f), size = 17f, yaw = 0f },
+            new RegionProp { kind = "pk:Castle/Tower B|gb", pos = new Vector2(-11f, 9.5f), size = 9f, yaw = 10f },
+            new RegionProp { kind = "pk:Castle/Tower A|gb", pos = new Vector2(12.5f, 9f), size = 11f, yaw = -10f },
+            new RegionProp { kind = "pk:Castle/Tower A|gb", pos = new Vector2(-17f, 8f), size = 10f, yaw = 0f },
+            new RegionProp { kind = "pk:Castle/Wall|wgb", pos = new Vector2(-6f, 8.2f), size = 7f, yaw = 0f },
+            new RegionProp { kind = "pk:Castle/Wall|wgb", pos = new Vector2(6.5f, 8.2f), size = 7f, yaw = 0f },
+            new RegionProp { kind = "pk:Castle/Wall|wgb", pos = new Vector2(-14f, 8.6f), size = 7f, yaw = 5f },
+            new RegionProp { kind = "pk:Castle/Wall|wgb", pos = new Vector2(15f, 8.6f), size = 7f, yaw = -5f },
             new RegionProp { kind = "arch", pos = new Vector2(-7.5f, 2.2f), size = 1.0f, yaw = 8f },
             new RegionProp { kind = "arch", pos = new Vector2(8.6f, -2.2f), size = 0.9f, yaw = 200f },
             new RegionProp { kind = "pillar", pos = new Vector2(4.4f, 2.6f), size = 1.4f, yaw = 30f, obstacle = 0.9f },
@@ -295,11 +296,11 @@ public static class RegionDefs
         npcs = { new RegionNpc { name = "Nibulus", sheet = "nibulus_sheet.png", height = 0.95f, pos = new Vector2(5.4f, 1.0f) } },
         scatter =
         {
-            new RegionScatter { kind = "pk:RocksStylized/SM_Rocks_01|wgo", count = 8, seed = 1901, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 2.4f, offMax = 7.4f, size = new Vector2(1.3f, 2.8f) },
-            new RegionScatter { kind = "pk:RocksStylized/SM_Rocks_04|wgo", count = 8, seed = 1903, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 2.4f, offMax = 7.4f, size = new Vector2(1.3f, 2.8f) },
-            new RegionScatter { kind = "pk:RocksStylized/SM_Rocks_07|wgo", count = 8, seed = 1905, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 2.4f, offMax = 7.4f, size = new Vector2(1.3f, 2.8f) },
-            new RegionScatter { kind = "pk:RocksStylized/SM_Rocks_10|wgo", count = 6, seed = 1907, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 2.4f, offMax = 7.4f, size = new Vector2(1.3f, 2.8f) },
-            new RegionScatter { kind = "pk:RocksStylized/SM_Rocks_03|wgo", count = 10, seed = 1909, xRange = new Vector2(-30f, 32f), zCenter = 6.0f, offMin = 0f, offMax = 5.0f, size = new Vector2(1.3f, 2.8f) },
+            new RegionScatter { kind = "pk:RocksStylized/SM_Rocks_01|wgod", count = 8, seed = 1901, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 2.4f, offMax = 7.4f, size = new Vector2(1.3f, 2.8f) },
+            new RegionScatter { kind = "pk:RocksStylized/SM_Rocks_04|wgod", count = 8, seed = 1903, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 2.4f, offMax = 7.4f, size = new Vector2(1.3f, 2.8f) },
+            new RegionScatter { kind = "pk:RocksStylized/SM_Rocks_07|wgod", count = 8, seed = 1905, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 2.4f, offMax = 7.4f, size = new Vector2(1.3f, 2.8f) },
+            new RegionScatter { kind = "pk:RocksStylized/SM_Rocks_10|wgod", count = 6, seed = 1907, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 2.4f, offMax = 7.4f, size = new Vector2(1.3f, 2.8f) },
+            new RegionScatter { kind = "pk:RocksStylized/SM_Rocks_03|wgod", count = 10, seed = 1909, xRange = new Vector2(-30f, 32f), zCenter = 6.0f, offMin = 0f, offMax = 5.0f, size = new Vector2(1.3f, 2.8f) },
         },
     };
 
@@ -308,7 +309,7 @@ public static class RegionDefs
     {
         id = "reihou", label = "天嶺の霊峰", scene = "Reihou", golem = "dragon", centerX = 510f,
         minX = -16.6f, maxX = 17.6f, minZ = -8.0f, maxZ = 3.4f,
-        fog = Hex(0xbccbe8), fogNear = 12f, fogFar = 44f,
+        fog = Hex(0xbccbe8), fogNear = 34f, fogFar = 110f,
         sunColor = Hex(0xffe0bc), sunIntensity = 1.7f,
         ambientSky = Hex(0xa8c0f0), ambientEquator = Hex(0x90a8d0), ambientGround = Hex(0x607050),
         background = Hex(0xa4c0ee), exposure = 0.55f, rolling = true, relief = 1.4f,
@@ -326,10 +327,10 @@ public static class RegionDefs
         npcs = { new RegionNpc { name = "Kogane", sheet = "kogane_sheet.png", height = 1.06f, pos = new Vector2(-6.4f, 1.5f) } },
         scatter =
         {
-            new RegionScatter { kind = "pk:Mountain/rock_set_01|wgo", count = 8, seed = 1701, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 2.4f, offMax = 7.4f, size = new Vector2(1.6f, 3.2f) },
-            new RegionScatter { kind = "pk:Mountain/rock_set_02|wgo", count = 8, seed = 1703, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 2.4f, offMax = 7.4f, size = new Vector2(1.6f, 3.0f) },
-            new RegionScatter { kind = "pk:Mountain/rock_set_03|wgo", count = 6, seed = 1705, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 2.4f, offMax = 7.4f, size = new Vector2(2.0f, 3.6f) },
-            new RegionScatter { kind = "pk:Mountain/rock_set_04|wgo", count = 8, seed = 1707, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 2.4f, offMax = 7.4f, size = new Vector2(1.5f, 2.8f) },
+            new RegionScatter { kind = "pk:Mountain/rock_set_01|wgo", count = 5, seed = 1701, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 3.4f, offMax = 7.4f, size = new Vector2(0.80f, 1.60f) },
+            new RegionScatter { kind = "pk:Mountain/rock_set_02|wgo", count = 5, seed = 1703, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 3.4f, offMax = 7.4f, size = new Vector2(0.80f, 1.50f) },
+            new RegionScatter { kind = "pk:Mountain/rock_set_03|wgo", count = 5, seed = 1705, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 3.4f, offMax = 7.4f, size = new Vector2(1.00f, 1.80f) },
+            new RegionScatter { kind = "pk:Mountain/rock_set_04|wgo", count = 5, seed = 1707, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 3.4f, offMax = 7.4f, size = new Vector2(0.75f, 1.40f) },
             new RegionScatter { kind = "pk:Mountain/tree_01|o", count = 8, seed = 1709, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 3.5f, offMax = 7.6f, size = new Vector2(4.5f, 6.5f), side = 1 },
             new RegionScatter { kind = "pk:Mountain/rock_set_02|wgs", count = 20, seed = 1711, xRange = new Vector2(-34f, 36f), zCenter = 8.5f, offMin = 0f, offMax = 4.5f, size = new Vector2(4f, 9f), side = 1 },
             new RegionScatter { kind = "reed", count = 220, seed = 127, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 1.7f, offMax = 7.6f, size = new Vector2(0.9f, 1.4f) },
@@ -340,22 +341,21 @@ public static class RegionDefs
         props =
         {
             new RegionProp { kind = "oak", pos = new Vector2(10f, 3.0f), size = 6.2f, yaw = 40f, obstacle = 0.45f },
-            new RegionProp { kind = "pk:Mountain/mountain_terrain_01|w", pos = new Vector2(-32f, 44f), size = 72f, yaw = 10f },
-            new RegionProp { kind = "pk:Mountain/mountain_terrain_01|w", pos = new Vector2(6f, 52f), size = 92f, yaw = 200f },
-            new RegionProp { kind = "pk:Mountain/mountain_terrain_01|w", pos = new Vector2(42f, 46f), size = 76f, yaw = 90f },
-            new RegionProp { kind = "pk:Mountain/mountain_terrain_01|w", pos = new Vector2(-4f, 36f), size = 44f, yaw = 150f },
-        },
-    };
+            new RegionProp { kind = "pk:Mountain/mountain_terrain_01|wk", pos = new Vector2(-32f, 44f), size = 72f, yaw = 10f },
+            new RegionProp { kind = "pk:Mountain/mountain_terrain_01|wk", pos = new Vector2(6f, 52f), size = 92f, yaw = 200f },
+            new RegionProp { kind = "pk:Mountain/mountain_terrain_01|wk", pos = new Vector2(42f, 46f), size = 76f, yaw = 90f },
+            new RegionProp { kind = "pk:Mountain/mountain_terrain_01|wk", pos = new Vector2(-4f, 36f), size = 44f, yaw = 150f },
+        },    };
 
     // 黄昏の地（lite の tasogare、centerX 765）。西＝大森林、東＝終末の大地、北＝群青の海。
     public static readonly RegionDef Tasogare = new RegionDef
     {
-        id = "tasogare", label = "黄昏の地", scene = "Tasogare", golem = "hand", centerX = 765f,
+        id = "tasogare", label = "黄昏の地", scene = "Tasogare", golem = "golemblack", centerX = 765f,
         minX = -16.6f, maxX = 17.6f, minZ = -8.0f, maxZ = 3.4f,
-        fog = Hex(0x4a3a58), fogNear = 10f, fogFar = 38f,
+        fog = Hex(0x4a3a58), fogNear = 14f, fogFar = 52f,
         sunColor = Hex(0xffc4a0), sunIntensity = 1.5f,
-        ambientSky = Hex(0x8a70b0), ambientEquator = Hex(0x6c5a88), ambientGround = Hex(0x40343c),
-        background = Hex(0x2c2126), exposure = 0.45f, rolling = true, relief = 2.4f,
+        ambientSky = Hex(0xa88ad0), ambientEquator = Hex(0x8a78a8), ambientGround = Hex(0x5a4a58),
+        background = Hex(0x2c2126), exposure = 0.66f, rolling = true, relief = 2.4f,
         groundDiffuse = "Cracked/mud_cracked_dry_03_diff_1k.jpg", groundNormal = "Cracked/mud_cracked_dry_03_nor_gl_1k.jpg",
         groundTint = new Color(0.60f, 0.54f, 0.56f), pathTint = new Color(0.72f, 0.66f, 0.74f), sparkle = 0f,
         backdrop = "backdrop_twilight.jpg", mist = new Color(0.30f, 0.18f, 0.22f, 1f), mistCount = 16, motes = 10, moteColor = new Color(1f, 0.7f, 0.5f),
@@ -371,12 +371,12 @@ public static class RegionDefs
         npcs = { new RegionNpc { name = "Iwao", sheet = "iwao_sheet.png", height = 1.3f, pos = new Vector2(6f, 0.6f) } },
         scatter =
         {
-            new RegionScatter { kind = "pk:Inferno/RockMid_001|wgo", count = 6, seed = 2201, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 2.4f, offMax = 7.6f, size = new Vector2(1.6f, 3.0f) },
-            new RegionScatter { kind = "pk:Inferno/RockMid_003|wgo", count = 6, seed = 2203, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 2.4f, offMax = 7.6f, size = new Vector2(1.6f, 3.0f) },
-            new RegionScatter { kind = "pk:Inferno/RockSmall_002|wgo", count = 10, seed = 2205, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 1.6f, offMax = 7.6f, size = new Vector2(0.8f, 1.6f) },
-            new RegionScatter { kind = "pk:Inferno/Stone_001|wg", count = 14, seed = 2207, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 1.4f, offMax = 7.4f, size = new Vector2(0.8f, 1.6f) },
-            new RegionScatter { kind = "pk:Inferno/Grass_003|ws", count = 40, seed = 2209, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 1.2f, offMax = 7.4f, size = new Vector2(0.6f, 1.0f) },
-            new RegionScatter { kind = "pk:Inferno/RockMid_002|wgs", count = 24, seed = 2211, xRange = new Vector2(-34f, 36f), zCenter = 8.5f, offMin = 0f, offMax = 4.5f, size = new Vector2(4f, 9f), side = 1 },
+            new RegionScatter { kind = "pk:Inferno/RockMid_001|wgob", count = 6, seed = 2201, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 2.4f, offMax = 7.6f, size = new Vector2(1.6f, 3.0f) },
+            new RegionScatter { kind = "pk:Inferno/RockMid_003|wgob", count = 6, seed = 2203, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 2.4f, offMax = 7.6f, size = new Vector2(1.6f, 3.0f) },
+            new RegionScatter { kind = "pk:Inferno/RockSmall_002|wgob", count = 10, seed = 2205, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 1.6f, offMax = 7.6f, size = new Vector2(0.8f, 1.6f) },
+            new RegionScatter { kind = "pk:Inferno/Stone_001|wgb", count = 14, seed = 2207, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 1.4f, offMax = 7.4f, size = new Vector2(0.8f, 1.6f) },
+            new RegionScatter { kind = "pk:Inferno/Grass_003|wgsb", count = 40, seed = 2209, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 1.2f, offMax = 7.4f, size = new Vector2(0.6f, 1.0f) },
+            new RegionScatter { kind = "pk:Inferno/RockMid_002|wgsb", count = 24, seed = 2211, xRange = new Vector2(-34f, 36f), zCenter = 8.5f, offMin = 0f, offMax = 4.5f, size = new Vector2(4f, 9f), side = 1 },
             new RegionScatter { kind = "deadTree", count = 12, seed = 231, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 3.6f, offMax = 7.6f, size = new Vector2(0.9f, 1.4f) },
             new RegionScatter { kind = "deadTree", count = 28, seed = 233, xRange = new Vector2(-30f, 32f), zCenter = 7.0f, offMin = 0f, offMax = 4.6f, size = new Vector2(1.3f, 2.1f), side = 1 },
             new RegionScatter { kind = "ruin:Rubble_3", count = 9, seed = 237, xRange = new Vector2(-16f, 17f), zCenter = -0.5f, offMin = 1.8f, offMax = 6.0f, size = new Vector2(0.9f, 1.6f) },
@@ -387,16 +387,16 @@ public static class RegionDefs
         },
         props =
         {
-            new RegionProp { kind = "pk:Inferno/Crag_001|w", pos = new Vector2(-14f, 10f), size = 16f, yaw = 30f },
-            new RegionProp { kind = "pk:Inferno/Crag_001|w", pos = new Vector2(16f, 11f), size = 14f, yaw = 200f },
-            new RegionProp { kind = "pk:Inferno/TowerBig_001|w", pos = new Vector2(-22f, 24f), size = 26f, yaw = 0f },
-            new RegionProp { kind = "pk:Inferno/RockBig_003|w", pos = new Vector2(3f, 26f), size = 40f, yaw = 60f },
-            new RegionProp { kind = "pk:Inferno/ColumnBigBroken_001|wo", pos = new Vector2(-10.5f, 1.2f), size = 3.4f, yaw = 20f, obstacle = 0.4f },
-            new RegionProp { kind = "pk:Inferno/ColumnBigBroken_002|wo", pos = new Vector2(13f, -2.5f), size = 2.4f, yaw = 0f },
-            new RegionProp { kind = "pk:Inferno/Brazier_002|wo", pos = new Vector2(-3.5f, -2.4f), size = 1.3f, yaw = 0f },
-            new RegionProp { kind = "pk:Inferno/Brazier_004|wo", pos = new Vector2(2.0f, -3.2f), size = 1.8f, yaw = 40f },
-            new RegionProp { kind = "pk:Inferno/Brazier_002|wo", pos = new Vector2(10.0f, -0.6f), size = 1.3f, yaw = 0f },
-            new RegionProp { kind = "pk:Inferno/WellSmall_001|wo", pos = new Vector2(-12.5f, -4.8f), size = 3.0f, yaw = 0f },
+            new RegionProp { kind = "pk:Inferno/Crag_001|wgb", pos = new Vector2(-14f, 10f), size = 16f, yaw = 30f },
+            new RegionProp { kind = "pk:Inferno/Crag_001|wgb", pos = new Vector2(16f, 11f), size = 14f, yaw = 200f },
+            new RegionProp { kind = "pk:Inferno/TowerBig_001|wgb", pos = new Vector2(-22f, 24f), size = 26f, yaw = 0f },
+            new RegionProp { kind = "pk:Inferno/RockBig_003|wgb", pos = new Vector2(3f, 26f), size = 40f, yaw = 60f },
+            new RegionProp { kind = "pk:Inferno/ColumnBigBroken_001|wgob", pos = new Vector2(-10.5f, 1.2f), size = 3.4f, yaw = 20f, obstacle = 0.4f },
+            new RegionProp { kind = "pk:Inferno/ColumnBigBroken_002|wgob", pos = new Vector2(13f, -2.5f), size = 2.4f, yaw = 0f },
+            new RegionProp { kind = "pk:Inferno/Brazier_002|wgob", pos = new Vector2(-3.5f, -2.4f), size = 1.3f, yaw = 0f },
+            new RegionProp { kind = "pk:Inferno/Brazier_004|wgob", pos = new Vector2(2.0f, -3.2f), size = 1.8f, yaw = 40f },
+            new RegionProp { kind = "pk:Inferno/Brazier_002|wgob", pos = new Vector2(10.0f, -0.6f), size = 1.3f, yaw = 0f },
+            new RegionProp { kind = "pk:Inferno/WellSmall_001|wgob", pos = new Vector2(-12.5f, -4.8f), size = 3.0f, yaw = 0f },
             // 大迷宮の入口（石の大門）。戻る位置は LabyrinthRun.GateFront と合わせる（門の手前）
             new RegionProp { kind = "labGate", pos = new Vector2(6.0f, 7.0f), size = 1.7f, yaw = 0f }, // 入口の幅は従来の約2倍（柱の間隔も2倍）
             // 左：崩れた石壁の連なり（壁は z 方向に長いので 90° 回して横に伸ばす）
@@ -558,7 +558,7 @@ public static class RegionDefs
     // 紅蓮の火山（行3・列0）。褐色の煙った空、溶岩の川と池、赤く光る岩。北＝白嶺の雪山。西は地図の端、東（霞の竹林）はまだ壁。
     public static readonly RegionDef Guren = new RegionDef
     {
-        id = "guren", label = "紅蓮の火山", scene = "Guren", golem = "lava", centerX = 425f,
+        id = "guren", label = "紅蓮の火山", scene = "Guren", golem = "golemlava", centerX = 425f,
         minX = -16.6f, maxX = 17.6f, minZ = -8.0f, maxZ = 3.4f,
         fog = Hex(0x80604e), fogNear = 11f, fogFar = 42f,
         sunColor = Hex(0xffa468), sunIntensity = 1.5f,
@@ -611,6 +611,7 @@ public static class RegionDefs
         backdrop = "backdrop_canyon.jpg", motes = 14, moteColor = new Color(1f, 0.88f, 0.62f), soft = 0.3f, footprint = "sand",
         spawn = new Vector3(0f, 0f, -6.2f),
         keepClear = { new Vector2(0f, 4.2f), new Vector2(0f, 1.6f), new Vector2(0f, -6.2f), new Vector2(-14.8f, -0.4f), new Vector2(15.9f, -0.4f) },
+        grassPatches = new[] { new Vector3(1.5f, -4.4f, 3.4f), new Vector3(-10.5f, -4.8f, 2.4f), new Vector3(-4.5f, 0.8f, 2.4f), new Vector3(8.5f, 1.3f, 2.4f), new Vector3(13.2f, -5.6f, 2.4f), new Vector3(-13.5f, 1.4f, 2.3f) },
         exits =
         {
             new RegionExitDef { edge = "south", at = -7.5f, toScene = "Jungle", spawn = new Vector2(0f, 4.2f), row = 0 },
@@ -619,8 +620,6 @@ public static class RegionDefs
         },
         props =
         {
-            new RegionProp { kind = "pk:Castle/Houses|wg", pos = new Vector2(-10f, -4.6f), size = 4.5f, yaw = 20f, obstacle = 0.4f },
-            new RegionProp { kind = "pk:Castle/Houses|wg", pos = new Vector2(9.5f, -5.0f), size = 4.2f, yaw = -25f, obstacle = 0.4f },
             new RegionProp { kind = "pk:Castle/Tower B|g", pos = new Vector2(-15f, -3.0f), size = 6f, yaw = 0f },
             new RegionProp { kind = "town", pos = new Vector2(11.6f, 3.2f), size = 1.2f, yaw = -8f },
             new RegionProp { kind = "rock", pos = new Vector2(-10.4f, 2.6f), size = 5.4f, yaw = 70f, obstacle = 2.0f },
@@ -639,9 +638,9 @@ public static class RegionDefs
     // 機械遺跡（行2・列2）。琥珀色の空、青銅の歯車と石の塔、石畳。北＝黄昏の地、西＝灼砂の砂漠、東＝大溪谷。南（妖怪の里）はまだ壁。
     public static readonly RegionDef Kikai = new RegionDef
     {
-        id = "kikai", label = "機械遺跡", scene = "Kikai", golem = "machine", centerX = 935f,
+        id = "kikai", label = "機械遺跡", scene = "Kikai", golem = "golemwhite", centerX = 935f,
         minX = -16.6f, maxX = 17.6f, minZ = -8.0f, maxZ = 3.4f,
-        fog = Hex(0xcaa478), fogNear = 13f, fogFar = 46f,
+        fog = Hex(0xcaa478), fogNear = 18f, fogFar = 60f,
         sunColor = Hex(0xffe0b4), sunIntensity = 1.4f,
         ambientSky = Hex(0xdcba90), ambientEquator = Hex(0xb08e6c), ambientGround = Hex(0x6a5440),
         background = Hex(0xe4c498), exposure = 0.55f, rolling = true, relief = 0f,

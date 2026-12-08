@@ -521,6 +521,7 @@ public static class ProceduralWorld
         var moss = Cached("MossRockTop", () => { var m = new M(); m.Frustum(new Vector3(0, 0.3f, 0), new Vector3(0, 0.38f, 0), 0.5f, 0.34f, 7, 0.2f); return m; });
         var root = Root(parent, "MossRock", new Vector3(pos.x, Ground(pos.x, pos.z) + 0.02f, pos.z), size, yaw);
         BuildLakesideScene.MeshObject(root, "Rock", rock, GrimeMat("MossRockStone", "Assets/ThirdParty/Rock/rock_09_diff_1k.jpg", new Color(1.5f, 1.45f, 1.35f), 0.5f, 1f, 0f, 3f), true, true);
+        { var rg = new GameObject("RockRamp"); rg.transform.SetParent(parent, true); rg.transform.position = new Vector3(pos.x, 0f, pos.z); rg.transform.rotation = Quaternion.Euler(0, yaw, 0); var rz = rg.AddComponent<RampZone>(); float hr = 0.46f * size; rz.halfW = hr; rz.z0 = -hr; rz.z1 = hr; rz.h0 = rz.h1 = 0.36f * size; } // 飛び石は上に乗って歩ける
         BuildLakesideScene.MeshObject(root, "Moss", moss, GrimeMat("MossRockTop", "Assets/ThirdParty/Altar/Moss_Diffuse.jpg", new Color(1.3f, 1.7f, 1.0f), 0f, 0f), true, true);
     }
 
@@ -573,6 +574,13 @@ public static class ProceduralWorld
         });
         var root = Root(parent, "Causeway", new Vector3(pos.x, Ground(pos.x, pos.z), pos.z), size, yaw);
         BuildLakesideScene.MeshObject(root, "Causeway", mesh, LitMat("CausewayMat", null, new Color(0.22f, 0.20f, 0.22f)), false, true);
+        // 渡り道の上を歩ける：上面の高さに合わせ、両端はなだらかな坂にする
+        {
+            float L = 4.2f * size, W = 1.15f * size, H = 0.32f * size, E = 0.9f * size;
+            var rg = new GameObject("CausewayRamp"); rg.transform.SetParent(parent, true); rg.transform.position = new Vector3(pos.x, 0f, pos.z); rg.transform.rotation = Quaternion.Euler(0f, yaw + 90f, 0f);
+            foreach (var (z0, z1, h0, h1) in new[] { (-L, L, H, H), (L, L + E, H, 0f), (-L - E, -L, 0f, H) })
+            { var rz = rg.AddComponent<RampZone>(); rz.halfW = W; rz.z0 = z0; rz.z1 = z1; rz.h0 = h0; rz.h1 = h1; }
+        }
     }
 
     // ---------- 天守（石垣と、反りのある屋根の重なり。遠景の建物） ----------
@@ -815,7 +823,7 @@ public static class ProceduralWorld
     static Material WaterRiverMat()
     {
         var m = new Material(Shader.Find("NONO/Toxic"));
-        m.SetColor("_A", new Color(0.10f, 0.52f, 0.68f)); m.SetColor("_B", new Color(0.55f, 0.92f, 0.90f)); m.SetColor("_Rim", new Color(0.30f, 0.50f, 0.40f)); m.SetFloat("_Fade", 1f); m.SetFloat("_Foam", 0.9f); m.SetFloat("_Soft", 0.35f);
+        m.SetColor("_A", new Color(0.05f, 0.27f, 0.34f)); m.SetColor("_B", new Color(0.16f, 0.48f, 0.46f)); m.SetColor("_Rim", new Color(0.30f, 0.50f, 0.40f)); m.SetFloat("_Fade", 1f); m.SetFloat("_Foam", 0.9f); m.SetFloat("_Soft", 0.35f);
         return m;
     }
     static Material LavaMat()

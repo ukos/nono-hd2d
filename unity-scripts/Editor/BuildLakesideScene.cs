@@ -320,7 +320,7 @@ public static class BuildLakesideScene
         {
             void Pk(string pack, string fbx, float x, float z, float size, float yaw, float obstacle = 0f, bool w = false, bool grime = false)
             {
-                var pp = new Vector3(x, 0f, z); PackModels.Place(parent, pack, fbx, pp, size, yaw, byWidth: w, grime: grime);
+                var pp = new Vector3(x, 0f, z); PackModels.Place(parent, pack, fbx, pp, size, yaw, byWidth: w, grime: grime, tint: pack == "RocksStylized" ? new Color(0.6f, 0.56f, 0.52f) : (Color?)null); // 石は白すぎないよう少し暗く
                 if (obstacle > 0f) Obstacle(parent, pp, obstacle);
             }
             Pk("Idyllic", "BroadleafTree_01", -13.2f, -5.6f, 7.5f, 20f, 0.35f); Pk("Idyllic", "BroadleafTree_02", 13.4f, -6.0f, 8f, 140f, 0.35f);

@@ -116,6 +116,7 @@ public static class PackModels
             m = new Material(Shader.Find("NONO/Grime"));
             m.SetTexture("_MainTex", albedo != null ? albedo : Texture2D.whiteTexture); m.SetColor("_Tint", col);
             m.SetFloat("_Dirt", 0.9f); m.SetFloat("_Moss", moss); m.SetFloat("_MossH", 1.2f); m.SetFloat("_Rust", 0f);
+            if (pack == "Inferno") { m.SetTexture("_DetailTex", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/ThirdParty/Rock/rock_09_diff_1k.jpg")); m.SetFloat("_DetailAmt", 1f); m.SetFloat("_Dirt", 1.1f); } // ローポリに石の模様と汚し
         }
         else
         {
@@ -128,7 +129,7 @@ public static class PackModels
     }
 
     // pos：地面の位置（高さは起伏に合わせる）。size：高さ[m]（byWidth なら水平の長い辺）
-    public static GameObject Place(Transform parent, string pack, string fbx, Vector3 pos, float size, float yaw, bool byWidth = false, bool grime = false, Color? tint = null, float moss = 0.25f, bool shadows = true, int maxTex = 512)
+    public static GameObject Place(Transform parent, string pack, string fbx, Vector3 pos, float size, float yaw, bool byWidth = false, bool grime = false, Color? tint = null, float moss = 0.25f, bool shadows = true, int maxTex = 512, float vStretch = 1f)
     {
         Configure(pack, maxTex);
         var asset = AssetDatabase.LoadAssetAtPath<GameObject>(Root + pack + "/" + fbx + ".fbx");
@@ -147,11 +148,26 @@ public static class PackModels
         go.transform.rotation = Quaternion.Euler(0f, yaw, 0f); go.transform.position = Vector3.zero; go.transform.localScale = Vector3.one;
         var b = Bounds(go);
         float cur = byWidth ? Mathf.Max(b.size.x, b.size.z) : b.size.y;
-        go.transform.localScale = Vector3.one * (size / Mathf.Max(0.001f, cur));
+        go.transform.localScale = new Vector3(1f, vStretch, 1f) * (size / Mathf.Max(0.001f, cur));
         b = Bounds(go);
         float g = Meadow.Height(pos.x, pos.z);
         go.transform.position += new Vector3(pos.x - b.center.x, g - 0.05f - b.min.y, pos.z - b.center.z);
         foreach (var t in go.GetComponentsInChildren<Transform>()) t.gameObject.isStatic = true;
+        return go;
+    }
+    // パックの FBX を、材質を当てて生成するだけ（大きさ・位置は呼び出し側で決める。ゴーレムなど、部品を組み合わせるときに使う）
+    public static GameObject Make(Transform parent, string pack, string fbx, bool grime = true, Color? tint = null, int maxTex = 512)
+    {
+        Configure(pack, maxTex);
+        var asset = AssetDatabase.LoadAssetAtPath<GameObject>(Root + pack + "/" + fbx + ".fbx");
+        if (asset == null) throw new FileNotFoundException(Root + pack + "/" + fbx + ".fbx");
+        var go = (GameObject)Object.Instantiate(asset, parent); go.name = fbx;
+        foreach (var r in go.GetComponentsInChildren<Renderer>())
+        {
+            var ms = r.sharedMaterials; var nm = new Material[ms.Length];
+            for (int i = 0; i < ms.Length; i++) nm[i] = MaterialFor(pack, ms[i] != null ? ms[i].name : "", grime, tint, 0.25f, fbx);
+            r.sharedMaterials = nm;
+        }
         return go;
     }
     public static Bounds Bounds(GameObject go)
