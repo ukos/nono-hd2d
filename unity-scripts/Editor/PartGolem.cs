@@ -28,16 +28,16 @@ public static class PartGolem
             l.Add(Q(I, "PedestalBig_001", 0, 6.7f, 0, 4.8f, v, "Body", true)); l.Add(Q(I, "ColumnBigBroken_002", 0, 7.4f, 0, 1.5f, v, "Body"));
         }
         else if (d == 'B')
-        {
+        {   // 部品が少し重なるように置く（腰と脚、胴と肩、肩と腕がつながる）
             foreach (float s in new[] { -1f, 1f })
             {
                 string leg = s < 0 ? "LegL" : "LegR", arm = s < 0 ? "ArmL" : "ArmR";
-                l.Add(Q(M, "rock_set_03", s * 0.75f, 0f, 0.1f, 1.5f, new Vector3(0, s * 8, 0), leg, true)); l.Add(Q(M, "rock_set_02", s * 0.75f, 0.2f, 0f, 1.35f, v, leg, false, new Vector3(0.9f, 1f, 0.9f)));
-                l.Add(Q(Y, "Rock_Big_02", s * 0.75f, 1.5f, 0f, 1.5f, new Vector3(0, 0, s * 90), leg, false, new Vector3(0.7f, 1f, 0.75f)));
-                l.Add(Q(Y, "Rock_Big_01", s * 2.0f, 2.95f, 0f, 1.7f, new Vector3(0, 0, s * 90), arm, false, new Vector3(0.65f, 1f, 0.7f))); l.Add(Q(M, "rock_set_01", s * 2.15f, 1.75f, 0f, 1.15f, new Vector3(0, 0, 180f + s * 10), arm));
-                l.Add(Q(M, "rock_set_04", s * 1.45f, 4.45f, 0f, 1.0f, new Vector3(0, s * 25, 0), "Body", true));
+                l.Add(Q(M, "rock_set_03", s * 0.75f, 0f, 0.1f, 1.5f, new Vector3(0, s * 8, 0), leg, true)); l.Add(Q(M, "rock_set_02", s * 0.75f, 0.15f, 0f, 1.35f, v, leg, false, new Vector3(0.9f, 1f, 0.9f)));
+                l.Add(Q(Y, "Rock_Big_02", s * 0.75f, 1.35f, 0f, 1.6f, new Vector3(0, 0, s * 90), leg, false, new Vector3(0.75f, 1f, 0.8f)));
+                l.Add(Q(Y, "Rock_Big_01", s * 1.8f, 2.75f, 0f, 1.7f, new Vector3(0, 0, s * 90), arm, false, new Vector3(0.7f, 1f, 0.75f))); l.Add(Q(M, "rock_set_01", s * 1.95f, 1.7f, 0f, 1.15f, new Vector3(0, 0, 180f + s * 10), arm));
+                l.Add(Q(M, "rock_set_04", s * 1.25f, 4.1f, 0f, 1.1f, new Vector3(0, s * 25, 0), "Body", true));
             }
-            l.Add(Q(M, "rock_set_03", 0, 2.9f, 0, 2.4f, v, "Body", true)); l.Add(Q(M, "rock_set_02", 0, 3.2f, 0, 2.1f, v, "Body", false, new Vector3(1.45f, 1f, 1.25f))); l.Add(Q(M, "rock_set_01", 0, 5.25f, 0.05f, 0.95f, new Vector3(0, 20, 0), "Body"));
+            l.Add(Q(M, "rock_set_03", 0, 2.8f, 0, 2.4f, v, "Body", true)); l.Add(Q(M, "rock_set_02", 0, 3.05f, 0, 2.1f, v, "Body", false, new Vector3(1.45f, 1f, 1.25f))); l.Add(Q(M, "rock_set_01", 0, 5.05f, 0.05f, 0.95f, new Vector3(0, 20, 0), "Body"));
         }
         else
         {
@@ -45,7 +45,7 @@ public static class PartGolem
             {
                 string leg = s < 0 ? "LegL" : "LegR", arm = s < 0 ? "ArmL" : "ArmR";
                 l.Add(Q(A, "Broken_column", s * 0.85f, 0f, 0f, 1.4f, v, leg)); l.Add(Q(A, "Column_broken_small", s * 0.85f, 1.4f, 0f, 1.2f, v, leg)); l.Add(Q(A, "Stone_post_3", s * 0.9f, 2.55f, 0f, 1.4f, new Vector3(0, 0, s * -8f), leg));
-                l.Add(Q(A, "Stone_post_1", s * 2.1f, 3.8f, 0f, 1.9f, new Vector3(0, 0, s * 25f), arm)); l.Add(Q(A, "Column_broken_small", s * 2.7f, 1.75f, 0f, 2.0f, new Vector3(0, 0, s * -3f), arm));
+                l.Add(Q(A, "Stone_post_1", s * 1.5f, 3.75f, 0f, 1.9f, new Vector3(0, 0, s * 12f), arm)); l.Add(Q(A, "Column_broken_small", s * 1.78f, 1.8f, 0f, 2.0f, new Vector3(0, 0, s * -2f), arm)); // 腕の付け根は胴に重ね、前腕は上腕の下に重ねる
             }
             float[] ang = { -40, -20, 0, 20, 40 };
             for (int i = 0; i < 5; i++) l.Add(Q(A, "Column", (i - 2) * 0.42f, 2.55f, 0f, 1.25f, new Vector3(0, 0, ang[i]), "Body"));
@@ -96,7 +96,7 @@ public static class PartGolem
         var root = new GameObject(name).transform;
         Transform Pivot(string n, Vector3 pos) { var t = new GameObject(n).transform; t.SetParent(root, false); t.position = pos; return t; }
         var parts = Design(d);
-        float legTop = d == 'A' ? 3.6f : d == 'B' ? 2.9f : 2.55f, armTop = d == 'A' ? 6.5f : d == 'B' ? 4.4f : 5.4f, armX = d == 'A' ? 2.7f : d == 'B' ? 1.8f : 2.2f, legX = d == 'A' ? 0.95f : d == 'B' ? 0.75f : 0.85f;
+        float legTop = d == 'A' ? 3.6f : d == 'B' ? 2.9f : 2.55f, armTop = d == 'A' ? 6.5f : d == 'B' ? 4.4f : 5.4f, armX = d == 'A' ? 2.7f : d == 'B' ? 1.8f : 1.5f, legX = d == 'A' ? 0.95f : d == 'B' ? 0.75f : 0.85f;
         var body = Pivot("Body", Vector3.zero); var legL = Pivot("LegL", new Vector3(-legX, legTop, 0)); var legR = Pivot("LegR", new Vector3(legX, legTop, 0));
         var armL = Pivot("ArmL", new Vector3(-armX, armTop, 0)); var armR = Pivot("ArmR", new Vector3(armX, armTop, 0));
         // 肩・腕の付け根は Body の下にして、Body が揺れても一緒に動くようにする
@@ -114,7 +114,6 @@ public static class PartGolem
             foreach (var r in go.GetComponentsInChildren<Renderer>()) { r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On; r.receiveShadows = true; }
         }
         var anim = root.gameObject.AddComponent<IceGolemAnim>(); anim.body = body; anim.legL = legL; anim.legR = legR; anim.armL = armL; anim.armR = armR;
-        if (d == 'B') root.gameObject.AddComponent<PartFloat>();
         string path = BuildLakesideScene.Gen + "/" + name + ".prefab";
         var prefab = PrefabUtility.SaveAsPrefabAsset(root.gameObject, path); Object.DestroyImmediate(root.gameObject);
         return prefab;

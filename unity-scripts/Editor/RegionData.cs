@@ -658,8 +658,6 @@ public static class RegionDefs
         },
         props =
         {
-            new RegionProp { kind = "pk:Castle/Tower B|g", pos = new Vector2(-13f, 6.5f), size = 8f, yaw = 0f },
-            new RegionProp { kind = "pk:Castle/Tower A|g", pos = new Vector2(14.5f, 6.0f), size = 10f, yaw = 0f },
             new RegionProp { kind = "tower", pos = new Vector2(-8.8f, 3.6f), size = 1.5f, yaw = 12f, obstacle = 0.9f },
             new RegionProp { kind = "tower", pos = new Vector2(9.6f, 3.8f), size = 1.7f, yaw = -10f, obstacle = 0.9f },
             new RegionProp { kind = "tower", pos = new Vector2(5.2f, 5.3f), size = 1.9f, yaw = 6f },
