@@ -157,7 +157,7 @@ public static class RegionDefs
     {
         id = "daishinrin", label = "大森林", scene = "Daishinrin", golem = "wood", centerX = 85f,
         minX = -16.4f, maxX = 17.5f, minZ = -8.0f, maxZ = 2.6f,
-        fog = Hex(0x5a4a34), fogNear = 9f, fogFar = 32f,
+        fog = Hex(0x5a4a34), fogNear = 22f, fogFar = 60f,
         sunColor = Hex(0xffd08a), sunIntensity = 1.8f,
         ambientSky = Hex(0xa49064), ambientEquator = Hex(0x80745a), ambientGround = Hex(0x3a4a34),
         background = Hex(0x1e2b26), exposure = 0.45f, rolling = true, relief = 1.7f, brightPines = true, treeSimplify = 0.14f,
@@ -257,14 +257,11 @@ public static class RegionDefs
         },
         props =
         {
-            new RegionProp { kind = "pk:Castle/Castle|wgb", pos = new Vector2(0f, 11f), size = 17f, yaw = 0f },
-            new RegionProp { kind = "pk:Castle/Tower B|gb", pos = new Vector2(-11f, 9.5f), size = 9f, yaw = 10f },
-            new RegionProp { kind = "pk:Castle/Tower A|gb", pos = new Vector2(12.5f, 9f), size = 11f, yaw = -10f },
-            new RegionProp { kind = "pk:Castle/Tower A|gb", pos = new Vector2(-17f, 8f), size = 10f, yaw = 0f },
-            new RegionProp { kind = "pk:Castle/Wall|wgb", pos = new Vector2(-6f, 8.2f), size = 7f, yaw = 0f },
-            new RegionProp { kind = "pk:Castle/Wall|wgb", pos = new Vector2(6.5f, 8.2f), size = 7f, yaw = 0f },
-            new RegionProp { kind = "pk:Castle/Wall|wgb", pos = new Vector2(-14f, 8.6f), size = 7f, yaw = 5f },
-            new RegionProp { kind = "pk:Castle/Wall|wgb", pos = new Vector2(15f, 8.6f), size = 7f, yaw = -5f },
+            new RegionProp { kind = "pk:Castle/Castle|wgb", pos = new Vector2(0f, 14f), size = 12f, yaw = 0f },
+            new RegionProp { kind = "pk:Castle/Tower B|gb", pos = new Vector2(-9f, 12.5f), size = 6f, yaw = 10f },
+            new RegionProp { kind = "pk:Castle/Tower B|gb", pos = new Vector2(9f, 12.5f), size = 6f, yaw = -10f },
+            new RegionProp { kind = "pk:Castle/Wall|wgb", pos = new Vector2(-5f, 11.5f), size = 5f, yaw = 0f },
+            new RegionProp { kind = "pk:Castle/Wall|wgb", pos = new Vector2(5.5f, 11.5f), size = 5f, yaw = 0f },
             new RegionProp { kind = "arch", pos = new Vector2(-7.5f, 2.2f), size = 1.0f, yaw = 8f },
             new RegionProp { kind = "arch", pos = new Vector2(8.6f, -2.2f), size = 0.9f, yaw = 200f },
             new RegionProp { kind = "pillar", pos = new Vector2(4.4f, 2.6f), size = 1.4f, yaw = 30f, obstacle = 0.9f },

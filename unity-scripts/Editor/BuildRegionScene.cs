@@ -597,7 +597,7 @@ public static class BuildRegionScene
             case "sand":     // 灼砂の砂漠：砂の中から石柱のゴーレム（15m）が現れる。歩き回らず、砂が体から舞い落ちる
                 fbx = "PG:B:orig"; tex = null; mode = CreatureMode.Ground; size = 15f; byHeight = true; area = new Vector4(-14f, 14f, 5.0f, 8.2f); break;
             case "golemblack":   // 黄昏の地：黒い石のゴーレムが歩く
-                fbx = "PG:C:black"; tex = null; mode = CreatureMode.Ground; size = 7f; byHeight = true; walks = true; area = new Vector4(def.minX + 3f, def.maxX - 3f, 3.2f, 8.0f); break;
+                fbx = "PG:C:black"; tex = null; mode = CreatureMode.Ground; size = 7f; byHeight = true; walks = true; area = new Vector4(def.minX + 2f, def.maxX - 2f, -2.5f, 8.0f); break;
             case "golemwhite":   // 機械遺跡：白い石のゴーレムが歩く
                 fbx = "PG:A:white"; tex = null; mode = CreatureMode.Ground; size = 6f; byHeight = true; walks = true; area = new Vector4(def.minX + 3f, def.maxX - 3f, 1.0f, def.maxZ + 2.5f); break;
             case "golemlava":    // 紅蓮の火山：溶岩の模様のゴーレム（15m）が歩く
@@ -610,7 +610,7 @@ public static class BuildRegionScene
                 else if (def.golem == "lava" || def.golem == "machine") tint = new Color(1.7f, 0.42f, 0.38f); // 赤
                 if (def.golem == "sand") area = new Vector4(-14f, 14f, 5.0f, 8.2f);
                 if (def.golem == "snow") area = new Vector4(def.minX + 3f, def.maxX - 3f, 0.8f, def.maxZ + 1.4f);
-                if (def.golem == "wood") area = new Vector4(def.minX + 3f, def.maxX - 3f, -1.0f, def.maxZ + 1.0f);
+                if (def.golem == "wood") area = new Vector4(def.minX + 1.5f, def.maxX - 1.5f, -5.0f, def.maxZ + 1.5f);
                 if (def.golem == "lava") area = new Vector4(-12f, 13f, 2.0f, 6.5f);
                 if (def.golem == "machine") area = new Vector4(def.minX + 3f, def.maxX - 3f, 1.0f, def.maxZ + 2.5f);
                 idle = M + "Animations/minotaur1@idle.fbx"; move = M + "Animations/minotaur1@walk_forward.fbx"; break;
@@ -736,7 +736,7 @@ public static class BuildRegionScene
         Material main, accent = null, extra = null, glow;
         GolemKind kind; float size; var area = new Vector4(def.minX + 3f, def.maxX - 3f, def.maxZ + 1.8f, def.maxZ + 5.0f);
         if (def.golem == "snow") area = new Vector4(def.minX + 3f, def.maxX - 3f, 0.8f, def.maxZ + 1.4f);   // 雪原の開けた所（森の手前）
-        if (def.golem == "wood") area = new Vector4(def.minX + 3f, def.maxX - 3f, -1.0f, def.maxZ + 1.0f);
+        if (def.golem == "wood") area = new Vector4(def.minX + 1.5f, def.maxX - 1.5f, -5.0f, def.maxZ + 1.5f);
         if (def.golem == "machine") area = new Vector4(def.minX + 3f, def.maxX - 3f, 1.0f, def.maxZ + 2.5f); var avoid = Vector3.zero; var formAt = new Vector2(10.5f, 3.6f);
         switch (def.golem)
         {
