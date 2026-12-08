@@ -362,7 +362,7 @@ public static class ProceduralWorld
             }
             return m;
         });
-        var leaf = CachedS("BambooLeaf3_" + variant, () =>
+        var leaf = CachedS("BambooLeaf4_" + variant, () =>
         {
             var m = new SmoothMesh(); var r = new System.Random(520 + variant);
             int n = 3 + variant;
@@ -377,7 +377,7 @@ public static class ProceduralWorld
                     float a2 = k * 0.7f + (float)r.NextDouble() * 0.5f, lift = 0.35f - (k % 3) * 0.28f;
                     Vector3 d = new Vector3(Mathf.Cos(a2), lift, Mathf.Sin(a2)).normalized;
                     Vector3 s0 = top - Vector3.up * (0.05f + k * 0.2f);
-                    m.LeafCard(s0, d, 0.95f, 1.05f, 0.3f, 4);
+                    m.LeafCard(s0, d, 0.7f, 0.78f, 0.22f, 4);
                 }
             }
             return m;

@@ -210,7 +210,7 @@ public static class BuildRegionScene
     // ---------- 置物：データの scatter を小道の両側に散らす ----------
     static void BuildScatter(Transform parent, RegionDef def)
     {
-        ProceduralRuins.Reset(); ProceduralWorld.Reset();
+        ProceduralRuins.Reset(); ProceduralWorld.Reset(); PackModels.Reset();
         foreach (var s in def.scatter)
         {
             int before = SceneryModels.Triangles;
@@ -460,6 +460,15 @@ public static class BuildRegionScene
                 ProceduralWorld.Magma(parent, pos, size, yaw, pick, walkable);
                 break;
             default:
+                if (kind.StartsWith("pk:"))
+                {   // Asset Store の素材："pk:パック/FBX名|フラグ"  w=幅で大きさを決める g=汚し付き（苔・すす） o=当たり判定 O=広い当たり判定 s=影なし
+                    string spec = kind.Substring(3); string flags = ""; int bar = spec.IndexOf('|'); if (bar >= 0) { flags = spec.Substring(bar + 1); spec = spec.Substring(0, bar); }
+                    int sl = spec.IndexOf('/'); string pack = spec.Substring(0, sl), fbx = spec.Substring(sl + 1);
+                    PackModels.Place(parent, pack, fbx, pos, size, yaw, byWidth: flags.Contains("w"), grime: flags.Contains("g"), shadows: !flags.Contains("s"), maxTex: pack == "Mountain" ? 1024 : 512);
+                    if (walkable && flags.Contains("o")) BuildLakesideScene.Obstacle(parent, pos, 0.3f * size);
+                    if (walkable && flags.Contains("O")) BuildLakesideScene.Obstacle(parent, pos, 0.45f * size);
+                    return;
+                }
                 if (kind.StartsWith("ruin:") || kind.StartsWith("palm:"))
                 {
                     var g = ProceduralRuins.PlaceModel(parent, kind, new Vector3(pos.x, Meadow.Height(pos.x, pos.z) - (kind.StartsWith("ruin:") ? 0.07f : 0f), pos.z), size, yaw);
@@ -596,15 +605,13 @@ public static class BuildRegionScene
         if (fbx == "ICEGOLEM" || fbx == "STONEGOLEM")
         {
             bool stoneG = fbx == "STONEGOLEM";
-            Material imat;
-            if (stoneG)
-            {
-                imat = GolemLit("GolemStonePillar", "Assets/ThirdParty/Rock/rock_07_diff_1k.jpg", new Color(1.5f, 1.32f, 1.12f), 0.05f);
-                imat.SetTexture("_BumpMap", BuildLakesideScene.LinearTex("Assets/ThirdParty/Rock/rock_07_nor_gl_1k.jpg")); imat.EnableKeyword("_NORMALMAP");
-            }
-            else imat = GolemLit("GolemIcePillar", "Assets/Art/Env/gtex_ice.jpg", new Color(0.78f, 0.93f, 1.2f), 0.75f);
+            // Giant Monster Model - Golem（Kevin Iglesias）：氷河は青白く、灼砂の砂漠は砂色にして使う
+            PackModels.Prepare("Golem", 1024);
+            const string GT = "Assets/ThirdParty/Packs/Golem/Textures/Giant01_Texture01-";
+            var imat = GolemLit(stoneG ? "GolemGiantStone" : "GolemGiantIce", GT + "BaseColor.png", stoneG ? new Color(1.25f, 1.08f, 0.85f) : new Color(0.7f, 0.9f, 1.35f), stoneG ? 0.05f : 0.55f);
+            imat.SetTexture("_BumpMap", BuildLakesideScene.LinearTex(GT + "Normal.png")); imat.EnableKeyword("_NORMALMAP");
             imat.SetFloat("_Cull", 2f); EditorUtility.SetDirty(imat);
-            var ip = IceGolemModel.Build(imat, stoneG, 3);
+            var ip = GiantGolemPrefab();
             var igo = new GameObject("Creature"); var imc = igo.AddComponent<ModelCreature>();
             BuildLakesideScene.Set(imc, "modelPrefab", p => p.objectReferenceValue = ip);
             BuildLakesideScene.Set(imc, "mats", p => { p.arraySize = 1; p.GetArrayElementAtIndex(0).objectReferenceValue = imat; });
@@ -644,6 +651,30 @@ public static class BuildRegionScene
         BuildLakesideScene.Set(mc, "area", p => p.vector4Value = area);
         BuildLakesideScene.Set(mc, "emergeAt", p => p.vector2Value = emerge);
         return true;
+    }
+
+    static GameObject GiantGolemPrefab()
+    {
+        var src = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/ThirdParty/Packs/Golem/GiantModel01 - Golem.fbx");
+        var inst = (GameObject)Object.Instantiate(src); inst.name = "GiantGolem"; inst.AddComponent<GolemRig>();
+        var prefab = PrefabUtility.SaveAsPrefabAsset(inst, BuildLakesideScene.Gen + "/GiantGolem.prefab"); Object.DestroyImmediate(inst);
+        return prefab;
+    }
+
+    // 海の底の海の渦：水面に渦巻の絵を二重に重ね、逆向きにゆっくり回す
+    static void BuildWhirlpool(Transform root)
+    {
+        var tex = BuildLakesideScene.Tex(BuildLakesideScene.Env + "swirl.png", false, FilterMode.Bilinear);
+        var big = BuildLakesideScene.Additive("SwirlBig", tex, new Color(0.75f, 0.92f, 1f, 1f));
+        var small = BuildLakesideScene.Additive("SwirlSmall", tex, new Color(0.5f, 0.8f, 1f, 1f));
+        var core = BuildLakesideScene.Additive("SwirlCore", BuildLakesideScene.Tex(BuildLakesideScene.Env + "glow_dot.png", false, FilterMode.Bilinear), new Color(0.02f, 0.06f, 0.12f, 1f));
+        foreach (var (c, sz, mat, dps) in new[] { (new Vector3(-5f, -0.1f, 9.5f), 10f, big, -18f), (new Vector3(-5f, -0.09f, 9.5f), 6.2f, small, 30f) })
+        {
+            var holder = new GameObject("Whirlpool").transform; holder.SetParent(root, false); holder.position = c;
+            var sp = holder.gameObject.AddComponent<Spin>(); BuildLakesideScene.Set(sp, "degreesPerSecond", p => p.floatValue = dps);
+            var q = BuildLakesideScene.MeshObject(holder, "Swirl", BuildLakesideScene.QuadMesh(false), mat, false, false);
+            q.transform.localPosition = Vector3.zero; q.transform.localRotation = Quaternion.Euler(90f, 0f, 0f); q.transform.localScale = new Vector3(sz, sz, 1f);
+        }
     }
 
     static void BuildGolem(RegionDef def)
@@ -856,6 +887,7 @@ public static class BuildRegionScene
                 }
         }
 
+        if (def.id == "umisoko") BuildWhirlpool(root);
         // 壁と浅瀬（z 2.05 より奥は水に入る）
         BuildBounds(root, def);
         var shallow = new GameObject("ShallowWater") { tag = "ShallowWater" };

@@ -33,7 +33,7 @@ public class CameraSettingsUI : MonoBehaviour
         CameraFollow.DistAdd = PlayerPrefs.GetFloat("cam_dist", 0f);
         CameraFollow.HeightAdd = PlayerPrefs.GetFloat("cam_height", 0f);
         CameraFollow.LookAdd = PlayerPrefs.GetFloat("cam_look", 0f);
-        BgmPlayer.Muted = PlayerPrefs.GetInt("bgm_off", 0) == 1;
+        BgmPlayer.Muted = PlayerPrefs.GetInt("bgm_off", 1) == 1;
     }
     void Save() { PlayerPrefs.SetFloat("cam_dist", CameraFollow.DistAdd); PlayerPrefs.SetFloat("cam_height", CameraFollow.HeightAdd); PlayerPrefs.SetFloat("cam_look", CameraFollow.LookAdd); PlayerPrefs.SetInt("bgm_off", BgmPlayer.Muted ? 1 : 0); PlayerPrefs.Save(); }
 

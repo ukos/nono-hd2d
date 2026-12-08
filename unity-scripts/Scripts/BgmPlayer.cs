@@ -10,7 +10,7 @@ public class BgmPlayer : MonoBehaviour
     string curName;
     float fade = 1f;
     const float FadeTime = 1.4f, Volume = 0.55f;
-    public static bool Muted;
+    public static bool Muted = true; // 初期はオフ（設定で入れられる）
 
     public static void Play(string song)
     {

@@ -316,6 +316,30 @@ public static class BuildLakesideScene
             Obstacle(parent, pos, 0.5f);
         }
 
+        // Asset Store の素材：Idyllic Fantasy Nature の木・茂み・草と、Rocks Stylized の石（汚し入り）
+        {
+            void Pk(string pack, string fbx, float x, float z, float size, float yaw, float obstacle = 0f, bool w = false, bool grime = false)
+            {
+                var pp = new Vector3(x, 0f, z); PackModels.Place(parent, pack, fbx, pp, size, yaw, byWidth: w, grime: grime);
+                if (obstacle > 0f) Obstacle(parent, pp, obstacle);
+            }
+            Pk("Idyllic", "BroadleafTree_01", -13.2f, -5.6f, 7.5f, 20f, 0.35f); Pk("Idyllic", "BroadleafTree_02", 13.4f, -6.0f, 8f, 140f, 0.35f);
+            Pk("Idyllic", "BroadleafTree_01", -9.5f, -7.0f, 7.5f, 60f, 0.35f); Pk("Idyllic", "BroadleafTree_03", 6.8f, -7.2f, 6.5f, 200f, 0.35f);
+            Pk("Idyllic", "Bush_01_01", -14.2f, -1.5f, 1.3f, 10f, 0.5f, true); Pk("Idyllic", "Bush_01_01", 14.4f, -3.5f, 1.4f, 80f, 0.5f, true);
+            Pk("Idyllic", "Bush_01_01", -6.5f, -5.0f, 1.2f, 150f, 0.45f, true); Pk("Idyllic", "Bush_01_01", 10.5f, -5.0f, 1.3f, 30f, 0.5f, true);
+            Pk("Idyllic", "Bush_02_01", 4.0f, 2.4f, 1.2f, 100f, 0.45f, true); Pk("Idyllic", "Bush_02_01", -12.0f, 2.2f, 1.4f, 220f, 0.5f, true);
+            var gr = new System.Random(77);
+            for (int i = 0; i < 26; i++)
+            {
+                float gx = (float)(gr.NextDouble() * 30.0 - 15.0), gz = (float)(gr.NextDouble() * 9.5 - 7.2);
+                if (new Vector2(gx, gz + 0.6f).magnitude < 2.4f) continue;
+                Pk("Idyllic", "Grass", gx, gz, 0.5f + (float)gr.NextDouble() * 0.35f, (float)gr.NextDouble() * 360f, 0f, true);
+            }
+            Pk("RocksStylized", "SM_Rocks_01", -12.5f, 2.0f, 2.2f, 30f, 0.8f, true, true); Pk("RocksStylized", "SM_Rocks_04", 11.8f, 1.6f, 1.8f, 120f, 0.65f, true, true);
+            Pk("RocksStylized", "SM_Rocks_07", -2.5f, 2.6f, 1.4f, 250f, 0.5f, true, true); Pk("RocksStylized", "SM_Rocks_10", 8.0f, 2.7f, 1.6f, 70f, 0.55f, true, true);
+            Pk("RocksStylized", "SM_Rocks_03", -8.5f, -6.2f, 1.8f, 10f, 0.65f, true, true); Pk("RocksStylized", "SM_Rocks_05", 12.0f, -7.0f, 2.4f, 190f, 0.85f, true, true);
+        }
+
         // 岸の岩
         var rock = new Vector3(-4.3f, 0f, 1.95f);
         SceneryModels.Place(parent, "Rock/rock_07_1k.fbx", "rock_07_LOD2", rock, 1.1f, 35f, byWidth: true, centerXZ: true);
