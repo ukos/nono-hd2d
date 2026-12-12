@@ -261,7 +261,7 @@
     <button id="startBtn" type="button">▶ はじめる</button>
     <button id="resumeBtn" type="button">▶ つづける</button>
   </div>
-  <div class="ver">HD-2D lite ver. A.98</div>
+  <div class="ver">HD-2D lite ver. A.99</div>
 </div>
 <div id="errbox" style="display:none; position:fixed; left:8px; right:8px; bottom:8px; z-index:20;
   color:#ffd7d7; background:rgba(80,10,10,.88); font:12px/1.5 monospace; padding:8px 10px;
@@ -3414,6 +3414,7 @@ const STEP_BY_AREA = { hakurei: 'step_snow', hyouga: 'step_snow', shakusa: 'step
 // ================= BGM（WebAudioの簡易シーケンサー。フィールドとバトルで曲を切り替える） =================
 const BGM = (() => {
   let ctx = null, master = null, timer = null, step = 0, nextT = 0, cur = 'field', muted = false, echoWet = null;
+  let bus = null, conv = null, wetG = null, melSend = null, melDly = null, melFb = null, melWet = null, impCalm = null, impDrive = null, richLoops = 0; // 編曲テンプレートの再生側（バス・残響・旋律遅延）
   const bars = (arr) => arr.flat();
   const SONGS = {
     field: { bpm: 92,
@@ -3498,22 +3499,25 @@ const BGM = (() => {
       mel: bars([[83,80,78,76,78,80],[83,80,78,76,78,80],[83,80,83,85,80,85],[83,80,78,76,0,0],[71,68,66,64,66,68],[71,68,66,64,66,68],[71,68,71,73,68,73],[71,68,66,64,0,0]]),
       mel2: bars([[80,76,75,73,75,76],[80,76,75,73,75,76],[80,76,80,81,76,81],[80,76,75,73,0,0],[68,64,63,61,63,64],[68,64,63,61,63,64],[68,64,68,69,64,69],[68,64,63,61,0,0]]),
       bassRoot: [40,40,40,47,40,40,40,47], bassPat: [1,0,0,0,0,0],
-      pad: [[64,68,71],[64,68,71],[64,68,71],[59,63,66],[64,68,71],[64,68,71],[64,68,71],[59,63,66]] },
+      pad: [[64,68,71],[64,68,71],[64,68,71],[59,63,66],[64,68,71],[64,68,71],[64,68,71],[59,63,66]],
+      rich: { shadow: 0.022, arp: [0, 2, 1, 2, 0, 2], tension: [3, 7], resolution: [4, 0], pulses: [{ barMod: 2, barEq: 1, s: 3, off: 7, gain: 0.04 }], bus: 0.88, ir: 'calm', wet: 0.26, dlyT: 0.6, dlyFb: 0.22, dlyWet: 0.09 } },
     labyrinth: { bpm: 138, sus: 0.9, bsus: 3.2, echo: 0.18, // グリーグ「ペール・ギュント」より「山の魔王の宮殿にて」（ロ短調、主題8小節）。旋律は Mutopia 公開楽譜のMIDIから転写、後半は原曲どおり1オクターブ上
       mel: bars([[59,61,62,64,66,62,66,0],[65,61,65,0,64,60,64,0],[59,61,62,64,66,62,66,71],[69,66,62,66,69,0,0,0],[71,73,74,76,78,74,78,0],[77,73,77,0,76,72,76,0],[71,73,74,76,78,74,78,83],[81,78,74,78,81,0,0,0]]),
       mel2: bars([[47,49,50,52,54,50,54,0],[53,49,53,0,52,48,52,0],[47,49,50,52,54,50,54,59],[57,54,50,54,57,0,0,0],[59,61,62,64,66,62,66,0],[65,61,65,0,64,60,64,0],[59,61,62,64,66,62,66,71],[69,66,62,66,69,0,0,0]]),
       bassRoot: [47,47,47,50,47,47,47,50], bassPat: [1,0,0,0,2,0,0,0],
-      pad: [[59,62,66],[59,62,65],[59,62,66],[62,66,69],[59,62,66],[59,62,65],[59,62,66],[62,66,69]], drmK: [1,0,0,0,1,0,0,0] },
+      pad: [[59,62,66],[59,62,65],[59,62,66],[62,66,69],[59,62,66],[59,62,65],[59,62,66],[62,66,69]], drmK: [1,0,0,0,1,0,0,0],
+      rich: { shadow: 0.03, arp: [0, 2, 1, 2, 0, 2, 1, 2], tension: [3, 7], resolution: [4, 0], pulses: [{ s: 2, off: 0, gain: 0.055 }, { s: 6, off: 0, gain: 0.05 }], runup: { bar: 7, notes: [[4, 0, 0.06], [5, 4, 0.065], [6, 7, 0.07], [7, 12, 0.075]] }, bus: 0.90, ir: 'drive', wet: 0.16, dlyT: 0.326, dlyFb: 0.25, dlyWet: 0.08 } },
   };
   function freq(m) { return 440 * Math.pow(2, (m - 69) / 12); }
-  function tone(m, t, dur, type, vol, hold) {
+  function tone(m, t, dur, type, vol, hold, melSendFlag) {
     const o = ctx.createOscillator(), g = ctx.createGain();
     o.type = type; o.frequency.value = freq(m);
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(vol, t + 0.012);
     if (hold) { g.gain.setValueAtTime(vol, t + Math.max(0.012, dur - 0.09)); g.gain.exponentialRampToValueAtTime(0.0008, t + dur); }
     else g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
-    o.connect(g); g.connect(master);
+    o.connect(g); g.connect(bus);
+    if (melSendFlag && melSend) g.connect(melSend); // 旋律だけ遅延バスにも送る（テンプレート）
     o.start(t); o.stop(t + dur + 0.05);
   }
   let noiseBuf = null;
@@ -3524,7 +3528,7 @@ const BGM = (() => {
     o.frequency.exponentialRampToValueAtTime(42, t + 0.1);
     g.gain.setValueAtTime(0.16, t);
     g.gain.exponentialRampToValueAtTime(0.0008, t + 0.14);
-    o.connect(g); g.connect(master);
+    o.connect(g); g.connect(bus);
     o.start(t); o.stop(t + 0.16);
   }
   function noiseHit(t, dur, vol) {
@@ -3533,7 +3537,7 @@ const BGM = (() => {
     const g = ctx.createGain();
     g.gain.setValueAtTime(vol, t);
     g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
-    srcN.connect(g); g.connect(master);
+    srcN.connect(g); g.connect(bus);
     srcN.start(t); srcN.stop(t + dur + 0.02);
   }
   function bpNoise(t, dur, vol, f0, f1) { // 帯域ノイズ（斬撃・衝撃の音）
@@ -3545,7 +3549,7 @@ const BGM = (() => {
     const g = ctx.createGain();
     g.gain.setValueAtTime(vol, t);
     g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
-    s.connect(bp); bp.connect(g); g.connect(master);
+    s.connect(bp); bp.connect(g); g.connect(bus);
     s.start(t); s.stop(t + dur + 0.02);
   }
   function sweep(f0, f1, t, dur, type, vol) { // 周波数スイープ（溜め・斬撃の芯）
@@ -3556,26 +3560,70 @@ const BGM = (() => {
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(vol, t + 0.02);
     g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
-    o.connect(g); g.connect(master);
+    o.connect(g); g.connect(bus);
     o.start(t); o.stop(t + dur + 0.05);
   }
   function stepsToNext(arr, i, len) { for (let k = 1; k <= 8; k++) if (arr[(i + k) % len]) return k; return 8; }
+  function makeImpulse(sec) { // 生成インパルス（残響用、テンプレートの標準設定）
+    const len = Math.floor(ctx.sampleRate * sec), buf = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = buf.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-3.2 * (i / len) / (sec / 2.4)); }
+    return buf;
+  }
+  function applySongFx() { // 現在の曲に合わせてバスゲイン・残響・旋律遅延・従来エコーを切り替える
+    if (!ctx || !bus) return;
+    const S = SONGS[cur], R = S.rich, t = ctx.currentTime;
+    bus.gain.setTargetAtTime(R ? R.bus : 1, t, 0.1);
+    if (conv) conv.buffer = (R && R.ir === 'drive') ? impDrive : impCalm;
+    if (wetG) wetG.gain.setTargetAtTime(R ? R.wet : 0, t, 0.1);
+    if (melDly) { melDly.delayTime.setTargetAtTime(R ? R.dlyT : 0.23, t, 0.1); melFb.gain.setTargetAtTime(R ? R.dlyFb : 0.22, t, 0.1); melWet.gain.setTargetAtTime(R ? R.dlyWet : 0, t, 0.1); }
+    if (echoWet) echoWet.gain.setTargetAtTime(R ? 0 : (S.echo || 0), t, 0.1);
+    richLoops = 0;
+  }
   function schedule() {
     const S = SONGS[cur], stepDur = 60 / S.bpm / 2, spb = S.spb || 8, len = S.len || 64; // spb=1小節のステップ数（6/8拍子の曲は6）、len=曲全体のステップ数
     if (step >= len) step = 0;
     if (nextT < ctx.currentTime - 0.25) nextT = ctx.currentTime + 0.06; // バックグラウンド復帰時の遅延を切り捨て（音符の洪水防止）
     while (nextT < ctx.currentTime + 0.16) {
       const bar = Math.floor(step / spb), s = step % spb;
+      const R = S.rich; // BGM編曲テンプレート（2026-12-12）の対象曲だけ rich を持つ。他曲は従来どおり
+      let vel = 1, innerF = 1, thin = false;
+      if (R) {
+        const p = step / len;
+        vel = p < 0.72 ? 0.82 + 0.33 * (p / 0.72) : 1.15 - 0.25 * ((p - 0.72) / 0.28); // フレーズ強弱カーブ 0.82→1.15→0.90
+        thin = richLoops === 0 && bar < 2; // 導入2小節は薄く（対比の設計）
+        if (R.tension.includes(bar)) innerF = 1.22; else if (R.resolution.includes(bar)) innerF = 0.85; // 緊張と解決
+      }
       const m = S.mel[step];
-      if (m) { if (S.hold) tone(m, nextT, stepDur * stepsToNext(S.mel, step, len), 'square', 0.042, true); else tone(m, nextT, stepDur * (S.sus || 1.7), 'square', 0.042); }
-      const bp = S.bassPat[s];
-      if (bp) tone(S.bassRoot[bar] + (bp === 2 ? 7 : bp === 3 ? 12 : 0), nextT, stepDur * (S.bsus || 1.4), 'triangle', 0.075);
-      if (S.mel2) { const m2 = S.mel2[step]; if (m2) { if (S.hold) tone(m2, nextT, stepDur * stepsToNext(S.mel2, step, len), 'square', 0.024, true); else tone(m2, nextT, stepDur * (S.sus || 1.7), 'square', 0.024); } }
-      if (S.pad && (s === 0 || s === spb / 2)) for (const pn of S.pad[bar]) tone(pn, nextT, stepDur * 3.8, 'triangle', 0.015);
+      if (m) {
+        const md = S.hold ? stepDur * stepsToNext(S.mel, step, len) : stepDur * (S.sus || 1.7);
+        tone(m, nextT, md, 'square', 0.042 * vel, !!S.hold, true);
+        if (R && !thin) tone(m + 12, nextT, md, 'square', R.shadow * vel, !!S.hold, true); // 旋律のオクターブ・シャドウ
+      }
+      const root = S.bassRoot[bar];
+      const runup = R && R.runup && bar === R.runup.bar;
+      if (R && !thin) {
+        if (runup) { for (const rn of R.runup.notes) if (rn[0] === s) tone(root + rn[1], nextT, Math.min(stepDur * 1.4, 0.34), 'triangle', rn[2]); } // 山への駆け上がり
+        else {
+          const bp = S.bassPat[s];
+          if (bp) tone(root + (bp === 2 ? 7 : bp === 3 ? 12 : 0), nextT, Math.min(stepDur * (S.bsus || 1.4), 0.34), 'triangle', 0.075); // 低音はピチカート（上限0.34秒）
+          if (R.pulses) for (const pd of R.pulses) if (pd.s === s && (pd.barMod === undefined || bar % pd.barMod === pd.barEq)) tone(root + pd.off, nextT, Math.min(stepDur * 1.4, 0.34), 'triangle', pd.gain); // 低音パルス
+        }
+      } else {
+        const bp = S.bassPat[s];
+        if (bp) tone(root + (bp === 2 ? 7 : bp === 3 ? 12 : 0), nextT, stepDur * (S.bsus || 1.4), 'triangle', R ? 0.06 : 0.075);
+      }
+      if (S.mel2) { const m2 = S.mel2[step]; if (m2) { if (S.hold) tone(m2, nextT, stepDur * stepsToNext(S.mel2, step, len), 'square', 0.024 * vel, true); else tone(m2, nextT, stepDur * (S.sus || 1.7), 'square', 0.024 * vel); } }
+      if (S.pad) {
+        if (R && !thin) {
+          if (s === 0 || s === spb / 2) for (const pn of S.pad[bar]) tone(pn, nextT, stepDur * (spb / 2), 'triangle', 0.010 * vel * innerF); // 持続する和声の土台（切れ目なく敷く）
+          tone(S.pad[bar][R.arp[s % R.arp.length]], nextT, stepDur, 'triangle', 0.02 * vel * innerF); // 内声の8分アルペジオ
+        } else if (s === 0 || s === spb / 2) for (const pn of S.pad[bar]) tone(pn, nextT, stepDur * 3.8, 'triangle', 0.015);
+      }
       if (S.drmK && S.drmK[s]) kick(nextT);
       if (S.drmS && S.drmS[s]) noiseHit(nextT, 0.09, 0.05);
       if (S.drmH && S.drmH[s]) noiseHit(nextT, 0.03, 0.026);
-      step = (step + 1) % len; nextT += stepDur;
+      step = (step + 1) % len; if (step === 0) richLoops++;
+      nextT += stepDur;
     }
   }
   let badTaps = 0, watchdog = null;
@@ -3589,7 +3637,7 @@ const BGM = (() => {
       // 何度試しても復帰しない場合は AudioContext ごと作り直す
       badTaps = 0;
       const old = ctx;
-      ctx = null; master = null; echoWet = null;
+      ctx = null; master = null; echoWet = null; bus = null; conv = null; wetG = null; melSend = null; melDly = null; melFb = null; melWet = null;
       if (timer) { clearInterval(timer); timer = null; }
       old.close().catch(() => {});
     }
@@ -3600,12 +3648,25 @@ const BGM = (() => {
       if (ctx.state !== 'running') ctx.resume(); // 生成直後に resume する（解錠ジェスチャの呼び出しの中でのみ生成される）。以降も各ジェスチャで init が resume を再試行する
       if (!inBattle) { const fk = fieldSong(); if (SONGS[fk]) cur = fk; } // 開始地方の曲で始める
       master = ctx.createGain(); master.gain.value = muted ? 0 : 0.9; master.connect(ctx.destination);
+      bus = ctx.createGain(); bus.gain.value = 1; bus.connect(master); // BGMバス（効果音は master 直結のまま＝残響の対象外）
+      try {
+        impCalm = makeImpulse(2.4); impDrive = makeImpulse(1.6);
+        conv = ctx.createConvolver(); conv.buffer = impCalm;
+        wetG = ctx.createGain(); wetG.gain.value = 0;
+        bus.connect(conv); conv.connect(wetG); wetG.connect(master);
+        melSend = ctx.createGain(); melSend.gain.value = 1;
+        melDly = ctx.createDelay(1.0); melDly.delayTime.value = 0.23;
+        melFb = ctx.createGain(); melFb.gain.value = 0.22;
+        melWet = ctx.createGain(); melWet.gain.value = 0;
+        melSend.connect(melDly); melDly.connect(melFb); melFb.connect(melDly); melDly.connect(melWet); melWet.connect(bus);
+      } catch (e) { /* 残響・遅延が作れない環境ではバスのみで続行 */ }
       try { if (SFX.ac && SFX.ac !== ctx) { SFX.ac = null; SFX.buf = {}; SFX.loading = {}; } sfxInit(ctx, master, 'assets/sfx/'); } catch (e) { /* 効果音が無くても続行 */ }
       const dly = ctx.createDelay(1.0); dly.delayTime.value = 0.23;
       const fb = ctx.createGain(); fb.gain.value = 0.34;
       const flt = ctx.createBiquadFilter(); flt.type = 'lowpass'; flt.frequency.value = 1800;
       echoWet = ctx.createGain(); echoWet.gain.value = (SONGS[cur] && SONGS[cur].echo) || 0;
       master.connect(dly); dly.connect(flt); flt.connect(fb); fb.connect(dly); flt.connect(echoWet); echoWet.connect(ctx.destination);
+      applySongFx();
       step = 0; nextT = ctx.currentTime + 0.06;
       timer = setInterval(schedule, 42);
       ctx.onstatechange = () => { if (ctx && ctx.state !== 'running' && !document.hidden) ctx.resume(); };
@@ -3652,7 +3713,7 @@ const BGM = (() => {
       },
     },
     has(name) { return !!SONGS[name]; },
-    set(name) { if (SONGS[name] && name !== cur) { cur = name; step = 0; if (echoWet && ctx) echoWet.gain.setTargetAtTime(SONGS[name].echo || 0, ctx.currentTime, 0.1); } },
+    set(name) { if (SONGS[name] && name !== cur) { cur = name; step = 0; applySongFx(); } },
     toggle() { muted = !muted; if (ctx && ctx.state !== 'running') ctx.resume(); if (master) master.gain.value = muted ? 0 : 0.9; return muted; },
     unlock() { init(true); }, // ボタンの click ハンドラから直接呼ぶ解錠口（生成＋resume をその場で行う）
     isMuted() { return muted; }, // タイトル画面の開始ゲート（A.93）が BGM のオン／オフを参照する
