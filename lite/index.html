@@ -9,6 +9,10 @@
 <style>
   html, body { margin:0; padding:0; height:100%; overflow:hidden; background:#241b38;
     touch-action:none; overscroll-behavior:none; }
+  /* 長押しやドラッグで文字・画像が選択されるのを防ぐ（エラー表示だけはコピーできるように残す） */
+  html, body, body * { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+  img { -webkit-user-drag:none; }
+  #errbox { -webkit-user-select:text; user-select:text; -webkit-touch-callout:default; }
   #app { position:fixed; inset:0; }
   canvas { display:block; }
   #vignette { position:fixed; inset:0; pointer-events:none;
@@ -261,7 +265,7 @@
     <button id="startBtn" type="button">▶ はじめる</button>
     <button id="resumeBtn" type="button">▶ つづける</button>
   </div>
-  <div class="ver">HD-2D lite ver. A.99</div>
+  <div class="ver">HD-2D lite ver. A.100</div>
 </div>
 <div id="errbox" style="display:none; position:fixed; left:8px; right:8px; bottom:8px; z-index:20;
   color:#ffd7d7; background:rgba(80,10,10,.88); font:12px/1.5 monospace; padding:8px 10px;
@@ -370,6 +374,8 @@ scene.add(sun);
 scene.add(sun.target);
 const hemi = new THREE.HemisphereLight(0x8a6bb8, 0x2e4038, 1.0);
 scene.add(hemi);
+const liftLight = new THREE.AmbientLight(0xffffff, 0); // 暗すぎる地方だけに足す明かり（REGIONS の lift）
+scene.add(liftLight);
 const fill = new THREE.DirectionalLight(0x7a86ff, 0.35);
 fill.position.set(8, 6, 10);
 scene.add(fill);
@@ -1658,6 +1664,7 @@ const REGIONS = {
     bounds: { minX: 1173.4, maxX: 1207.6, minZ: -3.4, maxZ: 4.6 },
     fog: { color: 0x40201c, near: 13, far: 42 },
     bg: 0x2e1712,
+    lift: { color: 0xffb08c, i: 1.8, sky: 0x4a2430, skyMix: 0.5, tint: [0.42, 0.24, 0.2] }, // 溶岩の照り返しで明るく（夜ほど強く効く）
     sun: { i: 2.0, pos: [1176, 10, -4.5], tgt: [1190, 0, 0.4] },
     sub: '紅蓮の火山 ／ 移動： WASD・矢印キー ／ 北の端から灼砂の砂漠へ、東の端から霞の竹林へ',
     backdrop: 'assets/far_volcano.jpg',
@@ -3043,11 +3050,11 @@ let area = 'hajimari';
 const DAY_LEN = 300; // 1日 = 300秒
 // fog/bg が null のキー（夕）は地方データの値を使う＝その地方本来の夕景に戻る
 const DAY_KEYS = [ // t は各時間帯の「中心」。中心でその時間帯が最も純粋になり、境目でなめらかに移る
-  { t: 0.1, name: '早朝', fog: 0xa7b4c4, bg: 0x8ea6c4, sunColor: 0xffd9a8, sunMul: 0.85, sunDx: 0.95, sunY: 0.7, hemiSky: 0xbccde6, hemiGnd: 0x46543f, hemiI: 1.05, fillI: 0.3, lantern: 1.4, glow: 0.025, ff: 0.5, tint: [1.0, 0.9, 0.78], wtr: 0.6, glint: [0.75, 0.45, 0.25], sunVis: 0.85 },
-  { t: 0.3, name: '朝', fog: 0x9fb2c8, bg: 0x87a6c9, sunColor: 0xffe3b3, sunMul: 0.95, sunDx: 0.55, sunY: 1.15, hemiSky: 0xbfd0e8, hemiGnd: 0x4a5a48, hemiI: 1.15, fillI: 0.3, lantern: 0, glow: 0, ff: 0, tint: [1.0, 0.96, 0.88], wtr: 0.9, glint: [0.85, 0.55, 0.3], sunVis: 1 },
-  { t: 0.5, name: '昼', fog: 0xa8c4de, bg: 0x8fb8dd, sunColor: 0xfff2d8, sunMul: 1.3, sunDx: 0.1, sunY: 1.9, hemiSky: 0xcfe2f5, hemiGnd: 0x5a6b52, hemiI: 1.35, fillI: 0.25, lantern: 0, glow: 0, ff: 0, tint: [1.03, 1.01, 0.99], wtr: 1.0, glint: [0.95, 0.55, 0.28], sunVis: 1 },
-  { t: 0.7, name: '夕', fog: null, bg: null, sunColor: 0xffb36b, sunMul: 1.0, sunDx: -0.95, sunY: 1.0, hemiSky: 0x8a6bb8, hemiGnd: 0x2e4038, hemiI: 1.0, fillI: 0.35, lantern: 3.2, glow: 0.055, ff: 0.8, tint: [1, 1, 1], wtr: 1.0, glint: [1.0, 0.42, 0.13], sunVis: 1 },
-  { t: 0.9, name: '夜', fog: 0x1c2440, bg: 0x0d1226, sunColor: 0x8fa8ff, sunMul: 0.35, sunDx: -0.95, sunY: 1.2, hemiSky: 0x35406e, hemiGnd: 0x0e1420, hemiI: 0.5, fillI: 0.5, lantern: 4.2, glow: 0.075, ff: 1, tint: [0.13, 0.18, 0.42], wtr: 0.3, glint: [0.16, 0.2, 0.3], sunVis: 0 },
+  { t: 0.1, name: '早朝', dark: 0.45, fog: 0xa7b4c4, bg: 0x8ea6c4, sunColor: 0xffd9a8, sunMul: 0.85, sunDx: 0.95, sunY: 0.7, hemiSky: 0xbccde6, hemiGnd: 0x46543f, hemiI: 1.05, fillI: 0.3, lantern: 1.4, glow: 0.025, ff: 0.5, tint: [1.0, 0.9, 0.78], wtr: 0.6, glint: [0.75, 0.45, 0.25], sunVis: 0.85 },
+  { t: 0.3, name: '朝', dark: 0.3, fog: 0x9fb2c8, bg: 0x87a6c9, sunColor: 0xffe3b3, sunMul: 0.95, sunDx: 0.55, sunY: 1.15, hemiSky: 0xbfd0e8, hemiGnd: 0x4a5a48, hemiI: 1.15, fillI: 0.3, lantern: 0, glow: 0, ff: 0, tint: [1.0, 0.96, 0.88], wtr: 0.9, glint: [0.85, 0.55, 0.3], sunVis: 1 },
+  { t: 0.5, name: '昼', dark: 0.3, fog: 0xa8c4de, bg: 0x8fb8dd, sunColor: 0xfff2d8, sunMul: 1.3, sunDx: 0.1, sunY: 1.9, hemiSky: 0xcfe2f5, hemiGnd: 0x5a6b52, hemiI: 1.35, fillI: 0.25, lantern: 0, glow: 0, ff: 0, tint: [1.03, 1.01, 0.99], wtr: 1.0, glint: [0.95, 0.55, 0.28], sunVis: 1 },
+  { t: 0.7, name: '夕', dark: 0.6, fog: null, bg: null, sunColor: 0xffb36b, sunMul: 1.0, sunDx: -0.95, sunY: 1.0, hemiSky: 0x8a6bb8, hemiGnd: 0x2e4038, hemiI: 1.0, fillI: 0.35, lantern: 3.2, glow: 0.055, ff: 0.8, tint: [1, 1, 1], wtr: 1.0, glint: [1.0, 0.42, 0.13], sunVis: 1 },
+  { t: 0.9, name: '夜', dark: 1, fog: 0x1c2440, bg: 0x0d1226, sunColor: 0x8fa8ff, sunMul: 0.35, sunDx: -0.95, sunY: 1.2, hemiSky: 0x35406e, hemiGnd: 0x0e1420, hemiI: 0.5, fillI: 0.5, lantern: 4.2, glow: 0.075, ff: 1, tint: [0.13, 0.18, 0.42], wtr: 0.3, glint: [0.16, 0.2, 0.3], sunVis: 0 },
 ];
 let dayT = 0.7; // 夕方から始める
 let dayFixed = null; // 動作確認用: ?time=0..1 で時刻を固定できる
@@ -3087,6 +3094,20 @@ function applyTimeOfDay(dt) {
   const rt = REGION_RT[area];
   if (rt && rt.backdropMat) rt.backdropMat.color.setRGB(mix(k0.tint[0], k1.tint[0]), mix(k0.tint[1], k1.tint[1]), mix(k0.tint[2], k1.tint[2]));
   if (lakeRefs.mountains) lakeRefs.mountains.material.color.setRGB(mix(k0.tint[0], k1.tint[0]), mix(k0.tint[1], k1.tint[1]), mix(k0.tint[2], k1.tint[2]));
+  const lift = A.lift;
+  liftLight.intensity = 0;
+  if (lift) { // 地方ごとの明るさの底上げ（足元・人物＝環境光、空＝霧と背景色、遠景＝色味）
+    const n = mix(k0.dark, k1.dark), night = Math.max(0, (n - 0.6) / 0.4); // night は夕→夜で 0→1
+    liftLight.color.set(lift.color);
+    liftLight.intensity = lift.i * n;
+    _ca.set(lift.sky);
+    scene.fog.color.lerp(_ca, lift.skyMix * night);
+    scene.background.lerp(_ca, lift.skyMix * night);
+    if (rt && rt.backdropMat) {
+      const c = rt.backdropMat.color;
+      c.setRGB(c.r + lift.tint[0] * night, c.g + lift.tint[1] * night, c.b + lift.tint[2] * night);
+    }
+  }
   if (area === 'labyrinth') { // 大迷宮は時刻に左右されない闇（提灯の明かりが頼り）
     scene.fog.color.set(0x0a0a14);
     scene.background.set(0x05050a);
