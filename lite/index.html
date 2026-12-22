@@ -265,7 +265,7 @@
     <button id="startBtn" type="button">▶ はじめる</button>
     <button id="resumeBtn" type="button">▶ つづける</button>
   </div>
-  <div class="ver">HD-2D lite ver. A.104</div>
+  <div class="ver">HD-2D lite ver. A.105</div>
 </div>
 <div id="errbox" style="display:none; position:fixed; left:8px; right:8px; bottom:8px; z-index:20;
   color:#ffd7d7; background:rgba(80,10,10,.88); font:12px/1.5 monospace; padding:8px 10px;
@@ -1167,6 +1167,8 @@ let walkPhase = 0, rippleTimer = 0, lastStepInt = 0;
 let walkBounds = { minX: -15.5, maxX: 15.5, minZ: -3.05, maxZ: 6.2 };
 const camTarget = new THREE.Vector3(0, 0, 0.6);
 const camPos = new THREE.Vector3(0, 4.6, 9.0);
+let camGround = 0; // 立っている地面の高さ（なめらかに追う）
+const camZh = (z) => Math.max(z, -3) * 0.18; // 奥へ進んでもカメラを下げすぎない
 
 // 軌跡（仲間の追従用）
 const trail = [];
@@ -1936,14 +1938,14 @@ const REGIONS = {
   },
   youkai: {
     label: '妖怪の里',
-    terrain: { shape: 'village', cx: 170, halfW: 38, pathZ: 0.4, pathW: 1.35, backdropDy: -9, tuftKeep: 0.12, clear: { x: 171.5, w: 2.2, z: -3.5 },
+    terrain: { shape: 'village', deep: true, zFar: -37, zFine: -21.5, cx: 170, halfW: 42, pathZ: 0.4, pathW: 1.35, backdropDy: -9, backdropZ: -10, tuftKeep: 0.12,
       top: 'assets/gtex2_dusk.png', path: 'assets/gtex2_cobble.png', side: 'assets/gtex2_brick.png', cTop: 0xd8e0c8, cPath: 0xe0d8d4, cSide: 0xd8d0c8, gain: [0.95, 0.72, 0.95] },
     centerX: 170,
-    bounds: { minX: 153.4, maxX: 187.6, minZ: -3.4, maxZ: 4.6 },
-    fog: { color: 0x463257, near: 14, far: 44 },
+    bounds: { minX: 153.4, maxX: 187.6, minZ: -21.7, maxZ: 4.6 },
+    fog: { color: 0x463257, near: 18, far: 66 },
     bg: 0x2e3350,
     sun: { i: 2.3, pos: [156, 11, -4.5], tgt: [170, 0, 0.4] },
-    sub: '妖怪の里 ／ 移動： WASD・矢印キー ／ 北の端から海の底へ、西の端から霞の竹林へ、東の端からジャングルへ',
+    sub: '妖怪の里 ／ 移動： WASD・矢印キー ／ 五重塔の奥の鳥居から海の底へ、西の端から霞の竹林へ、東の端からジャングルへ',
     backdrop: 'assets/far_meadow.jpg',
     wadeZ: null,
     spawn: { x: 155.2, z: 0.4, row: 2 },
@@ -1989,7 +1991,7 @@ const REGIONS = {
     ],
     fireflies: { n: 14, seed: 41, box: { x: [155, 186], y: [0.4, 1.6], z: [-2.5, 3.5] } },
     exits: [
-      { edge: 'north', at: -3.2, to: 'umisoko', spawn: { x: 595, z: 3.6, row: 4, trail: [0, 1] } },
+      { edge: 'spot', x: 171.5, w: 0.8, at: -21.1, to: 'umisoko', spawn: { x: 595, z: 3.6, row: 4, trail: [0, 1] } },
       { edge: 'east', at: 187.2, to: 'jungle', spawn: { x: 664.8, z: 0.4, row: 2, trail: -1 } },
       { edge: 'west', at: 154.2, to: 'kasumi', spawn: { x: 1291.7, z: 0.4, row: 6, trail: 1 } },
     ],
@@ -2207,7 +2209,7 @@ const REGIONS = {
     exits: [
       { edge: 'north', at: -3.2, to: 'daishinrin', spawn: { x: 85, z: 2.2, row: 4, trail: [0, 1] } },
       { edge: 'east', at: 612.2, to: 'daikeikoku', spawn: { x: 410.2, z: 0.4, row: 2, trail: -1 } },
-      { edge: 'south', at: 4.45, to: 'youkai', spawn: { x: 170, z: -2.6, row: 0, trail: [0, -1] } },
+      { edge: 'south', at: 4.45, to: 'youkai', spawn: { x: 171.5, z: -20.3, row: 0, trail: [0, -1] } },
       { edge: 'west', at: 579.2, to: 'gunjou', spawn: { x: 1121.7, z: 0.4, row: 6, trail: 1 } },
     ],
   },
@@ -2423,6 +2425,44 @@ function tNoise(x, z) { // 0〜1。1周 = 1
 }
 const tStep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const tMix = (a, b, f) => a + (b - a) * f;
+// 妖怪の里の間取り。段の境目（石垣）・石段・家の位置は、地形・当たり判定・建物がすべてここを読む
+const VILLAGE = { edges: [-5.3, -10.6, -15.2], rise: [0.55, 0.6, 0.5], px: 171.5, pagodaZ: -17.9,
+  stairs: [{ x: 171.5, w: 1.2, lv: [0, 1, 2] }, { x: 159.4, w: 0.85, lv: [0] }, { x: 181.4, w: 0.85, lv: [0] }, { x: 164.2, w: 0.85, lv: [1] }, { x: 178.2, w: 0.85, lv: [1] }] };
+const vEdge = (i, x) => VILLAGE.edges[i] + (tNoise(x * 0.05, 0.3) - 0.5) * 1.1;
+const vRamp = (i, x, z) => Math.min(1, Math.max(0, (vEdge(i, x) + 0.95 - z) / 1.4)); // 石段の上り具合 0〜1
+let _vHouses = null;
+function villageHouses() {
+  if (_vHouses) return _vHouses;
+  const rnd = mulberry32(17), H = [];
+  for (const [z, n, s, lv, gap, far] of [[-8.2, 9, 0.86, 0, 2.7, 0], [-13.0, 9, 0.9, 1, 2.7, 0], [-18.4, 10, 0.92, 2, 5.4, 0], [-24.6, 13, 0.95, 3, 0, 1], [-29.6, 14, 1.0, 3, 0, 1]]) for (let i = 0; i < n; i++) {
+    const W = far ? 72 : 50, x = 170 - W / 2 + (i + 0.5) * W / n + (rnd() - 0.5) * 1.5, k = ['kawara', 'kaya', 'kawara', 'wood'][(rnd() * 4) | 0], v = (rnd() * 2) | 0, sc = s * (0.92 + rnd() * 0.16), ry = (rnd() - 0.5) * 0.24, zz = z + (rnd() - 0.5) * 0.4;
+    if (Math.abs(x - VILLAGE.px) < gap || VILLAGE.stairs.some((t) => t.lv.includes(lv + 1) && Math.abs(x - t.x) < 2.4)) continue;
+    H.push({ x, z: zz, s: sc, ry, k, v, far });
+  }
+  return (_vHouses = H);
+}
+const WALK_BLOCK = { // true = 通れない
+  village(x, z) {
+    for (let i = 0; i < 3; i++) {
+      const e = vEdge(i, x), on = z < e + 1.0 && z > e - 0.5;
+      const st = VILLAGE.stairs.find((t) => t.lv.includes(i) && Math.abs(x - t.x) < t.w + 0.3);
+      if (st) { if (on && Math.abs(x - st.x) > st.w - 0.28) return true; } // 石段の両わきの石垣
+      else if (Math.abs(z - e) < 0.38) return true;
+    }
+    return false;
+  },
+};
+const WALK_COLLIDERS = {
+  village() { return [...villageHouses().filter((h) => !h.far).map((h) => ({ x: h.x, z: h.z, r: 1.42 * h.s })), { x: VILLAGE.px, z: VILLAGE.pagodaZ, r: 1.6 }, { x: VILLAGE.px - 0.85, z: -20.9, r: 0.17 }, { x: VILLAGE.px + 0.85, z: -20.9, r: 0.17 }]; },
+};
+const WALK_KEEPOUT = { // 元からある草木や岩を置かない場所
+  village(x, z) { return z < -3.6 && (Math.abs(x - VILLAGE.px) < 2.6 || WALK_BLOCK.village(x, z + 0.5) || WALK_BLOCK.village(x, z - 0.5) || VILLAGE.stairs.some((t) => t.lv.some((i) => Math.abs(x - t.x) < 1.7 && Math.abs(z - vEdge(i, x)) < 2.2)) || villageHouses().some((h) => Math.hypot(h.x - x, h.z - z) < 2.3)); },
+};
+function walkBlocked(id, x, z) { const T = REGIONS[id].terrain; return !!(T && T.deep && WALK_BLOCK[T.shape](x, z)); }
+function canWalk(id, x, z, r = 0.3) {
+  const B = REGIONS[id].bounds; if (x < B.minX || x > B.maxX || z < B.minZ || z > B.maxZ || walkBlocked(id, x, z)) return false;
+  return !REGION_RT[id].colliders.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + r);
+}
 const TERRAIN_SHAPES = {
   // 紅蓮の火山：歩く岩棚 → 溶岩の谷 → 奥の岩山。中央に北へ抜ける岩の橋
   volcano(x, z, T) {
@@ -2454,10 +2494,10 @@ const TERRAIN_SHAPES = {
   village(x, z, T) {
     const n1 = tNoise(x * 0.045, z * 0.045), n2 = tNoise(x * 0.16 + 0.3, z * 0.16 + 0.7), pf = 1 - tStep(1.2, 2.4, Math.abs(z - T.pathZ));
     let y = ((n1 - 0.5) * 0.4 + (n2 - 0.5) * 0.12) * (1 - pf * 0.85);
-    const w = (tNoise(x * 0.05, 0.3) - 0.5) * 1.3, st = 1 - tStep(1.1, 1.35, Math.abs(x - T.cx - 1.5)); // st: 塔へ上がる石段の切り通し
-    let h = 0; for (const [e, d] of [[-5.3, 0.55], [-9.3, 0.6], [-13.0, 0.35]]) h += d * tMix(tStep(e + w, e + w - 0.14, z), tStep(e + 1.1, e - 2.2, z), st);
-    y = tMix(y, h + (n2 - 0.5) * 0.1, tStep(-3.6, -4.6, z));
-    return y - tStep(5.0, 9.5, z) * (0.6 + n1) - tStep(-18, -22, z) * 1.5;
+    let h = 0;
+    for (let i = 0; i < 3; i++) { const e = vEdge(i, x), st = VILLAGE.stairs.find((t) => t.lv.includes(i) && Math.abs(x - t.x) < t.w + 0.15), flat = tStep(e, e - 0.13, z); h += VILLAGE.rise[i] * (st ? tMix(vRamp(i, x, z), flat, tStep(st.w, st.w + 0.15, Math.abs(x - st.x))) : flat); }
+    y = tMix(y, h + (n2 - 0.5) * 0.08 + tStep(-21.8, -23.5, z) * 0.5, tStep(-3.6, -4.3, z));
+    return y - tStep(5.0, 9.5, z) * (0.6 + n1) - tStep(-32, -37, z) * 2.5;
   },
   // 黄昏の地：崩れた石畳の台地 → 深い谷 → 城の立つ岩山
   castle(x, z, T) {
@@ -2690,7 +2730,7 @@ function buildHouseCrowd(group, id, list) {
     for (const part of ['wall', 'wood', 'stone', 'roof', 'ridge', 'win']) {
       const m = new THREE.InstancedMesh(part === 'win' ? winGeo(g) : g[part], mt[part], L.length);
       L.forEach((h, i) => { M.compose(new THREE.Vector3(h.x, terrainY(id, h.x, h.z) - 0.05, h.z), Q.setFromAxisAngle(_tUp, h.ry), new THREE.Vector3(h.s, h.s, h.s)); m.setMatrixAt(i, M); });
-      m.frustumCulled = false; m.userData.noTerrain = true; group.add(m);
+      m.frustumCulled = false; m.userData.noTerrain = true; m.castShadow = part === 'roof' || part === 'wall'; m.receiveShadow = part !== 'win'; group.add(m);
     }
   }
 }
@@ -2732,29 +2772,30 @@ function buildBambooCrowd(group, id, list) {
 const LANDMARKS = {
   // 妖怪の里：段々に並ぶ家並み、五重塔、石段、提灯
   village(group, id, T) {
-    const rnd = mulberry32(17), px = T.cx + 1.5, H = [];
-    for (const [z, y0, n, s] of [[-7.4, 0, 9, 0.86], [-11.4, 0, 10, 0.86], [-15.6, 0, 12, 0.9]]) for (let i = 0; i < n; i++) {
-      const x = T.cx - 27 + (i + 0.5) * 54 / n + (rnd() - 0.5) * 1.6; if (Math.abs(x - px) < (z > -9 ? 2.6 : 3.6)) continue;
-      H.push({ x, z: z + (rnd() - 0.5) * 0.8, s: s * (0.9 + rnd() * 0.25), ry: (rnd() - 0.5) * 0.35, k: ['kawara', 'kaya', 'kawara', 'wood'][(rnd() * 4) | 0], v: (rnd() * 2) | 0 });
-    }
-    buildHouseCrowd(group, id, H);
-    // 五重塔
-    const pg = makePagoda(5), pz = -14.2; pg.position.set(px, terrainY(id, px, pz) - 0.1, pz); pg.scale.setScalar(0.8); pg.userData.noTerrain = true; group.add(pg);
-    // 塔へ上がる石段
+    const V = VILLAGE, px = V.px, rnd = mulberry32(5);
+    buildHouseCrowd(group, id, villageHouses());
+    const pg = makePagoda(5), pz = V.pagodaZ; pg.position.set(px, terrainY(id, px, pz) - 0.05, pz); pg.scale.setScalar(0.8); pg.userData.noTerrain = true; pg.traverse((o) => { if (o.isMesh) o.castShadow = true; }); group.add(pg);
+    // 石段と両わきの石垣
     const st = new BoxBag(0.5);
-    for (let i = 0; i < 26; i++) { const z = -4.4 - i * 0.32, y = Math.max(terrainY(id, px, z), terrainY(id, px, z - 0.3)); st.box(px, y + 0.0, z, 2.3, 0.22, 0.42, 0.9 + (i % 3) * 0.08); }
-    for (const sx of [-1.35, 1.35]) for (let i = 0; i < 7; i++) { const z = -4.6 - i * 1.35; st.box(px + sx, terrainY(id, px, z) + 0.1, z, 0.26, 0.62, 1.36, 0.84); }
-    group.add(st.mesh(texLambert('gtex2_cobble.png')));
-    // 提灯：通りの奥側に柱を立てて吊るす
-    const L = [], wood = new BoxBag(1);
-    for (let i = 0; i < 13; i++) {
-      const x = T.cx - 17.4 + i * 2.9 + (rnd() - 0.5) * 0.4, z = -4.0, y = terrainY(id, x, z);
-      if (Math.abs(x - px) < 1.5) continue;
-      wood.box(x, y + 0.95, z, 0.09, 1.9, 0.09, 0.8).box(x + 0.18, y + 1.82, z, 0.62, 0.07, 0.07, 0.8); L.push([x + 0.38, y + 1.48, z]);
+    for (const t of V.stairs) for (const i of t.lv) {
+      const e = vEdge(i, t.x), base = V.rise.slice(0, i).reduce((a, b) => a + b, 0), n = 6;
+      for (let k = 0; k < n; k++) { const z0 = e + 0.95 - k * 1.4 / n; st.box(t.x, base + V.rise[i] * (k + 1) / n - 0.2 - 0.03, z0 - 0.7 / n, t.w * 2 - 0.12, 0.4, 1.4 / n + 0.03, 0.88 + (k % 2) * 0.14); }
+      for (const sx of [-1, 1]) { st.box(t.x + sx * (t.w + 0.06), base + V.rise[i] / 2 + 0.04, e + 0.25, 0.24, V.rise[i] + 0.34, 1.46, 0.8); st.box(t.x + sx * (t.w + 0.06), base + V.rise[i] / 2 + 0.14, e + 1.02, 0.34, V.rise[i] + 0.5, 0.34, 0.95); }
     }
-    for (let i = 0; i < 6; i++) for (const sx of [-1.35, 1.35]) { const z = -4.9 - i * 1.5, y = terrainY(id, px, z); L.push([px + sx, y + 0.68, z]); }
+    group.add(st.mesh(texLambert('gtex2_cobble.png')));
+    // 提灯：柱に吊るす／石段の親柱に置く／家の軒先
+    const L = [], wood = new BoxBag(1), pole = (x, z, f) => { const y = terrainY(id, x, z); wood.box(x, y + 0.95, z, 0.09, 1.9, 0.09, 0.8).box(x + 0.18 * f, y + 1.82, z, 0.62, 0.07, 0.07, 0.8); L.push([x + 0.38 * f, y + 1.48, z]); };
+    for (let i = 0; i < 12; i++) { const x = 153.4 + i * 3.1 + (rnd() - 0.5) * 0.4; if (V.stairs.every((t) => !t.lv.includes(0) || Math.abs(x - t.x) > 1.6)) pole(x, -4.0, 1); }
+    for (const t of V.stairs) for (const i of t.lv) for (const sx of [-1, 1]) { const e = vEdge(i, t.x), base = V.rise.slice(0, i).reduce((a, b) => a + b, 0); L.push([t.x + sx * (t.w + 0.06), base + V.rise[i] + 0.62, e + 1.02]); }
+    for (const sx of [-2.35, 2.35]) for (const z of [-7.4, -9.2, -12.2, -13.8]) pole(px + sx, z, -Math.sign(sx));
+    for (const h of villageHouses()) if (!h.far && rnd() < 0.6) L.push([h.x + 1.05 * h.s, terrainY(id, h.x, h.z) + 1.0 * h.s, h.z + 1.28 * h.s]);
     group.add(wood.mesh(texLambert('surf_planks.png')));
     lanterns(group, L);
+    const tg = placeTorii(group, [], px, -20.9, 1.0); tg.position.y = terrainY(id, px, -20.9); tg.userData.noTerrain = true; // 奥の出口
+    // 里を囲む木立
+    const W = [], r2 = mulberry32(61);
+    for (let i = 0; i < 400 && W.length < 46; i++) { const x = 170 - 34 + r2() * 68, z = -21.9 - r2() * 1.7; if (Math.abs(x - px) < 2.0 || W.some((t) => Math.hypot(t.x - x, t.z - z) < 1.25)) continue; W.push({ x, z, s: 0.8 + r2() * 0.4, v: (r2() * 3) | 0 }); }
+    buildTreeCrowd(group, id, W, 'leaf_cluster.png');
   },
   // 黄昏の地：谷の向こうの岩山に立つ古城。手前の岸から石橋がかかる
   castle(group, id, T) {
@@ -2908,14 +2949,19 @@ function buildTerrainMesh(id) {
   // 網目：手前は細かく、遠い所は粗く
   const xs = [], zs = [];
   for (let x = T.cx - T.halfW; x <= T.cx + T.halfW + 1e-6; x += 1 / 5) xs.push(x);
-  for (let z = -22; z < -11; z += 1 / 3) zs.push(z);
-  for (let z = -11; z <= 10 + 1e-6; z += 1 / 7) zs.push(z);
+  const zf = T.zFine || -11;
+  for (let z = T.zFar || -22; z < zf - 1e-6; z += 1 / 3) zs.push(z);
+  for (let z = zf; z <= 10 + 1e-6; z += 1 / 7) zs.push(z);
   const nx = xs.length, nz = zs.length, pos = new Float32Array(nx * nz * 3), mask = new Float32Array(nx * nz * 2), idx = new Uint32Array((nx - 1) * (nz - 1) * 6);
   let q = 0;
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const k = j * nx + i, x = xs[i], z = zs[j];
     pos[k * 3] = x; pos[k * 3 + 1] = (j === 0) ? -9 : terrainY(id, x, z); pos[k * 3 + 2] = z;
     mask[k * 2] = 1 - tStep(0.7 * (T.pathW || 1), 1.9 * (T.pathW || 1), Math.abs(z - T.pathZ - (tNoise(x * 0.03, 0.5) - 0.5) * 1.2)); // 道
+    if (T.shape === 'village' && z < -3.4) { // 段の上の小道と、石段の前後も石畳
+      let q = tStep(1.75, 1.2, Math.abs(x - VILLAGE.px)); for (let i = 0; i < 3; i++) { const e = vEdge(i, x); q = Math.max(q, tStep(0.85, 0.45, Math.abs(z - e + 1.15))); for (const t of VILLAGE.stairs) if (t.lv.includes(i)) q = Math.max(q, tStep(1.3, 0.8, Math.abs(x - t.x)) * tStep(2.6, 1.9, Math.abs(z - e))); }
+      if (z > -22) mask[k * 2] = Math.max(mask[k * 2], q);
+    }
     let c = 0; for (const p of T.pools || []) c = Math.max(c, 1 - tStep(0.5, 1.15, Math.hypot((x - p.x) / p.rx, (z - p.z) / p.rz)));
     mask[k * 2 + 1] = c; // 溶岩だまり
     if (i < nx - 1 && j < nz - 1) { idx[q++] = k; idx[q++] = k + nx; idx[q++] = k + 1; idx[q++] = k + 1; idx[q++] = k + nx; idx[q++] = k + nx + 1; }
@@ -2990,7 +3036,13 @@ function buildTerrainMesh(id) {
   lava.rotation.x = -Math.PI / 2; lava.position.set(T.cx, T.lavaY, -7); group.add(lava);
 }
 function settleRegionOnTerrain(id) { // 小物の足元を地面に合わせる（地方を作った直後に1回）
-  const { group } = REGION_RT[id], b = REGIONS[id].bounds, T = REGIONS[id].terrain;
+  const { group, colliders } = REGION_RT[id], b = REGIONS[id].bounds, T = REGIONS[id].terrain;
+  if (T.deep) { // 奥まで歩ける地方：建物の場所にかかる飾りを、当たり判定ごとどける
+    const bad = WALK_KEEPOUT[T.shape];
+    for (const m of [...group.children]) if (!m.userData.noTerrain && bad(m.position.x, m.position.z)) group.remove(m);
+    for (let i = colliders.length - 1; i >= 0; i--) if (bad(colliders[i].x, colliders[i].z)) colliders.splice(i, 1);
+    colliders.push(...WALK_COLLIDERS[T.shape]());
+  }
   for (const m of [...group.children]) {
     if (m.userData.noTerrain) continue;
     const x = m.position.x, z = m.position.z, y = terrainY(id, x, z);
@@ -3002,7 +3054,14 @@ function settleRegionOnTerrain(id) { // 小物の足元を地面に合わせる�
     else m.position.y += y - 0.03;
   }
 }
-function liftActorsOnTerrain() { // 毎フレーム：各処理が決めた上下動に地面の高さを足す
+// 建物や木の陰に入った人を、うっすら影絵で見せる（奥まで歩ける地方だけ）
+const ghosts = [player, yui, rei].map((ch) => {
+  const m = new THREE.Mesh(ch.geometry, new THREE.MeshBasicMaterial({ map: ch.userData.tex, color: 0x9fc4ff, transparent: true, opacity: 0.42, alphaTest: 0.3, depthFunc: THREE.GreaterDepth, depthWrite: false, fog: false, side: THREE.DoubleSide }));
+  m.material.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = mix(diffuse, diffuseColor.rgb, 0.45);'); }; // 黒い装束でも見えるように
+  m.position.z = 0.55; m.renderOrder = 9; ch.add(m); return m;
+});
+function liftActorsOnTerrain() {
+  { const on = !!(REGIONS[area].terrain && REGIONS[area].terrain.deep); for (const g of ghosts) g.visible = on; } // 毎フレーム：各処理が決めた上下動に地面の高さを足す
   const T = REGIONS[area].terrain;
   if (!T) return;
   for (const o of [player, yui, rei, partyLight, partyGlow]) o.position.y += terrainY(area, o.position.x, o.position.z);
@@ -3021,14 +3080,14 @@ function buildRegion(id, def) {
   scene.add(group);
   const colliders = [];
   const rng = mulberry32(1000 + id.length * 77 + id.charCodeAt(0));
-  let backdropMat = null;
+  let backdropMat = null, bgBoard = null;
   if (def.backdrop) { // 地方ごとの遠景ボード（北の奥）
     const bTex = loadTex(def.backdrop);
     bTex.magFilter = THREE.LinearFilter;
     backdropMat = new THREE.MeshBasicMaterial({ map: bTex, fog: false });
     const board = new THREE.Mesh(new THREE.PlaneGeometry(96, 40), backdropMat);
     board.position.set(def.centerX + 6, 8.5 + ((def.terrain && def.terrain.backdropDy) || 0), -30);
-    board.userData.noTerrain = true;
+    board.userData.noTerrain = true; board.userData.z0 = -30 + ((def.terrain && def.terrain.backdropZ) || 0); board.userData.y0 = board.position.y; board.position.z = board.userData.z0; bgBoard = board;
     group.add(board);
   }
   for (const g of def.terrain ? [] : def.grounds || []) { // 立体地形のある地方は平らな板を敷かない（buildTerrainMesh が作る）
@@ -3140,7 +3199,7 @@ function buildRegion(id, def) {
   }
   if (def.fireflies) addFireflies(group, def.fireflies.n, def.fireflies.box, def.fireflies.seed);
   if (def.custom && CUSTOM_BUILDERS[def.custom]) CUSTOM_BUILDERS[def.custom](group);
-  REGION_RT[id] = { group, colliders, npcs, backdropMat, enemies };
+  REGION_RT[id] = { group, colliders, npcs, backdropMat, enemies, board: bgBoard };
   if (def.terrain) settleRegionOnTerrain(id);
 }
 
@@ -3152,7 +3211,7 @@ REGIONS.hakurei.enemies = [ { kind: 'yukio', x: 336, z: 1.8 }, { kind: 'yukiooka
 REGIONS.daishinrin.enemies = [ { kind: 'kumo', x: 76, z: 0.6 }, { kind: 'kinokoob', x: 87, z: 1.8 }, { kind: 'kitsune', x: 94, z: 0.2 }, { kind: 'x_boar', x: 98, z: 2.2 }, { kind: 'x_acorn', x: 82, z: 2.8 }, { kind: 'deer', x: 72, z: 1.4 }, { kind: 'deer', x: 91, z: 2.6 }, { kind: 'foxsq', x: 79, z: 0.9 }, { kind: 'foxsq', x: 96, z: 1.1 }, { kind: 'morikuma', x: 85, z: 3.0 } ];
 REGIONS.daikeikoku.enemies = [ { kind: 'bandit', x: 419, z: 1.6 }, { kind: 'x_kappa', x: 429, z: 2.2 }, { kind: 'vulture', x: 435, z: 1.0 }, { kind: 'golem', x: 432, z: 2.6 }, { kind: 'kgolem', x: 425, z: 2.9 }, { kind: 'gorori', x: 422, z: 0.8 } ];
 REGIONS.umisoko.enemies = [ { kind: 'kurage', x: 589, z: 1.8 }, { kind: 'x_bluejelly', x: 598, z: 2.4 }, { kind: 'tako', x: 604, z: 1.2 }, { kind: 'x_darkocto', x: 584, z: 2.6 }, { kind: 'utsubo', x: 607, z: 2.0 }, { kind: 'ankou', x: 592, z: 0.7 }, { kind: 'ankou', x: 601, z: 3.0 } ];
-REGIONS.youkai.enemies = [ { kind: 'hitotsume', x: 162, z: 1.6 }, { kind: 'chouchin', x: 168, z: 2.4 }, { kind: 'karakasa', x: 175, z: 1.2 }, { kind: 'nurikabe', x: 181, z: 2.0 }, { kind: 'pontanuki', x: 178, z: 3.0 }, { kind: 'onibi', x: 158, z: 2.6 } ];
+REGIONS.youkai.enemies = [ { kind: 'hitotsume', x: 162, z: 1.6 }, { kind: 'chouchin', x: 165.5, z: -6.4 }, { kind: 'karakasa', x: 176.5, z: -6.4 }, { kind: 'nurikabe', x: 181, z: 2.0 }, { kind: 'pontanuki', x: 177, z: -16.6 }, { kind: 'onibi', x: 166, z: -11.7 } ];
 REGIONS.jungle.enemies = [ { kind: 'wani', x: 673, z: 1.8 }, { kind: 'kaeru', x: 680, z: 2.4 }, { kind: 'dokuhebi', x: 687, z: 1.2 }, { kind: 'oumu', x: 692, z: 2.6 }, { kind: 'gama', x: 668, z: 1.0 }, { kind: 'oowani', x: 683, z: 3.0 }, { kind: 'cobra', x: 676, z: 3.1 }, { kind: 'cobra', x: 690, z: 0.7 } ];
 REGIONS.tasogare.enemies = [ { kind: 'yamiinu', x: 759, z: 1.8 }, { kind: 'akuryou', x: 768, z: 2.4 }, { kind: 'mukade', x: 774, z: 1.4 }, { kind: 'shinigami', x: 754, z: 2.6 }, { kind: 'nue', x: 765, z: 3.0 }, { kind: 'hirari', x: 762, z: 1.0 }, { kind: 'hirari', x: 771, z: 2.0 } ];
 REGIONS.hyouga.enemies = [ { kind: 'koorioni', x: 844, z: 1.8 }, { kind: 'yukio', x: 854, z: 2.4 }, { kind: 'raichou', x: 860, z: 1.2 }, { kind: 'hyouga', x: 850, z: 3.0 }, { kind: 'koorislime', x: 847, z: 0.8 }, { kind: 'koorislime', x: 857, z: 2.9 } ];
@@ -3805,8 +3864,9 @@ function applyTimeOfDay(dt) {
   mixC(scene.background, k0.bg !== null ? k0.bg : A.bg, k1.bg !== null ? k1.bg : A.bg);
   mixC(sun.color, k0.sunColor, k1.sunColor);
   sun.intensity = A.sun.i * mix(k0.sunMul, k1.sunMul);
-  const baseDist = Math.abs(A.sun.pos[0] - A.centerX) || 14;
-  sun.position.set(A.centerX + mix(k0.sunDx, k1.sunDx) * baseDist, A.sun.pos[1] * mix(k0.sunY, k1.sunY), A.sun.pos[2]);
+  const baseDist = Math.abs(A.sun.pos[0] - A.centerX) || 14, sunDz = A.terrain && A.terrain.deep ? Math.min(0, camTarget.z) : 0; // 影の範囲を人に付いて行かせる
+  sun.position.set(A.centerX + mix(k0.sunDx, k1.sunDx) * baseDist, A.sun.pos[1] * mix(k0.sunY, k1.sunY), A.sun.pos[2] + sunDz);
+  sun.target.position.z = A.sun.tgt[2] + sunDz;
   mixC(hemi.color, k0.hemiSky, k1.hemiSky);
   mixC(hemi.groundColor, k0.hemiGnd, k1.hemiGnd);
   hemi.intensity = mix(k0.hemiI, k1.hemiI);
@@ -3889,7 +3949,7 @@ function teleportTo(x, z, faceRow, trailSign, cx) {
     setFrameC(ch, faceRow, 1);
   }
   camTarget.set(cx + (player.position.x - cx) * 0.82, 0, player.position.z * 0.55);
-  camPos.set(camTarget.x, 4.6 + camTarget.z * 0.18, camTarget.z + 8.4);
+  camPos.set(camTarget.x, 4.6 + camZh(camTarget.z), camTarget.z + 8.4);
 }
 function startTransition(exit) {
   if (transitioning) return;
@@ -3914,6 +3974,8 @@ function startTransition(exit) {
     const b = REGIONS[startRegion].bounds;
     sp.x = Math.min(b.maxX - 0.5, Math.max(b.minX + 0.5, xParam));
   }
+  const zParam = parseFloat(new URLSearchParams(location.search).get('z')); // 動作確認用: ?z=<数値>
+  if (Number.isFinite(zParam)) sp.z = Math.min(4.2, Math.max(REGIONS[startRegion].bounds.minZ + 0.4, zParam));
   player.position.set(sp.x, 0, sp.z);
   dirRow = sp.row;
   setFrameC(player, sp.row, 1);
@@ -5133,6 +5195,9 @@ function updateFieldEnemies(dt, t) {
           e.tx = THREE.MathUtils.clamp(e.home.x + (Math.random() - 0.5) * 7, R.bounds.minX + 0.6, R.bounds.maxX - 0.6);
           e.tz = THREE.MathUtils.clamp(e.home.z + (Math.random() - 0.5) * 3.4, R.bounds.minZ + 0.5, R.bounds.maxZ - 0.5);
         }
+        if (REGIONS[area].terrain && REGIONS[area].terrain.deep) for (let q = 1; q <= 14; q++) { // 建物や石垣を抜ける行き先はやめる
+          const u = q / 14; if (!canWalk(area, p.x + (e.tx - p.x) * u, p.z + (e.tz - p.z) * u, 0.25)) { const v = Math.max(0, u - 0.15); e.tx = p.x + (e.tx - p.x) * v; e.tz = p.z + (e.tz - p.z) * v; break; }
+        }
         e.wait = 1.2 + Math.random() * 2.6;
       }
       p.y = 0;
@@ -5586,6 +5651,14 @@ function animate() {
     player.position.x = THREE.MathUtils.clamp(px + vel.x * dt, walkBounds.minX, walkBounds.maxX);
     player.position.z = THREE.MathUtils.clamp(pz + vel.y * dt, walkBounds.minZ, walkBounds.maxZ);
     resolveCollisions(player.position, 0.3);
+    if (R.terrain && R.terrain.deep && !walkBlocked(area, px, pz)) { // 石垣などは、沿って滑るように止まる
+      const q = player.position;
+      if (walkBlocked(area, q.x, q.z)) {
+        const n = Math.max(Math.abs(q.x - px), Math.abs(q.z - pz)) * 0.7 + 0.002; // 斜めの縁でも引っかからないよう、少し横へずらす候補も試す
+        const c = [[q.x, pz], [px, q.z], [q.x, pz + n], [q.x, pz - n], [px + n, q.z], [px - n, q.z]].find(([x, z]) => (Math.abs(x - px) > 1e-6 || Math.abs(z - pz) > 1e-6) && !walkBlocked(area, x, z)) || [px, pz];
+        q.x = c[0]; q.z = c[1];
+      }
+    }
     const moved = Math.hypot(player.position.x - px, player.position.z - pz);
     if (spd > 0.35) {
       const want = rowFromVel(vel.x, vel.y);
@@ -5648,7 +5721,8 @@ function animate() {
   if (!transitioning) {
     for (const ex of R.exits || []) {
       let hit = false;
-      if (ex.edge === 'east') hit = player.position.x > ex.at;
+      if (ex.edge === 'spot') hit = player.position.z < ex.at && Math.abs(player.position.x - ex.x) < ex.w;
+      else if (ex.edge === 'east') hit = player.position.x > ex.at;
       else if (ex.edge === 'west') hit = player.position.x < ex.at;
       else if (ex.edge === 'north') hit = player.position.z < ex.at;
       else if (ex.edge === 'south') hit = player.position.z > ex.at;
@@ -5702,10 +5776,12 @@ function animate() {
   // カメラ追従（地方の中心を基準に緩やかにパンする）
   const ccx = R.centerX;
   camTarget.lerp(new THREE.Vector3(player.position.x, 0, player.position.z), 1 - Math.pow(0.002, dt));
-  const wantPos = new THREE.Vector3(camTarget.x, CAMSET.height + camTarget.z * 0.18, camTarget.z + CAMSET.dist); // 既定: 高さ6.7・距離8.4（設定画面で変更可）
+  const wantPos = new THREE.Vector3(camTarget.x, CAMSET.height + camZh(camTarget.z), camTarget.z + CAMSET.dist); // 既定: 高さ6.7・距離8.4（設定画面で変更可）
   camPos.lerp(wantPos, 1 - Math.pow(0.002, dt));
-  camera.position.copy(camPos);
-  camera.lookAt(camTarget.x, CAMSET.look, camTarget.z - 1.6);
+  camGround += ((R.terrain && R.terrain.deep ? terrainY(area, player.position.x, player.position.z) : 0) - camGround) * (1 - Math.pow(0.02, dt));
+  camera.position.copy(camPos); camera.position.y += camGround;
+  camera.lookAt(camTarget.x, CAMSET.look + camGround, camTarget.z - 1.6);
+  if (R.terrain && R.terrain.deep && REGION_RT[area].board) { const b = REGION_RT[area].board; b.position.z = b.userData.z0 + Math.min(0, camTarget.z); b.position.y = b.userData.y0 + camGround; }
 
   // 背景ボードと夕日の位置（カメラに追随。湖畔エリアのみ）
   if (area === 'hajimari' && lakeRefs.mountains) {
@@ -5732,8 +5808,8 @@ function animate() {
 
   composer.render();
   if (settingsOpen && pvRenderer && pvCam) { // 設定画面のミニビューワー（スライダー値で即時描画）
-    pvCam.position.set(camTarget.x, CAMSET.height + camTarget.z * 0.18, camTarget.z + CAMSET.dist);
-    pvCam.lookAt(camTarget.x, CAMSET.look, camTarget.z - 1.6);
+    pvCam.position.set(camTarget.x, CAMSET.height + camZh(camTarget.z) + camGround, camTarget.z + CAMSET.dist);
+    pvCam.lookAt(camTarget.x, CAMSET.look + camGround, camTarget.z - 1.6);
     pvRenderer.render(scene, pvCam);
   }
 }
