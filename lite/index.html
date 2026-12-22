@@ -1664,7 +1664,10 @@ const REGIONS = {
     bounds: { minX: 1173.4, maxX: 1207.6, minZ: -3.4, maxZ: 4.6 },
     fog: { color: 0x40201c, near: 13, far: 42 },
     bg: 0x2e1712,
-    lift: { color: 0xffb08c, i: 1.8, sky: 0x4a2430, skyMix: 0.5, tint: [0.42, 0.24, 0.2] }, // 溶岩の照り返しで明るく（夜ほど強く効く）
+    lift: { color: 0xffb08c, i: 1.8, sky: 0x4a2430, skyMix: 0.5, tint: [0.42, 0.24, 0.2], haze: 0x7a4a44 }, // 溶岩の照り返しで明るく（夜ほど強く効く）
+    terrain: { shape: 'volcano', cx: 1190, halfW: 40, lavaY: -1.35, backdropDy: -12.2, // 立体地形（標準 第4〜6項）
+      pools: [{ x: 1182, z: -1.6, rx: 4.2, rz: 2.2 }, { x: 1200, z: 1.8, rx: 3.3, rz: 1.8 }], // 浅い溶岩だまり（歩ける。元の lava の位置）
+      top: 'assets/gtex_lavarock.png', path: 'assets/gtex_dirt.png', side: 'assets/surf_rock.png', cTop: 0xffe0d4, cPath: 0xd8b4a4, cSide: 0x94685e, gain: [2.3, 1.15, 1.0] },
     sun: { i: 2.0, pos: [1176, 10, -4.5], tgt: [1190, 0, 0.4] },
     sub: '紅蓮の火山 ／ 移動： WASD・矢印キー ／ 北の端から灼砂の砂漠へ、東の端から霞の竹林へ',
     backdrop: 'assets/far_volcano.jpg',
@@ -2289,6 +2292,187 @@ function setCharFrame(el, row, col, hPx, rows = 8) {
   el.style.backgroundPosition = (-col * 176 * s) + 'px ' + (-row * 224 * s) + 'px';
 }
 
+// ================= 立体地形（NONO GAMES 立体地形の標準 v0.1 に準拠。REGIONS の terrain がある地方だけに効く） =================
+// ・歩ける範囲と当たり判定は bounds / colliders のまま。ここは「見た目の高さ」だけを決める
+// ・terrainY(地方, x, z) が高さの唯一の出どころ。地面の網目も、人・敵・小物の足元もこれを読む
+const _tNoise = (() => { // 端がつながる 128×128 のノイズ表（毎回計算せず表から読む）
+  const N = 128, out = new Float32Array(N * N), rnd = mulberry32(90210);
+  let amp = 1, sum = 0;
+  for (let cells = 8; cells <= 64; cells *= 2) {
+    const g = new Float32Array(cells * cells).map(() => rnd());
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const u = x / N * cells, v = y / N * cells, i = u | 0, j = v | 0;
+      let a = u - i, b = v - j; a = a * a * (3 - 2 * a); b = b * b * (3 - 2 * b);
+      const i1 = (i + 1) % cells, j1 = (j + 1) % cells;
+      out[y * N + x] += amp * ((g[j * cells + i] * (1 - a) + g[j * cells + i1] * a) * (1 - b) + (g[j1 * cells + i] * (1 - a) + g[j1 * cells + i1] * a) * b);
+    }
+    sum += amp; amp *= 0.5;
+  }
+  for (let i = 0; i < out.length; i++) out[i] /= sum;
+  return { N, out };
+})();
+function tNoise(x, z) { // 0〜1。1周 = 1
+  const { N, out } = _tNoise;
+  let u = (x - Math.floor(x)) * N, v = (z - Math.floor(z)) * N;
+  const i = Math.min(N - 1, u | 0), j = Math.min(N - 1, v | 0); u -= i; v -= j;
+  const i1 = (i + 1) % N, j1 = (j + 1) % N;
+  return (out[j * N + i] * (1 - u) + out[j * N + i1] * u) * (1 - v) + (out[j1 * N + i] * (1 - u) + out[j1 * N + i1] * u) * v;
+}
+const tStep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const tMix = (a, b, f) => a + (b - a) * f;
+const TERRAIN_SHAPES = {
+  // 紅蓮の火山：歩く岩棚 → 溶岩の谷 → 奥の岩山。中央に北へ抜ける岩の橋
+  volcano(x, z, T) {
+    const cx = x - T.cx;
+    const n1 = tNoise(x * 0.045, z * 0.045), n2 = tNoise(x * 0.16 + 0.3, z * 0.16 + 0.7);
+    const pathF = 1 - tStep(0.9, 2.4, Math.abs(z - 0.4 - (tNoise(x * 0.03, 0.5) - 0.5) * 1.2)); // 道のそばは平ら
+    let y = (n1 - 0.5) * 0.7 * (1 - pathF * 0.75) + (n2 - 0.5) * 0.16;
+    // 溶岩だまりは浅い窪み（歩ける）
+    for (const p of T.pools) { const d = Math.hypot((x - p.x) / p.rx, (z - p.z) / p.rz) + (n2 - 0.5) * 0.5; y -= 0.16 * (1 - tStep(0.55, 1.05, d)); }
+    // 谷
+    const edgeN = (tNoise(x * 0.09, 0.2) - 0.5) * 1.5 + (n2 - 0.5) * 0.7;
+    const bridge = 1 - tStep(1.0, 2.0, Math.abs(cx - 1.5 + (tNoise(0.1, z * 0.07) - 0.5) * 2) + (n2 - 0.5) * 0.8);
+    const near = tStep(-3.75, -4.75, z + edgeN * 0.35), far = tStep(-8.6, -10.2, z + edgeN * 1.3);
+    const gorge = near * (1 - far) * (1 - bridge);
+    y = tMix(y, -2.3 + n2 * 0.5, gorge);
+    // 奥の岩山：段々の棚＋尖り
+    const back = tStep(-8.2, -10.6, z + edgeN * 1.3) * (1 - bridge * (1 - tStep(-10, -14, z)));
+    if (back > 0) {
+      const r = 1 - Math.abs(2 * tNoise(x * 0.055 + 0.4, z * 0.055) - 1);
+      let h = -1.0 + r * r * 1.7 + (tNoise(x * 0.021 + 0.15, z * 0.03) - 0.5) * 6.5;
+      const st = 0.55, k = Math.floor(h / st), f = h / st - k; h = (k + tStep(0.35, 0.9, f)) * st; // 棚
+      h = Math.max(h, -1.1) - tStep(-15, -22, z) * 2.2;
+      y = tMix(y, h, back);
+    }
+    y -= tStep(5.0, 9.5, z) * (0.9 + n1); // 手前は下げて視界を空ける
+    return y;
+  },
+};
+function terrainY(id, x, z) {
+  const T = REGIONS[id] && REGIONS[id].terrain;
+  return T ? TERRAIN_SHAPES[T.shape](x, z, T) : 0;
+}
+const _tn = new THREE.Vector3(), _tq = new THREE.Quaternion(), _tFlat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2), _tUp = new THREE.Vector3(0, 1, 0);
+function layOnTerrain(m, id) { // 丸い影を斜面に沿わせる
+  const x = m.position.x, z = m.position.z, e = 0.22, y = terrainY(id, x, z);
+  _tn.set(terrainY(id, x - e, z) - terrainY(id, x + e, z), 2 * e, terrainY(id, x, z - e) - terrainY(id, x, z + e)).normalize();
+  m.quaternion.copy(_tq.setFromUnitVectors(_tUp, _tn)).multiply(_tFlat);
+  m.position.y = y + 0.03;
+}
+let _tNoiseTex = null;
+function terrainNoiseTex() {
+  if (_tNoiseTex) return _tNoiseTex;
+  const S = 256, d = new Uint8Array(S * S * 4);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const o = (y * S + x) * 4, u = x / S, v = y / S;
+    d[o] = tNoise(u, v) * 255; d[o + 1] = tNoise(u + 0.37, v + 0.61) * 255; d[o + 2] = tNoise(u * 2, v * 2 + 0.2) * 255; d[o + 3] = 255;
+  }
+  const t = new THREE.DataTexture(d, S, S); t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
+  return (_tNoiseTex = t);
+}
+const tTex = (p) => { const t = loadTex(p); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+function buildTerrainMesh(id) {
+  const T = REGIONS[id].terrain, group = REGION_RT[id].group;
+  // 網目：手前は細かく、遠い所は粗く
+  const xs = [], zs = [];
+  for (let x = T.cx - T.halfW; x <= T.cx + T.halfW + 1e-6; x += 1 / 5) xs.push(x);
+  for (let z = -22; z < -11; z += 1 / 3) zs.push(z);
+  for (let z = -11; z <= 10 + 1e-6; z += 1 / 7) zs.push(z);
+  const nx = xs.length, nz = zs.length, pos = new Float32Array(nx * nz * 3), mask = new Float32Array(nx * nz * 2), idx = new Uint32Array((nx - 1) * (nz - 1) * 6);
+  let q = 0;
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const k = j * nx + i, x = xs[i], z = zs[j];
+    pos[k * 3] = x; pos[k * 3 + 1] = (j === 0) ? -9 : terrainY(id, x, z); pos[k * 3 + 2] = z;
+    mask[k * 2] = 1 - tStep(0.7, 1.9, Math.abs(z - 0.4 - (tNoise(x * 0.03, 0.5) - 0.5) * 1.2)); // 道
+    let c = 0; for (const p of T.pools) c = Math.max(c, 1 - tStep(0.5, 1.15, Math.hypot((x - p.x) / p.rx, (z - p.z) / p.rz)));
+    mask[k * 2 + 1] = c; // 溶岩だまり
+    if (i < nx - 1 && j < nz - 1) { idx[q++] = k; idx[q++] = k + nx; idx[q++] = k + 1; idx[q++] = k + 1; idx[q++] = k + nx; idx[q++] = k + nx + 1; }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('aMask', new THREE.BufferAttribute(mask, 2));
+  geo.setIndex(new THREE.BufferAttribute(idx, 1));
+  geo.computeVertexNormals();
+  const U = { tN: { value: terrainNoiseTex() }, tTop: { value: tTex(T.top) }, tPath: { value: tTex(T.path) }, tSide: { value: tTex(T.side) },
+    cTop: { value: new THREE.Color(T.cTop).multiplyScalar(T.gain[0]) }, cPath: { value: new THREE.Color(T.cPath).multiplyScalar(T.gain[1]) }, cSide: { value: new THREE.Color(T.cSide).multiplyScalar(T.gain[2]) }, uT: waterUniforms.uTime, uLavaY: { value: T.lavaY } };
+  const mat = new THREE.MeshLambertMaterial(); // つや消しなので軽い方の材質で足りる
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aMask; varying vec2 vMk; varying vec3 vWp, vWn;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMk = aMask; vWp = (modelMatrix * vec4(position, 1.0)).xyz; vWn = normal;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec2 vMk; varying vec3 vWp, vWn; uniform sampler2D tN, tTop, tPath, tSide; uniform vec3 cTop, cPath, cSide; uniform float uT, uLavaY; vec3 tEmi;`)
+      .replace('#include <map_fragment>', `
+      vec3 wn = normalize(vWn);
+      vec3 nA = texture2D(tN, vWp.xz * 0.05).rgb, nB = texture2D(tN, vWp.xz * 0.23).rgb;
+      float up = smoothstep(0.62, 0.86, wn.y + (nB.r - 0.5) * 0.22);
+      vec3 top = texture2D(tTop, vWp.xz * 0.36).rgb * cTop;
+      top *= 0.62 + 0.8 * nA.r + 0.35 * (nB.g - 0.5);
+      float pt = smoothstep(0.35, 0.65, vMk.x + (nB.b - 0.5) * 0.9);
+      vec3 pth = texture2D(tPath, vWp.xz * 0.36).rgb * cPath * (0.75 + 0.5 * nB.r);
+      top = mix(top, pth, pt * 0.85);
+      vec2 su = abs(wn.x) > abs(wn.z) ? vWp.zy : vWp.xy;
+      vec3 sid = texture2D(tSide, su * vec2(0.42, 0.55)).rgb * cSide;
+      float band = vWp.y * 5.0 + (nA.g - 0.5) * 5.0;
+      sid *= 0.72 + 0.4 * smoothstep(0.25, 0.75, abs(fract(band) - 0.5) * 2.0) * (0.6 + 0.8 * nB.g);
+      diffuseColor.rgb = mix(sid, top, up);
+      // 溶岩だまり：黒い殻の割れ目が光る
+      vec2 cw = vWp.xz * 0.115 + (nB.rg - 0.5) * 0.05;
+      float ra = abs(texture2D(tN, cw).b - 0.5), rb = abs(texture2D(tN, cw * 1.7 + 0.31).g - 0.5);
+      float pool = smoothstep(0.25, 0.7, vMk.y + (nB.g - 0.5) * 0.7);
+      float cr = max(1.0 - smoothstep(0.0, 0.035, ra), (1.0 - smoothstep(0.0, 0.022, rb)) * 0.8) * pool;
+      float pulse = 0.8 + 0.2 * sin(uT * 1.1 + nA.r * 14.0);
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.55, 0.42, 0.42), pool * 0.7);
+      tEmi = vec3(1.0, 0.2, 0.03) * cr * 1.35 * pulse + vec3(0.32, 0.045, 0.01) * pool * 0.55 * pulse;
+      // 谷の溶岩の照り返し（低いほど・谷に近いほど明るい）
+      float gl = exp(-max(0.0, vWp.y - uLavaY) * 1.5) * smoothstep(-3.0, -4.6, vWp.z);
+      tEmi += vec3(1.0, 0.23, 0.05) * gl * (0.35 + 0.65 * nB.r) * pulse * 0.95;`)
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += tEmi;');
+  };
+  const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.userData.terrain = true;
+  group.add(m);
+  // 谷を流れる溶岩（1枚の板。奥から手前の岩壁に隠れる）
+  const lm = new THREE.ShaderMaterial({ fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), tN: U.tN, uT: waterUniforms.uTime },
+    vertexShader: `varying vec3 vWp;\n#include <fog_pars_vertex>\nvoid main(){ vWp = (modelMatrix * vec4(position, 1.0)).xyz; vec4 mvPosition = viewMatrix * vec4(vWp, 1.0); gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}`,
+    fragmentShader: `varying vec3 vWp; uniform sampler2D tN; uniform float uT;\n#include <common>\n#include <fog_pars_fragment>\nvoid main(){
+      vec2 p = vWp.xz * vec2(0.055, 0.1); vec2 w = (texture2D(tN, p * 0.7 + vec2(uT * 0.004, 0.0)).rg - 0.5) * 0.22;
+      float a = texture2D(tN, p + w - vec2(uT * 0.011, 0.0)).r, b = texture2D(tN, p * 2.3 - w - vec2(uT * 0.017, 0.0)).g;
+      float h = a * 0.62 + b * 0.38;
+      float crust = smoothstep(0.5, 0.6, h);
+      vec3 hot = mix(vec3(1.0, 0.33, 0.04), vec3(0.85, 0.1, 0.01), smoothstep(0.36, 0.52, h));
+      vec3 col = mix(hot, vec3(0.1, 0.022, 0.018), crust * 0.9);
+      col += vec3(0.9, 0.2, 0.03) * (1.0 - smoothstep(0.0, 0.03, abs(h - 0.52))) * 0.5;
+      gl_FragColor = vec4(col, 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      #include <fog_fragment>
+    }` });
+  const lava = new THREE.Mesh(new THREE.PlaneGeometry(T.halfW * 2, 9), lm);
+  lava.rotation.x = -Math.PI / 2; lava.position.set(T.cx, T.lavaY, -7); group.add(lava);
+}
+function settleRegionOnTerrain(id) { // 小物の足元を地面に合わせる（地方を作った直後に1回）
+  const { group } = REGION_RT[id], b = REGIONS[id].bounds;
+  for (const m of [...group.children]) {
+    if (m.userData.noTerrain) continue;
+    const x = m.position.x, z = m.position.z, y = terrainY(id, x, z);
+    if (z < b.minZ - 0.3 && y < -0.45) { group.remove(m); continue; } // 谷の上に浮いてしまう飾りは置かない
+    if (m.renderOrder === 1) layOnTerrain(m, id); // blobShadow
+    else m.position.y += y - 0.03;
+  }
+}
+function liftActorsOnTerrain() { // 毎フレーム：各処理が決めた上下動に地面の高さを足す
+  const T = REGIONS[area].terrain;
+  if (!T) return;
+  for (const o of [player, yui, rei, partyLight, partyGlow]) o.position.y += terrainY(area, o.position.x, o.position.z);
+  for (const n of activeNPCs) if (!n.mesh.userData.tex) n.mesh.position.y += terrainY(area, n.mesh.position.x, n.mesh.position.z);
+  for (const e of activeEnemies) {
+    if (!e.alive) continue;
+    e.mesh.position.y += terrainY(area, e.mesh.position.x, e.mesh.position.z);
+    if (e.shadow) layOnTerrain(e.shadow, area);
+  }
+}
+
 const battle = { foes: [], fieldEnemy: null, over: false, skillLeft: SKILL_NONO.uses };
 function buildRegion(id, def) {
   const group = new THREE.Group();
@@ -2302,10 +2486,11 @@ function buildRegion(id, def) {
     bTex.magFilter = THREE.LinearFilter;
     backdropMat = new THREE.MeshBasicMaterial({ map: bTex, fog: false });
     const board = new THREE.Mesh(new THREE.PlaneGeometry(96, 40), backdropMat);
-    board.position.set(def.centerX + 6, 8.5, -30);
+    board.position.set(def.centerX + 6, 8.5 + ((def.terrain && def.terrain.backdropDy) || 0), -30);
+    board.userData.noTerrain = true;
     group.add(board);
   }
-  for (const g of def.grounds || []) {
+  for (const g of def.terrain ? [] : def.grounds || []) { // 立体地形のある地方は平らな板を敷かない（buildTerrainMesh が作る）
     let mat;
     const gm = ORGANIC_GROUND_KEYS.has(g.tex) ? 3 : 2; // 高精細化: 模様を細かく（有機質はより細かく）
     if (g.tex) {
@@ -2415,6 +2600,7 @@ function buildRegion(id, def) {
   if (def.fireflies) addFireflies(group, def.fireflies.n, def.fireflies.box, def.fireflies.seed);
   if (def.custom && CUSTOM_BUILDERS[def.custom]) CUSTOM_BUILDERS[def.custom](group);
   REGION_RT[id] = { group, colliders, npcs, backdropMat, enemies };
+  if (def.terrain) settleRegionOnTerrain(id);
 }
 
 // ---------- モンスター配置（2D版から全種移植。地方=生息地ベース） ----------
@@ -3100,6 +3286,7 @@ function applyTimeOfDay(dt) {
     const n = mix(k0.dark, k1.dark), night = Math.max(0, (n - 0.6) / 0.4); // night は夕→夜で 0→1
     liftLight.color.set(lift.color);
     liftLight.intensity = lift.i * n;
+    if (lift.haze) { _ca.set(lift.haze); scene.fog.color.lerp(_ca, 0.8 * (1 - n)); } // 昼の霧を青白くせず、火山灰の色に
     _ca.set(lift.sky);
     scene.fog.color.lerp(_ca, lift.skyMix * night);
     scene.background.lerp(_ca, lift.skyMix * night);
@@ -3134,6 +3321,7 @@ function setRegion(name) {
   sun.position.set(A.sun.pos[0], A.sun.pos[1], A.sun.pos[2]);
   sun.target.position.set(A.sun.tgt[0], A.sun.tgt[1], A.sun.tgt[2]);
 
+  if (A.terrain && !REGION_RT[name].terrainBuilt) { REGION_RT[name].terrainBuilt = true; buildTerrainMesh(name); } // 初めて入るときに作る
   for (const [id, rt] of Object.entries(REGION_RT)) rt.group.visible = id === name;
   activeColliders = REGION_RT[name].colliders;
   activeNPCs = REGION_RT[name].npcs;
@@ -4982,6 +5170,8 @@ function animate() {
     lakeRefs.sunGroup.position.x = camTarget.x - 11;
     waterUniforms.uSunPos.value.copy(lakeRefs.sunGroup.position);
   }
+
+  liftActorsOnTerrain();
 
   // ビルボードをカメラへ向ける（円筒）
   scene.traverse((o) => { if (o.userData.billboard) o.rotation.y = Math.atan2(camera.position.x - o.position.x, camera.position.z - o.position.z); });
