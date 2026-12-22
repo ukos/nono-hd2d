@@ -286,7 +286,7 @@
     <button id="startBtn" type="button">▶ はじめる</button>
     <button id="resumeBtn" type="button">▶ つづける</button>
   </div>
-  <div class="ver">HD-2D lite ver. A.113</div>
+  <div class="ver">HD-2D lite ver. A.114</div>
 </div>
 <div id="errbox" style="display:none; position:fixed; left:8px; right:8px; bottom:8px; z-index:20;
   color:#ffd7d7; background:rgba(80,10,10,.88); font:12px/1.5 monospace; padding:8px 10px;
@@ -949,29 +949,10 @@ function placePillar(parent, colliders, x, z, s = 1) { // 溝のある石柱（�
   g.position.set(x, 0, z); g.scale.setScalar(s); parent.add(g); blobShadow(parent, 1.2 * s, x, z, 0.3);
   colliders.push({ x, z, r: 0.38 * s });
 }
-function placeTorii(parent, colliders, x, z, scale = 1, rotY = 0, snowy = false) {
+const _torii = {};
+function placeTorii(parent, colliders, x, z, scale = 1, rotY = 0, snowy = false, plain = false) {
   const g = new THREE.Group();
-  for (const sx of [-0.85, 0.85]) {
-    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.115, 2.2, 8), toriiMat);
-    pillar.position.set(sx, 1.1, 0);
-    pillar.rotation.z = -sx * 0.045; // 柱はわずかに内側へ傾ける
-    pillar.castShadow = true;
-    g.add(pillar);
-  }
-  const kasagi = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.17, 0.26), toriiDarkMat);
-  kasagi.position.y = 2.32; kasagi.castShadow = true;
-  const shimaki = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.13, 0.2), toriiMat);
-  shimaki.position.y = 2.16; shimaki.castShadow = true;
-  const nuki = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.11, 0.15), toriiMat);
-  nuki.position.y = 1.82; nuki.castShadow = true;
-  const gaku = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.34, 0.06), toriiDarkMat);
-  gaku.position.y = 1.99;
-  g.add(kasagi); g.add(shimaki); g.add(nuki); g.add(gaku);
-  if (snowy) { // 笠木の上に雪
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(2.74, 0.07, 0.3), snowMat);
-    cap.position.y = 2.44;
-    g.add(cap);
-  }
+  { const k = (snowy ? 1 : 0) + (plain ? 2 : 0), L = _torii[k] || (_torii[k] = CRAFT.makeTorii({ rope: !plain, snow: snowy })); g.add(...CRAFT.ysGroup(L, snowy).children); }
   g.position.set(x, 0, z);
   g.rotation.y = rotY;
   g.scale.setScalar(scale);
@@ -1045,22 +1026,10 @@ function placeLabGate(parent, colliders, x, z) {
   colliders.push({ x: x + 1.7, z, r: 0.7 });
   return g;
 }
+const _yashiro = {};
 function placeShrine(parent, colliders, x, z, scale = 1, rotY = 0, snowy = false) {
   const g = new THREE.Group();
-  const base = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.24, 0.75), stoneMat);
-  base.position.y = 0.12; base.castShadow = true; base.receiveShadow = true;
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.52, 0.52), shrineWoodMat);
-  body.position.y = 0.5; body.castShadow = true;
-  const door = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.38, 0.03), toriiDarkMat);
-  door.position.set(0, 0.48, 0.275);
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(0.68, 0.34, 4), shrineRoofMat);
-  roof.position.y = 0.93; roof.rotation.y = Math.PI / 4; roof.castShadow = true;
-  g.add(base); g.add(body); g.add(door); g.add(roof);
-  if (snowy) { // 屋根に雪を積もらせる
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.72, 0.36, 4), snowMat);
-    cap.position.y = 0.97; cap.rotation.y = Math.PI / 4;
-    g.add(cap);
-  }
+  { const o = CRAFT.ysGroup(_yashiro[snowy] || (_yashiro[snowy] = CRAFT.makeYashiro({ w: 1.05, snow: snowy })), snowy); o.position.y = 0.12; o.scale.setScalar(0.86); g.add(o); } // 小さな祠
   g.position.set(x, 0, z);
   g.rotation.y = rotY;
   g.scale.setScalar(scale);
@@ -2556,11 +2525,11 @@ const WILD = {
     h: (x, z) => -0.1 - tStep(-4, -7, z) * 0.35 + Math.min(1, Math.max(0, (-15.9 - z) / 2.7)) * 0.7 - (1 - tStep(2.3, 2.6, Math.abs(x - 935))) * tStep(-15.6, -16.1, z) * 0.17,
     out(x, z, d, r, n1, n2) { const c = 2.3, ix = Math.floor(x / c + 0.31), iz = Math.floor(z / c), q = Math.abs(Math.sin(ix * 127.1 + iz * 311.7) * 43758.5453) % 1, a = 0.35 + 0.65 * tStep(-6, -16, z); return tStep(0.1, 0.4, d) * (0.42 + Math.floor(q * 4) * 0.5 * a + tStep(3, 12, d) * 1.6 * a) * tMix(1, 0.08, (1 - tStep(9.5, 12, Math.abs(x - 935))) * tStep(-14.6, -16.2, z) * (1 - tStep(-20.5, -22, z))) + (n2 - 0.5) * 0.12; } },
   // 白嶺の雪山：つづら折りの雪道 → 峠の鳥居
-  snowpeak: { cx: 340, hw: 1.2, paths: [[[340, 0.4], [340, -4], [335.4, -7.8], [336.4, -11.4], [342.8, -13.6], [344.2, -17.2], [342, -20], [342, -24]]], clears: [{ x: 335.6, z: -9.6, rx: 3.4, rz: 2.4 }, { x: 342.4, z: -18.6, rx: 3.6, rz: 1.8 }], gate: { x: 342, z: -21.2 },
+  snowpeak: { cx: 340, hw: 1.2, paths: [[[340, 0.4], [340, -4], [335.4, -7.8], [336.4, -11.4], [342.8, -13.6], [344.2, -17.2], [342, -20], [342, -24]]], clears: [{ x: 335.6, z: -9.6, rx: 3.4, rz: 2.4 }, { x: 342.4, z: -18.6, rx: 3.6, rz: 1.8 }], gate: { x: 342, z: -21.2 }, solids: () => [[338.2, -4.6, 0.24], [341.8, -4.6, 0.24], [334.2, -11.9, 0.24], [338.0, -10.0, 0.24], [340.6, -12.2, 0.24], [342.3, -15.8, 0.24], [340.2, -19.6, 0.24], [343.9, -19.8, 0.24], [334.4, -10.9, 0.7]].map(([x, z, r]) => ({ x, z, r })),
     h: (x, z) => Math.min(1, Math.max(0, (-3.8 - z) / 15.5)) * 2.3,
     out(x, z, d, r, n1, n2) { const a = 0.2 + 0.8 * tStep(-8, -24, z) + tStep(9, 18, Math.abs(x - 340)) * 0.3; return tStep(0, 1.8, d) * (0.3 + n1 * 0.5) + tStep(1.2, 9, d) * r * r * 6.4 * a + (n2 - 0.5) * 0.4 * tStep(0.2, 1, d) - tStep(0.5, 3, d) * (1 - tStep(-6, -14, z)) * 0.5; } },
   // 天嶺の霊峰：雲海に浮かぶ尾根の石段 → 頂の社
-  summit: { cx: 510, z0: -3.05, hw: 1.1, paths: [[[510, 0.4], [510, -4], [506.2, -7.8], [507.8, -11.8], [510, -15.4]]], clears: [{ x: 510, z: -18.2, rx: 5.6, rz: 2.9 }],
+  summit: { cx: 510, z0: -3.05, hw: 1.1, paths: [[[510, 0.4], [510, -4], [506.2, -7.8], [507.8, -11.8], [510, -15.4]]], clears: [{ x: 510, z: -18.2, rx: 5.6, rz: 2.9 }], solids: () => [[506.8, -17.2, 0.26], [513.2, -17.2, 0.26], [506.4, -19.4, 0.26], [513.6, -19.4, 0.26], [508.4, -19.7, 0.75], [509.2, -19.7, 0.75], [510, -19.7, 0.75], [510.8, -19.7, 0.75], [511.6, -19.7, 0.75], [508.4, -20.9, 0.8], [511.6, -20.9, 0.8]].map(([x, z, r]) => ({ x, z, r })),
     h: (x, z) => Math.min(1, Math.max(0, (-3.8 - z) / 11.6)) * 2.5,
     out(x, z, d, r, n1, n2) { const w = Math.min(1, Math.max(0, (-3.8 - z) / 11.6)) * 2.5, fall = tStep(0.15, 2.4, d + (n2 - 0.5) * 0.4), p = Math.pow(tNoise(x * 0.075 + 0.23, z * 0.075 + 0.41), 1) , sp = tStep(0.56, 0.74, p) * tStep(3.2, 6.5, d); return -fall * (w + 3.4) + sp * (3.2 + n1 * 5.2 + tStep(-10, -24, z) * 3.4) + (n2 - 0.5) * 0.5 * fall; } },
   // 終末の大地：崩れた都 → 砕けた王門
@@ -3245,26 +3214,14 @@ const LANDMARKS = {
     }
     buildBambooCrowd(group, id, L);
     // 鳥居の連なりと石段
-    const st = new BoxBag(0.5);
-    for (let i = 0; i < 40; i++) { const z = -3.9 - i * 0.36; st.box(px, terrainY(id, px, z) + 0.02, z, 1.75, 0.2, 0.42, 0.85 + (i % 3) * 0.1); }
-    group.add(st.mesh(texLambert('gtex2_cobble.png', 0xc8d8c4)));
-    for (let i = 0; i < 11; i++) { const z = -4.5 - i * 1.25, t = placeTorii(group, [], px, z, 0.98); t.position.y = terrainY(id, px, z); Object.assign(t.userData, { noTerrain: true, sy: 0.98, low: 0.06 }); (T.lowObjs = T.lowObjs || []).push(t); }
-    const lan = [], sb = new BoxBag(0.8);
-    for (let i = 0; i < 6; i++) for (const sx of [-1.32, 1.32]) { const x = px + sx, z = -4.15 - i * 2.2, y = terrainY(id, x, z) - 0.02; sb.box(x, y + 0.06, z, 0.42, 0.16, 0.42, 0.9).box(x, y + 0.36, z, 0.17, 0.5, 0.17, 0.8).box(x, y + 0.64, z, 0.4, 0.09, 0.4, 0.95).box(x, y + 0.98, z, 0.52, 0.17, 0.52, 0.85, 0, 0.14, 0.14).box(x, y + 0.8, z, 0.08, 0.24, 0.3, 0.7); lan.push([x, y + 0.79, z]); }
+    pathSteps(group, id, [[px, -3], [px, -19]], -3.9, -18.1, 1.7);
+    for (let i = 0; i < 11; i++) { const z = -4.5 - i * 1.25, t = placeTorii(group, [], px, z, 0.98, 0, false, true); t.position.y = terrainY(id, px, z); Object.assign(t.userData, { noTerrain: true, sy: 0.98, low: 0.06 }); (T.lowObjs = T.lowObjs || []).push(t); }
+    { const L = [], win = []; for (let i = 0; i < 6; i++) for (const sx of [-1.36, 1.36]) L.push([px + sx, -4.15 - i * 2.2]); stoneLanterns(group, id, [...L, [1271, -19], [1281, -19.2], [1269.5, -21.8]], win); glowWindows(group, win, 0xffb765); }
     // 社殿と、右の鳥居（奥の出口）、小道のお地蔵さま
-    const B = BAMBOO, hy = terrainY(id, B.hall.x, B.hall.z + 1), hall = new THREE.Group(), wb = new BoxBag(0.4), rb = new BoxBag(0.8), kb = new BoxBag(0.5);
-    kb.box(0, 0.12, 0, 4.4, 0.5, 3.0, 0.9); for (let i = 0; i < 3; i++) kb.box(0, 0.24 - i * 0.12, 1.6 + i * 0.26, 1.6, 0.14, 0.3, 1.0);
-    wb.box(0, 1.15, -0.2, 3.0, 1.6, 1.9, 1); rb.box(0, 0.42, 0, 3.9, 0.1, 2.6, 1.1); for (const sx of [-1.75, -0.7, 0.7, 1.75]) rb.box(sx, 1.2, 1.1, 0.15, 1.65, 0.15, 1.15); for (const sx of [-1.5, 1.5]) for (const sz of [-1.1, 0.75]) rb.box(sx, 1.2, sz, 0.14, 1.65, 0.14, 1.0); rb.box(0, 1.95, 1.1, 3.9, 0.16, 0.16, 1.2).box(0, 1.95, 0.78, 3.1, 0.14, 0.1, 1.0);
-    const rf = roofGeo(3.2, 2.5, 1.35, 0.62, 0.26, 0.2); rf.translate(0, 1.98, 0); const rm = new THREE.Mesh(rf, texLambert('surf_roof_kawara.png', 0xc8e0d0)); rm.castShadow = true; hall.add(rm);
-    const rd = new BoxBag(0.5); rd.box(0, 3.46, 0, 3.4, 0.2, 0.26, 0.8); for (const sx of [-1.55, 1.55]) for (const q of [-0.5, 0.5]) rd.box(sx, 3.8, q * 0.34, 0.07, 0.95, 0.09, 0.9); hall.add(rd.mesh(texLambert('surf_planks.png', 0x8a7a70)));
-    hall.add(wb.mesh(texLambert('surf_plaster.png')), rb.mesh(texLambert('surf_planks.png', 0xff7a58)), kb.mesh(texLambert('gtex2_cobble.png')));
-    const rope = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.075, 6, 16, Math.PI), new THREE.MeshLambertMaterial({ color: 0xdcc88c })); rope.rotation.z = Math.PI; rope.scale.set(0.95, 0.3, 1); rope.position.set(0, 1.9, 1.22); hall.add(rope); for (const x of [-0.5, 0, 0.5]) { const pz = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.34), new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide })); pz.position.set(x, 1.5, 1.24); hall.add(pz); }
-    hall.position.set(B.hall.x, hy, B.hall.z); hall.userData.noTerrain = true; group.add(hall); glowWindows(group, [[B.hall.x - 0.62, hy + 1.1, B.hall.z + 0.76, 0, 0.42, 0.52], [B.hall.x + 0.62, hy + 1.1, B.hall.z + 0.76, 0, 0.42, 0.52]], 0xffb765);
+    const B = BAMBOO, hy = terrainY(id, B.hall.x, B.hall.z + 1);
+    { const o = CRAFT.ysGroup(CRAFT.makeYashiro({ w: 2.9, big: true, bark: true })); o.position.set(B.hall.x, hy + 0.36, B.hall.z); o.userData.noTerrain = true; group.add(o); glowBlob(group, B.hall.x, hy + 1.4, B.hall.z + 1.7, 3.4, 0xffb060, 0.24); }
     { const tg = placeTorii(group, [], B.gate.x, B.gate.z, 0.98); tg.position.y = terrainY(id, B.gate.x, B.gate.z); tg.userData.noTerrain = true; }
-    for (const [x, z] of [[1262.3, -7.4], [1263.0, -7.6], [1263.7, -7.5], [1261.2, -12.2], [1265.0, -16.8]]) { const y = terrainY(id, x, z); sb.box(x, y + 0.08, z, 0.42, 0.2, 0.36, 0.9).box(x, y + 0.38, z, 0.28, 0.46, 0.24, 1.0, 0, 0.18, 0.16).box(x, y + 0.7, z, 0.2, 0.2, 0.19, 1.15); }
-    for (const [x, z] of [[1271, -19], [1281, -19.2], [1269.5, -21.8]]) { const y = terrainY(id, x, z) - 0.02; sb.box(x, y + 0.06, z, 0.42, 0.16, 0.42, 0.9).box(x, y + 0.36, z, 0.17, 0.5, 0.17, 0.8).box(x, y + 0.64, z, 0.4, 0.09, 0.4, 0.95).box(x, y + 0.98, z, 0.52, 0.17, 0.52, 0.85, 0, 0.14, 0.14).box(x, y + 0.8, z, 0.08, 0.24, 0.3, 0.7); lan.push([x, y + 0.79, z]); }
-    glowWindows(group, lan.map(([x, y, z]) => [x, y, z + 0.13, 0, 0.13, 0.11]), 0xffb765);
-    group.add(sb.mesh(texLambert('gtex2_brick.png', 0xd6dccc)));
+    [[1262.3, -7.4, 0.1], [1263.0, -7.6, 0], [1263.7, -7.5, -0.12], [1261.2, -12.2, 0.4], [1265.0, -16.8, -0.2]].forEach(([x, z, ry], i) => { const o = CRAFT.ysGroup(CRAFT.makeJizo(i + 1)); o.position.set(x, terrainY(id, x, z), z); o.rotation.y = ry; o.userData.noTerrain = true; group.add(o); }); // お地蔵さま
     mist(group, [[T.cx - 6, 1.4, -13.5, 50, 3.0], [T.cx + 8, 2.6, -27.5, 64, 4.2]], 0xd8ead8, 0.36);
     lightShafts(group, [[T.cx - 8, 2.2, -6.4, 1.6, 9], [T.cx - 3.4, 2.4, -8, 1.1, 9], [T.cx + 5.4, 2.2, -7.2, 1.9, 9], [T.cx + 12.5, 2.2, -6.6, 1.4, 9]], 0xf4ffd0, 0.2);
   },
@@ -3863,7 +3820,75 @@ function flameMat() { // 点ひとつを炎に描く
   return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uT: waterUniforms.uTime, tN: { value: terrainNoiseTex() }, uH: { value: 400 } }, vertexShader: 'uniform float uH; varying float vS; void main(){ vS = fract(sin(dot(position.xz, vec2(12.9, 78.2))) * 43758.5); vec4 m = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * m; gl_PointSize = 0.86 * uH * projectionMatrix[1][1] / max(0.1, -m.z); }',
     fragmentShader: 'uniform float uT; uniform sampler2D tN; varying float vS; void main(){ vec2 p = vec2(gl_PointCoord.x - 0.5, 1.0 - gl_PointCoord.y); float t = uT * 0.55 + vS * 9.0; float n = texture2D(tN, vec2(p.x * 0.35 + vS, p.y * 0.28 - t)).r - 0.5, n2 = texture2D(tN, vec2(p.x * 0.9 + vS, p.y * 0.6 - t * 1.7)).g - 0.5; p.x += (n * 0.42 + n2 * 0.16) * smoothstep(0.12, 0.8, p.y); float y = (p.y - 0.12) / 0.66, w = 0.25 * sqrt(clamp(y * 5.0, 0.0, 1.0)) * pow(clamp(1.0 - y, 0.0, 1.0), 0.75); float d = 1.0 - abs(p.x) / max(w, 0.001); float a = smoothstep(0.0, 0.45, d) * step(0.0, y); float core = smoothstep(0.25, 0.95, d) * (1.0 - y * 0.8); vec3 c = mix(vec3(0.95, 0.20, 0.02), vec3(1.0, 0.58, 0.12), smoothstep(0.0, 0.5, core)); c = mix(c, vec3(1.0, 0.93, 0.62), smoothstep(0.5, 1.0, core)); gl_FragColor = vec4(c * a * 1.25, a);\n#include <colorspace_fragment>\n}' });
 }
-/*CRAFT-END*/ return { makeKingsGate, ruinHouse, ruinTower, greatBell, cityMat, xform, makeBrazier, basaltMat, hexColumn, basaltWall, lavaFall, makeMagmaGate, makeCoreGate, ruinColumn, fallenDrum, stoneBlock, ashlar, stoneMat, makeDragonBones, makeGolem, golemHand, golemForearm, fineGear, meshAngle, bearing, craftMat, place, join, GEAR_M, makeRyugu, glacierIce, iceCluster, frozenFall, serac, icicleRow, frozenLake, seeMat, labColumn, labWall, labBanner, labTorch, flameMat, tag };
+// ===== 鳥居・灯籠・社 =====
+const YS = {}, ysMat = (k) => YS[k] || (YS[k] = {
+  red: () => craftMat('surf_stone.png', { color: 0xd63a20, rough: 0.5, env: 0.22, scale: 0.55, bump: 0.008, gain: 1.4, side: THREE.DoubleSide }), black: () => craftMat('surf_stone.png', { color: 0x3a3436, rough: 0.42, env: 0.4, scale: 0.6, bump: 0.008, gain: 1.2 }),
+  stone: () => craftMat('surf_stone.png', { color: 0xd8d4c8, rough: 0.92, scale: 0.55, bump: 0.03, moss: 0.55, mossColor: 0x6a8a3a, gain: 1.5 }), snowstone: () => craftMat('surf_stone.png', { color: 0xc4ccd8, rough: 0.92, scale: 0.55, bump: 0.03, moss: 1.15, mossColor: 0xf2f7ff, gain: 1.45 }),
+  step: () => craftMat('surf_stone.png', { color: 0xcfc8ba, rough: 0.95, scale: 0.5, bump: 0.035, moss: 0.2, mossColor: 0x7a8a50, gain: 1.35 }), snowstep: () => craftMat('surf_stone.png', { color: 0x98a2b4, rough: 0.95, scale: 0.5, bump: 0.035, moss: 0.42, mossColor: 0xb8c6dc, gain: 1.15 }),
+  gold: () => craftMat('surf_stone.png', { color: 0xf4b038, rough: 0.32, metal: 0.55, env: 1.1, scale: 0.8, bump: 0.004, gain: 1.65 }), rope: () => craftMat('surf_stone.png', { color: 0xe0b45c, rough: 0.95, scale: 1.6, bump: 0.01, gain: 1.6 }), paper: () => craftMat('surf_plaster.png', { color: 0xffffff, rough: 0.95, scale: 0.5, bump: 0.001, gain: 1.35, side: THREE.DoubleSide }),
+  snow: () => craftMat('gtex2_snow.png', { color: 0xf4f8ff, rough: 0.95, scale: 0.4, bump: 0.012, gain: 1.15 }), wood: () => craftMat('surf_planks.png', { color: 0xd8b08a, rough: 0.85, scale: 0.9, bump: 0.012, gain: 2.7 }), wall: () => craftMat('surf_plaster.png', { color: 0xfff8ec, rough: 0.9, scale: 0.35, bump: 0.005, gain: 1.3 }),
+  tile: () => craftMat('surf_stone.png', { tile: 'roof', color: 0x5aa890, rough: 0.5, env: 0.35, scale: 0.5, bump: 0.008, gain: 1.45 }), bark: () => craftMat('surf_planks.png', { color: 0xa88468, rough: 0.95, scale: 1.3, bump: 0.02, gain: 2.2 }) }[k]());
+function beam(L, h, d, y, lift = 0, o = {}) { // 反りのある梁。端は斜めに切る
+  const N = o.n || 18, sp = (x, p) => (Math.abs(x) < 1e-3 ? 0 : Math.sign(x) * Math.pow(Math.abs(x), p)); return surfGeo(N, 20, (u, v) => { const i = Math.round(u * N), end = i === 0 || i === N, s = Math.min(1, Math.max(-1, (i - 1) / (N - 2) * 2 - 1)), a = v * 6.28318, cy = end ? 0 : sp(Math.sin(a), 0.22), cz = end ? 0 : sp(Math.cos(a), 0.22), w = o.wob ? o.wob(s, a) : 1; return [s * (L / 2 + (o.slant || 0) * cy), y + lift * Math.pow(Math.abs(s), 2.4) + cy * h / 2 * (cy < 0 ? w : 1), cz * d / 2 * (1 + (o.flare || 0) * cy), end ? 0.8 : 1]; }); }
+function shimenawa(W, y, z, R, sag, n = 3) { // しめ縄。{ rope, paper }
+  const f = (t) => [(t - 0.5) * W, y - sag * (1 - Math.pow(t * 2 - 1, 2)), z], K = W / R * 1.15, rope = [along(Array.from({ length: 9 }, (_, i) => f(i / 8)), 72, 14, (t, a) => { const q = Math.abs(Math.sin(a * 1.5 + t * K)); return [R * (0.62 + 0.38 * Math.sin(t * 3.1416)) * (0.76 + 0.32 * q), 0.55 + 0.6 * q]; })], paper = [];
+  for (let i = 0; i < n; i++) { const p = f((i + 1) / (n + 1)), s = R * 2.1; for (let k = 0; k < 3; k++) { const g = new THREE.BoxGeometry(s * 0.95, s * 1.35, 0.006); g.rotateZ(0.32); g.rotateY((k % 2 ? 1 : -1) * 0.35); g.translate(p[0] + (k - 1) * s * 0.4, p[1] - R - s * (0.55 + k * 1.02), p[2] + R * 0.4 + 0.01 * k); paper.push(tag(g, 1 - k % 2 * 0.12)); } if (i < n - 1) { const q = f((i + 1.5) / (n + 1)); rope.push(latheY([[0, 0], [R * 0.35, 0], [R * 0.5, -R * 1.2], [R * 1.05, -R * 4.2], [0, -R * 4.0]], 9).translate(q[0], q[1] - R * 0.5, q[2] + R * 0.2)); } }
+  return { rope, paper };
+}
+function makeTorii(o = {}) { // 明神鳥居。{ red, black, stone, gold, rope, paper, snow }
+  const L = { red: [], black: [], stone: [], gold: [], rope: [], paper: [], snow: [] };
+  for (const s of [-1, 1]) { const X = (y) => s * (0.96 - y * 0.045); L.red.push(along([[X(0.05), 0.05, 0], [X(1.1), 1.1, 0], [X(2.14), 2.14, 0]], 10, 18, (t) => [0.118 - 0.024 * t + 0.012 * Math.pow(1 - t, 6), 1])); L.black.push(along([[X(0.08), 0.08, 0], [X(0.22), 0.22, 0], [X(0.36), 0.36, 0]], 5, 18, (t) => [(t < 0.01 || t > 0.99 ? 0.118 : 0.131), 1])); // 根巻き
+    L.stone.push(latheY([[0, -0.15], [0.25, -0.15], [0.25, 0.02], [0.21, 0.075], [0.14, 0.1], [0, 0.1]], 18).translate(X(0), 0, 0)); L.red.push(latheY([[0, 2.1], [0.145, 2.1], [0.16, 2.13], [0.145, 2.17], [0, 2.17]], 18).translate(X(2.1), 0, 0)); for (const k of [-1, 1]) L.black.push(place(box3(0.05, 0.075, 0.13, 0, 0, 0), X(1.8) + k * 0.135, 1.875, 0, 0, 0, k * 0.2)); // 台輪・くさび
+    L.gold.push(place(hull(0.012, 0.06, 0.07, 0.3, { nu: 4, nv: 12 }), s * 1.215, 1.8, 0)); }
+  L.red.push(beam(2.42, 0.13, 0.12, 1.8), beam(2.66, 0.14, 0.2, 2.24, 0.1, { slant: 0.03 })); L.black.push(beam(2.98, 0.13, 0.3, 2.375, 0.15, { slant: 0.06, flare: 0.12 })); L.red.push(box3(0.13, 0.32, 0.09, 0, 2.02, 0));
+  L.black.push(place(hull(0.135, 0.18, 0.025, 0.2, { nu: 8, nv: 20 }), 0, 2.03, 0.085, 0.12)); for (const [w, h, x, y] of [[0.3, 0.03, 0, 0.18], [0.3, 0.03, 0, -0.18], [0.03, 0.38, 0.14, 0], [0.03, 0.38, -0.14, 0]]) L.gold.push(place(box3(w, h, 0.035, x, y, 0.02), 0, 2.03, 0.085, 0.12)); { const g = new THREE.TorusGeometry(0.055, 0.012, 6, 18); L.gold.push(place(tag(g), 0, 2.03, 0.125, 0.12)); for (let i = 0; i < 8; i++) { const c = new THREE.ConeGeometry(0.012, 0.045, 4); c.translate(0, 0.09, 0); c.rotateZ(i * 0.7854); L.gold.push(place(tag(c), 0, 2.03, 0.125, 0.12)); } } // 額束と、暁の紋の額
+  if (o.rope) { const r = shimenawa(1.72, 1.73, 0.1, 0.052, 0.13, 4); L.rope.push(...r.rope); L.paper.push(...r.paper); }
+  if (o.snow) { const r = mulberry32(3), a = Array.from({ length: 40 }, () => r()); L.snow.push(beam(2.96, 0.13, 0.36, 2.49, 0.15, { n: 38, slant: -0.05, flare: -0.25, wob: (s, q) => 0.75 + 0.9 * a[Math.round((s + 1) * 18)] }), beam(2.3, 0.055, 0.14, 1.885, 0, { n: 30, flare: -0.3 })); }
+  return L;
+}
+function lampStone(snow) { // 春日灯籠。火袋の中心は y = 0.905
+  const hex = (prof) => { const g = latheOut(prof, 6).toNonIndexed(); g.rotateY(Math.PI / 6); g.computeVertexNormals(); return tag(g); }, L = [hex([[0, -0.15], [0.31, -0.15], [0.31, 0.07], [0.27, 0.1], [0, 0.1]]), latheY([[0, 0.1], [0.23, 0.1], [0.24, 0.13], [0.2, 0.18], [0.12, 0.2], [0, 0.2]], 18), latheY([[0, 0.18], [0.095, 0.18], [0.085, 0.35], [0.11, 0.39], [0.11, 0.42], [0.085, 0.46], [0.09, 0.64], [0, 0.64]], 16), latheY([[0, 0.62], [0.1, 0.62], [0.19, 0.69], [0.21, 0.71], [0, 0.71]], 18), hex([[0, 0.7], [0.27, 0.7], [0.285, 0.77], [0, 0.77]]), hex([[0, 0.76], [0.17, 0.76], [0.17, 1.05], [0, 1.05]])];
+  for (let i = 0; i < 6; i++) { const a = i * 1.0472 + 0.5236, c = Math.cos(a), s = Math.sin(a); L.push(box3(0.045, 0.29, 0.045, c * 0.172, 0.905, s * 0.172, 1.1)); L.push(along([[c * 0.24, 1.12, s * 0.24], [c * 0.35, 1.09, s * 0.35], [c * 0.42, 1.13, s * 0.42], [c * 0.42, 1.2, s * 0.42], [c * 0.37, 1.205, s * 0.37]], 12, 7, (t) => [0.034 * (1 - t * 0.35), 1.08])); } // 蕨手
+  L.push(surfGeo(7, 48, (u, v) => { const a = v * 6.28318, q = ((a + 0.5236) % 1.0472) - 0.5236, U = [0, 0.001, 0.16, 0.34, 0.55, 0.78, 0.97, 1][Math.round(u * 7)], r = cMix(0.055, 0.37, Math.pow(U, 0.85)) / cMix(1, Math.cos(((a) % 1.0472) - 0.5236), 0.9) * (u < 0.01 ? 0 : 1); const e = Math.pow(Math.abs(((a % 1.0472) - 0.5236) / 0.5236), 3); return u > 0.99 ? [0, 1.045, 0, 0.7] : [Math.cos(a) * r, U > 0.96 ? 1.06 + 0.03 * e : 1.3 - 0.21 * Math.pow(U, 0.6) + 0.045 * e * U, Math.sin(a) * r, 0.85 + 0.25 * e]; }));
+  L.push(latheY([[0, 1.28], [0.075, 1.28], [0.09, 1.31], [0.05, 1.34], [0.075, 1.38], [0.08, 1.42], [0.05, 1.47], [0.012, 1.52], [0, 1.525]], 16)); const o = { stone: L, snow: [] }; if (snow) o.snow.push(latheY([[0, 1.27], [0.3, 1.13], [0.345, 1.14], [0.345, 1.19], [0.26, 1.26], [0.12, 1.36], [0, 1.39]], 14), latheY([[0, 1.5], [0.06, 1.46], [0.065, 1.49], [0.03, 1.55], [0, 1.56]], 10)); return o;
+}
+function nagare(w, dF, dB, h, lift, T, snow) { // 流造りの屋根：前へ長く流れる曲面。{ top, under, trim, snow }
+  const Y = (t, s) => h * Math.pow(1 - Math.abs(t), 1.4) + lift * Math.pow(Math.abs(s), 4) * (0.4 + 0.6 * Math.abs(t)), Z = (t) => (t > 0 ? t * dF : t * dB), H = 0.11, top = [], under = [], trim = [], sn = [];
+  const sheet = (dy, flip, nu, wob = 0) => { const g = surfGeo(nu, 30, (u, v) => { const t = u * 2 - 1, s = (flip ? -1 : 1) * (v * 2 - 1); return [s * w / 2, Y(t, s) + dy + (wob ? wob * Math.min(1, (1 - Math.abs(t)) * 9 + 0.2) * Math.min(1, (1 - Math.abs(s)) * 12 + 0.2) * (1 + 0.25 * Math.sin(s * 9 + t * 4)) : 0), Z(t), 1]; }, false), uv = g.attributes.uv, p = g.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) / T + 0.5, Math.abs(p.getZ(i)) * 1.25 / 0.34); if (Math.sign(g.attributes.normal.getY(Math.floor(uv.count / 2))) !== (flip ? -1 : 1)) { const I = g.index; for (let i = 0; i < I.count; i += 3) { const q = I.getX(i + 1); I.setX(i + 1, I.getX(i + 2)); I.setX(i + 2, q); } g.computeVertexNormals(); } return g; };
+  top.push(sheet(H, false, 22)); under.push(shade(sheet(0, true, 14), 0.6)); if (snow) sn.push(sheet(H, false, 22, 0.13));
+  for (const s of [-1, 1]) { const g = Array.from({ length: 21 }, (_, i) => { const t = i / 10 - 1; return [s * (w / 2), Y(t, s) + 0.02, Z(t)]; }); trim.push(along(g, 40, 8, (t) => [0.085, 1])); } // 破風
+  for (const t of [-1, 1]) trim.push(along(Array.from({ length: 13 }, (_, i) => { const s = i / 6 - 1; return [s * w / 2, Y(t, s) + 0.05, Z(t)]; }), 26, 8, () => [0.062, 0.9]));
+  const tip = []; for (let i = 0, m = Math.round(w / T); i <= m; i++) { const s = i / m * 2 - 1, c = new THREE.CylinderGeometry(T * 0.36, T * 0.36, 0.05, 8); c.rotateX(1.5708); c.translate(s * w / 2, Y(1, s) + 0.1, Z(1) + 0.05); tip.push(tag(c)); } return { top, under, trim, tip, snow: sn, Y, Z, H };
+}
+function makeYashiro(o) { // 社。o = { w, big, snow }。正面は +z、床は y = 0
+  const w = o.w, L = { red: [], black: [], stone: [], gold: [], rope: [], paper: [], snow: [], wood: [], wall: [], tile: [], bark: [], win: [] }, big = o.big, shu = big && !o.bark, post = shu ? L.red : L.wood, D = w * 0.56, F = big ? 0.42 : 0.3, bh = big ? 1.55 : 0.85, top = F + bh, r = mulberry32(8), n = big ? 3 : 1, rr = big ? 0.085 : 0.045;
+  for (const [ww, dd, y, h] of big ? [[w + 1.5, D + 1.9, -0.4, 0.26], [w + 1.0, D + 1.4, -0.18, 0.18]] : [[w + 0.5, D + 0.6, -0.2, 0.32]]) { const m = Math.max(2, Math.round(ww / 0.62)); for (let i = 0; i < m; i++) for (const s of [-1, 1]) L.stone.push(place(stoneBlock(ww / m - 0.012, h, 0.4, r), (i + 0.5) / m * ww - ww / 2, y + h / 2, s * (dd / 2 - 0.2))); const k = Math.max(1, Math.round(dd / 0.7)); for (let i = 0; i < k; i++) for (const s of [-1, 1]) L.stone.push(place(stoneBlock(0.4, h, dd / k - 0.012, r), s * (ww / 2 - 0.2), y + h / 2, (i + 0.5) / k * dd - dd / 2)); L.stone.push(box3(ww - 0.3, h - 0.02, dd - 0.3, 0, y + h / 2, 0)); }
+  const fz = D / 2, ez = fz + (big ? 0.62 : 0.26); L.wood.push(box3(w + (big ? 0.7 : 0.22), 0.07, D + (big ? 1.0 : 0.4), 0, F, big ? 0.1 : 0.06)); for (let i = 0; i < (big ? 10 : 5); i++) { const x = ((i + 0.5) / (big ? 10 : 5) - 0.5) * (w + 0.2); L.wood.push(box3(0.05, 0.1, D + (big ? 1.0 : 0.4), x, F - 0.075, big ? 0.1 : 0.06, 0.7)); } // 縁と根太
+  L.wall.push(box3(w - 0.06, bh, D - 0.1, 0, F + bh / 2, -0.03)); for (let i = 0; i <= n + 1; i++) for (const s of [-1, 1]) { const x = (i / (n + 1) - 0.5) * w; if (!big && i === 1) continue; post.push(latheY([[0, 0], [rr, 0], [rr, bh], [0, bh]], 14).translate(x, F, s * fz)); L.gold.push(latheY([[0, 0], [rr * 1.12, 0], [rr * 1.12, 0.05], [0, 0.05]], 14).translate(x, F + 0.03, s * fz), latheY([[0, 0], [rr * 1.12, 0], [rr * 1.12, 0.04], [0, 0.04]], 14).translate(x, top - 0.16, s * fz)); }
+  for (const y of [F + 0.1, F + bh * 0.8, top - 0.03]) post.push(beam(w + 0.24, 0.09, 0.1, y).translate(0, 0, fz), beam(w + 0.24, 0.09, 0.1, y).translate(0, 0, -fz));
+  // 格子戸
+  const bays = big ? 4 : 1; for (let i = 0; i < bays; i++) { const bw = w / bays - rr * 2.4, x = (i + 0.5) / bays * w - w / 2, hh = bh * 0.66; L.win.push([x, F + 0.12 + hh / 2, fz + 0.005, bw, hh]); for (const s of [-0.5, 0, 0.5]) L.black.push(box3(0.035, hh, 0.035, x + s * bw, F + 0.12 + hh / 2, fz + 0.012)); for (const s of [-1, 1]) L.black.push(box3(bw, 0.035, 0.035, x, F + 0.12 + hh / 2 + s * hh / 2, fz + 0.012)); L.gold.push(place(tag(new THREE.SphereGeometry(big ? 0.028 : 0.02, 8, 6)), x + 0.04, F + 0.1 + hh * 0.5, fz + 0.04), place(tag(new THREE.SphereGeometry(big ? 0.028 : 0.02, 8, 6)), x - 0.04, F + 0.1 + hh * 0.5, fz + 0.04)); }
+  // 向拝の柱・組み物・虹梁
+  const kx = big ? 1.0 : w * 0.46, hR = big ? 1.45 : 0.62, dF = ez + (big ? 0.55 : 0.28), kh = top + 0.06 - hR * Math.pow(1 - fz / dF, 1.4) + hR * Math.pow(1 - ez / dF, 1.4) - rr * 2.6; if (big) for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) L.stone.push(place(stoneBlock(0.62, 0.15, 0.32, r), (k - 1) * 0.635, -0.2 - i * 0.12, D / 2 + 1.05 + i * 0.27));  for (const s of [-1, 1]) { post.push(hull(rr * 0.95, (kh + 0.1) / 2, rr * 0.95, 0.35, { nu: 6, nv: 16 }).translate(s * kx, (kh - 0.1) / 2, ez)); L.stone.push(latheY([[0, -0.1], [rr * 2, -0.1], [rr * 1.9, 0.0], [rr * 1.4, 0.05], [0, 0.05]], 14).translate(s * kx, 0.0, ez)); for (let k = 0; k < 3; k++) post.push(box3(rr * (2.2 + k * 1.5), rr * 0.8, rr * 1.7, s * kx, kh + rr * (0.4 + k * 0.85), ez, 0.9 + k * 0.1)); L.gold.push(box3(rr * 2.1, 0.05, rr * 2.1, s * kx, kh - 0.14, ez)); }
+  post.push(beam(kx * 2 + (big ? 0.5 : 0.2), rr * 1.9, rr * 1.7, kh - rr * 1.2, big ? -0.04 : 0).translate(0, 0, ez));
+  // 屋根
+  const R = nagare(w + (big ? 1.5 : 0.62), dF, fz + (big ? 0.55 : 0.28), big ? 1.45 : 0.62, big ? 0.24 : 0.09, big ? 0.17 : 0.1, o.snow), ry = top - R.Y(fz / dF, 0) + 0.06, up = (A) => A.map((g) => g.translate(0, ry, 0)); (shu ? L.tile : L.bark).push(...up(R.top)); post.push(...up(R.under)); (shu ? L.red : L.wood).push(...up(R.trim)); if (shu) L.gold.push(...up(R.tip)); L.snow.push(...up(R.snow));
+  { const h = big ? 1.45 : 0.62; for (const s of [-1, 1]) { const S = new THREE.Shape(); S.moveTo(-fz, 0); for (let i = 0; i <= 12; i++) { const t = i / 6 - 1, z = t * fz; S.lineTo(z, ry + R.Y(z > 0 ? z / dF : -z / (fz + (big ? 0.55 : 0.28)), 0) - top + 0.02); } S.lineTo(fz, 0); const g = new THREE.ShapeGeometry(S); g.rotateY(-s * Math.PI / 2); if (s > 0) g.scale(1, 1, 1); g.translate(s * (w / 2 - 0.03), top, 0); L.wall.push(tag(g, 0.9)); }
+    const q = big ? 1 : 0.5, ty = ry + h + R.H, W2 = w + (big ? 1.5 : 0.62); L.black.push(beam(W2 + 0.1, 0.17 * q, 0.24 * q, ty + 0.02 * q, big ? 0.1 : 0.04)); L.gold.push(beam(W2 * 0.99, 0.03 * q, 0.255 * q, ty + 0.02 * q, big ? 0.1 : 0.04)); const m = big ? 5 : 3; for (let i = 0; i < m; i++) { const x = ((i + 0.5) / m - 0.5) * W2 * 0.68; L.wood.push(hull(0.09 * q, 0.09 * q, 0.34 * q, 0.6, { nu: 8, nv: 12 }).translate(x, ty + 0.2 * q, 0)); for (const s of [-1, 1]) L.gold.push(place(hull(0.095 * q, 0.095 * q, 0.03 * q, 0.6, { nu: 6, nv: 12 }), x, ty + 0.2 * q, s * 0.335 * q)); } // 鰹木
+    for (const s of [-1, 1]) for (const k of [-1, 1]) { const x = s * (W2 / 2 - 0.12 * q), a = k * 0.72; const g = box3(0.055 * q * 1.4, 1.15 * q, 0.11 * q, 0, 0.36 * q, 0); g.rotateX(a); g.translate(x + k * 0.03 * q, ty + 0.12 * q, 0); (shu ? L.red : L.wood).push(g); const c = box3(0.07 * q * 1.4, 0.1 * q, 0.13 * q, 0, 0.92 * q, 0, 1.1); c.rotateX(a); c.translate(x + k * 0.03 * q, ty + 0.12 * q, 0); L.gold.push(c); } } // 千木
+  // しめ縄・鈴・賽銭箱・きざはし
+  { const s = shimenawa(kx * 2 - 0.05, kh - rr * 2.6, ez + 0.06, big ? 0.1 : 0.035, big ? 0.16 : 0.05, 3); L.rope.push(...s.rope); L.paper.push(...s.paper); }
+  if (big) { L.gold.push(place(tag(new THREE.SphereGeometry(0.1, 16, 12)), 0, kh - 0.42, ez - 0.12)); L.rope.push(along([[0, kh - 0.5, ez - 0.12], [0.01, 1.2, ez - 0.1], [0, 0.72, ez - 0.12]], 30, 10, (t, a) => [0.032 * (0.8 + 0.3 * Math.abs(Math.sin(a * 1.5 + t * 26))), 1])); for (let i = 0; i < 4; i++) L.wood.push(box3(1.5, 0.07, 0.2, 0, 0.36 - i * 0.1, fz + 0.62 + i * 0.17, 1.1)); for (const s of [-1, 1]) L.gold.push(place(tag(new THREE.SphereGeometry(0.06, 10, 8)), s * (w / 2 + 0.27), F + 0.5, fz + 0.5));
+    for (const s of [-1, 1]) { const x0 = s * 0.82, x1 = s * (w / 2 + 0.27), z = fz + 0.5; for (const y of [0.2, 0.32, 0.43]) post.push(place(beam(Math.abs(x1 - x0), 0.04, 0.045, 0), (x0 + x1) / 2, F + y, z)); for (let k = 0; k <= 3; k++) post.push(box3(0.06, 0.48, 0.06, cMix(x0, x1, k / 3), F + 0.24, z)); for (const y of [0.2, 0.32, 0.43]) post.push(place(beam(D + 0.6, 0.04, 0.045, 0), x1, F + y, 0.2, 0, 1.5708)); } }
+  return L;
+}
+function ysGroup(L, snow, cast = ['red', 'black', 'wood', 'tile', 'bark', 'stone', 'wall']) { const g = new THREE.Group(); for (const k of Object.keys(L)) { if (k === 'win' || !L[k].length) continue; if (!L[k].geo) L[k].geo = join(L[k]); const m = new THREE.Mesh(L[k].geo, ysMat(snow && k === 'stone' ? 'snowstone' : k)); m.castShadow = cast.includes(k); m.receiveShadow = true; g.add(m); } if (L.win && L.win.length) { const [, , , w, h] = L.win[0], q = w / Math.max(2, Math.round(w / 0.14)); g.add(new THREE.Mesh(join(L.win.map(([x, y, z, a, b]) => tag(new THREE.PlaneGeometry(a, b).translate(x, y, z)))), latticeMat(Math.round(w / q), Math.round(h / q)))); } return g; }
+function makeJizo(s) { // お地蔵さま。{ stone, red, black }
+  const r = mulberry32(s), S = [latheY([[0, -0.1], [0.23, -0.1], [0.23, 0.08], [0.19, 0.11], [0, 0.11]], 14), latheY([[0, 0.1], [0.13, 0.1], [0.19, 0.16], [0.17, 0.19], [0, 0.19]], 16), latheY([[0, 0.18], [0.155, 0.18], [0.15, 0.3], [0.165, 0.42], [0.145, 0.53], [0.08, 0.6], [0, 0.61]], 18)], R = [], B = [];
+  const head = new THREE.SphereGeometry(0.115, 18, 14); head.scale(0.96, 1.1, 0.95); head.translate(0, 0.69, 0.01); S.push(tag(head, 1.05)); for (const k of [-1, 1]) { S.push(place(hull(0.018, 0.048, 0.026, 0.7, { nu: 6, nv: 8 }), k * 0.112, 0.675, 0.01)); B.push(along([[k * 0.022, 0.694, 0.114], [k * 0.043, 0.686, 0.109], [k * 0.064, 0.694, 0.099]], 6, 5, () => [0.0045, 1])); S.push(along([[k * 0.15, 0.48, 0.02], [k * 0.15, 0.4, 0.09], [k * 0.02, 0.395, 0.17]], 10, 8, (t) => [0.045 - 0.018 * t, 1.05])); } B.push(along([[-0.018, 0.636, 0.112], [0, 0.631, 0.114], [0.018, 0.636, 0.112]], 5, 5, () => [0.004, 1]));
+  const bib = surfGeo(7, 16, (u, v) => { const a = (v - 0.5) * 2.6 * (0.75 + 0.25 * u), q = cMix(0.095, 0.185, Math.pow(u, 0.7)) + 0.008 * Math.sin(v * 25) * u; return [Math.sin(a) * q, 0.6 - 0.21 * u * (1 - 0.3 * Math.pow(Math.abs(v - 0.5) * 2, 3)), Math.cos(a) * q, 0.95 + 0.1 * Math.cos(v * 25)]; }, false); R.push(bib); const nk = new THREE.TorusGeometry(0.097, 0.012, 6, 18); nk.rotateX(1.5708); nk.translate(0, 0.598, 0); R.push(tag(nk, 1.1)); const k = 0.95 + r() * 0.2; for (const A of [S, R, B]) A.forEach((g) => g.scale(k, k, k)); return { stone: S, red: R, black: B };
+}
+/*CRAFT-END*/ return { makeKingsGate, ruinHouse, ruinTower, greatBell, cityMat, xform, makeBrazier, basaltMat, hexColumn, basaltWall, lavaFall, makeMagmaGate, makeCoreGate, ruinColumn, fallenDrum, stoneBlock, ashlar, stoneMat, makeDragonBones, makeGolem, golemHand, golemForearm, fineGear, meshAngle, bearing, craftMat, place, join, GEAR_M, makeRyugu, glacierIce, iceCluster, frozenFall, serac, icicleRow, frozenLake, seeMat, labColumn, labWall, labBanner, labTorch, flameMat, tag, makeTorii, lampStone, makeYashiro, ysGroup, ysMat, makeJizo };
 })();
 // ---------- 残りの地方の目玉 ----------
 const withColor = (g) => { if (!g.attributes.color) g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3)); return g; };
@@ -3885,12 +3910,16 @@ function gearGeo(R, teeth, th) { // 歯車（z 向き）
   for (let i = 0; i < teeth; i++) g(R * 0.2, R * 0.24, i / teeth * 6.2832, R * 1.06); for (let i = 0; i < 5; i++) g(R * 0.13, R * 0.7, i / 5 * 6.2832, R * 0.5);
   return mergeGeometries(gs.map(withColor));
 }
-function stoneLantern(b, x, y, z) { b.box(x, y + 0.06, z, 0.42, 0.16, 0.42, 0.9).box(x, y + 0.36, z, 0.17, 0.5, 0.17, 0.8).box(x, y + 0.64, z, 0.4, 0.09, 0.4, 0.95).box(x, y + 0.98, z, 0.52, 0.17, 0.52, 0.85, 0, 0.14, 0.14).box(x, y + 0.8, z, 0.08, 0.24, 0.3, 0.7); return [x, y + 0.79, z + 0.13, 0, 0.13, 0.11]; }
+const _lampGeo = {};
+function stoneLanterns(group, id, list, win, snow) { // 春日灯籠。火袋に灯りを入れる
+  const S = [], N = []; for (const [x, z] of list) { const y = terrainY(id, x, z), L = CRAFT.lampStone(snow), s = 1.02; for (const [A, O] of [[L.stone, S], [L.snow, N]]) for (const g of A) O.push(CRAFT.place(g, x, y, z, 0, 0, 0, s)); for (const a of [0, 1.0472, -1.0472]) win.push([x + Math.sin(a) * 0.156 * s, y + 0.905 * s, z + Math.cos(a) * 0.156 * s, a, 0.1, 0.19]); }
+  for (const [L, k] of [[S, snow ? 'snowstone' : 'stone'], [N, 'snow']]) if (L.length) { const m = new THREE.Mesh(CRAFT.join(L), CRAFT.ysMat(k)); m.castShadow = m.receiveShadow = true; m.userData.noTerrain = true; group.add(m); }
+}
 function pathSteps(group, id, pts, z0, z1, w, tex, col) { // 道なりの石段
-  const st = new BoxBag(0.5), n = Math.round((z0 - z1) / 0.4);
+  const S = [], q = mulberry32(17), n = Math.round((z0 - z1) / 0.4);
   const at = (z) => { for (let i = 0; i < pts.length - 1; i++) if (z <= pts[i][1] && z >= pts[i + 1][1]) return tMix(pts[i][0], pts[i + 1][0], (pts[i][1] - z) / (pts[i][1] - pts[i + 1][1])); return pts[pts.length - 1][0]; };
-  for (let i = 0; i < n; i++) { const z = z0 - i * 0.4, x = at(z), a = Math.atan2(at(z - 0.3) - at(z + 0.3), 0.6); st.box(x, terrainY(id, x, z) - 0.04, z, w, 0.22, 0.46 / Math.cos(a), 0.82 + (i * 7 % 5) * 0.06, -a * 0.75); }
-  group.add(st.mesh(texLambert(tex, col)));
+  for (let i = 0; i < n; i++) { const z = z0 - i * 0.4, x = at(z), a = Math.atan2(at(z - 0.3) - at(z + 0.3), 0.6); const c = [0, 0.34 + q() * 0.08, 0.64 + q() * 0.08, 1], ry = -a * 0.75, y = terrainY(id, x, z) - 0.02; for (let k = 0; k < 3; k++) { const u = ((c[k] + c[k + 1]) / 2 - 0.5) * w * 1.04; S.push(CRAFT.place(CRAFT.stoneBlock((c[k + 1] - c[k]) * w * 1.04 - 0.012, 0.24, 0.47 / Math.cos(a), q), x + u * Math.cos(ry), y + (q() - 0.5) * 0.02, z - u * Math.sin(ry), 0, ry + (q() - 0.5) * 0.04, (q() - 0.5) * 0.02)); } }
+  const m = new THREE.Mesh(CRAFT.join(S), CRAFT.ysMat(col === 0xd4dcec ? 'snowstep' : 'step')); m.receiveShadow = true; m.userData.noTerrain = true; group.add(m);
 }
 let _iceMat = null; const iceMat = () => _iceMat || (_iceMat = new THREE.MeshPhongMaterial({ color: 0x8fd0f4, emissive: 0x1d5f8c, emissiveIntensity: 0.4, shininess: 70, specular: 0xbfe8ff, flatShading: true })) && Object.assign(_iceMat, { onBeforeCompile: (sh) => seeThruPatch(sh, 0.18) });
 Object.assign(LANDMARKS, {
@@ -3979,29 +4008,24 @@ Object.assign(LANDMARKS, {
     mist(group, [[935, 3.0, -26.5, 64, 4.6]], 0x9fd8c8, 0.26); lightShafts(group, [[929, 2.6, -9.5, 2.2, 9], [938, 2.8, -11, 1.6, 9], [946, 2.6, -9, 2.4, 9]], 0xe8f8d8, 0.17);
   },
   snowpeak(group, id, T) {
-    const b = new BoxBag(0.5), win = [], W = WILD.snowpeak;
+    const win = [], W = WILD.snowpeak;
     buildTreeCrowd(group, id, wildScatter('snowpeak', 92, 1.7, 1.0, 13, -4.6, -29, 0.75, 1.25, 504, 32), 'leaf_cluster_snow.png', 0xe8f2ff);
     pathSteps(group, id, W.paths[0].slice(1, 7), -4.3, -19.4, 1.5, 'gtex2_cobble.png', 0xd4dcec);
-    for (const [x, z] of [[338.2, -4.6], [341.8, -4.6], [334.2, -11.9], [338.0, -10.0], [340.6, -12.2], [342.3, -15.8], [340.2, -19.6], [343.9, -19.8]]) win.push(stoneLantern(b, x, terrainY(id, x, z), z));
+    stoneLanterns(group, id, [[338.2, -4.6], [341.8, -4.6], [334.2, -11.9], [338.0, -10.0], [340.6, -12.2], [342.3, -15.8], [340.2, -19.6], [343.9, -19.8]], win, true);
     // 峠の鳥居と、雪をかぶった小さな祠
     for (const [x, z, s] of [[342, -21.4, 1.15], [340, -4.7, 0.9]]) { const t = placeTorii(group, [], x, z, s, 0, true); t.position.y = terrainY(id, x, z); Object.assign(t.userData, { noTerrain: true, sy: s, low: 0.06 }); (T.lowObjs = T.lowObjs || []).push(t); }
-    { const x = 334.4, z = -10.9, y = terrainY(id, x, z) - 0.05, wood = new BoxBag(0.8); b.box(x, y + 0.1, z, 1.5, 0.4, 1.2, 0.95); wood.box(x, y + 0.75, z, 1.0, 0.95, 0.75, 1.0).box(x, y + 0.75, z + 0.4, 0.5, 0.7, 0.05, 0.7); group.add(wood.mesh(texLambert('surf_planks.png', 0xe0b8a0))); const f = roofGeo(1.15, 0.95, 0.55, 0.3, 0.1, 0.12); f.translate(x, y + 1.2, z); addGeos(group, [f], texLambert('gtex2_snow.png', 0xe8f0ff)); }
-    group.add(b.mesh(texBright('gtex2_brick.png', 0xd8dfea, 2.3))); glowWindows(group, win, 0xffb765);
+    { const x = 334.4, z = -10.9, o = CRAFT.ysGroup(CRAFT.makeYashiro({ w: 1.15, snow: true }), true); o.position.set(x, terrainY(id, x, z) + 0.14, z); o.rotation.y = 0.12; o.userData.noTerrain = true; group.add(o); glowBlob(group, x, o.position.y + 0.7, z + 0.9, 1.6, 0xffb060, 0.22); }
+    glowWindows(group, win, 0xffb765);
     plantCrowd(group, id, wildScatter('snowpeak', 9, 3, 1.2, 9, -8, -25, 0.5, 0.95, 505), [[CRAFT.iceCluster(61, 7), CRAFT.glacierIce(seeThru), false]]);
     mist(group, [[340, 3.2, -22.5, 56, 3.4], [336, 1.0, -14.5, 40, 1.8]], 0xdde8ff, 0.32);
   },
   summit(group, id, T) {
-    const W = WILD.summit, b = new BoxBag(0.5), win = [];
+    const W = WILD.summit, win = [];
     pathSteps(group, id, W.paths[0].slice(1), -4.1, -15.6, 1.6, 'gtex2_cobble.png', 0xe8e0d4);
     for (const [x, z, s] of [[510, -4.5, 0.95], [506.3, -8.0, 0.92], [508.2, -12.4, 0.95], [510, -15.4, 1.05]]) { const t = placeTorii(group, [], x, z, s); t.position.y = terrainY(id, x, z); Object.assign(t.userData, { noTerrain: true, sy: s, low: 0.06 }); (T.lowObjs = T.lowObjs || []).push(t); }
     // 頂の社
-    const hx = 510, hz = -20.2, y = W.h(hx, hz) + 0.05, wall = new BoxBag(0.4), red = new BoxBag(0.8);
-    b.box(hx, y + 0.1, hz, 4.8, 0.5, 3.0, 0.95); for (let i = 0; i < 3; i++) b.box(hx, y + 0.26 - i * 0.11, hz + 1.6 + i * 0.26, 1.7, 0.14, 0.3, 1.05);
-    wall.box(hx, y + 1.15, hz - 0.3, 3.2, 1.6, 1.7, 1); for (const sx of [-1.85, -0.72, 0.72, 1.85]) red.box(hx + sx, y + 1.2, hz + 1.0, 0.16, 1.7, 0.16, 1.15); red.box(hx, y + 0.42, hz, 4.2, 0.1, 2.5, 1.0).box(hx, y + 1.98, hz + 1.0, 4.1, 0.16, 0.17, 1.2); 
-    const r1 = roofGeo(3.7, 2.4, 1.35, 0.7, 0.34, 0.16); r1.translate(hx, y + 2.02, hz); addGeos(group, [r1], texLambert('surf_roof_kawara.png', 0x9fd0c0)); const rd = new BoxBag(0.5); rd.box(hx, y + 3.48, hz, 3.9, 0.2, 0.26, 0.9); for (const sx of [-1.8, 1.8]) for (const q of [-0.5, 0.5]) rd.box(hx + sx, y + 3.85, hz + q * 0.34, 0.07, 1.0, 0.09, 1.1); group.add(rd.mesh(texLambert('surf_planks.png', 0xe0b060)));
-    group.add(wall.mesh(texLambert('surf_plaster.png')), red.mesh(texLambert('surf_planks.png', 0xff6a4a))); win.push([hx - 0.62, y + 1.1, hz + 0.57, 0, 0.42, 0.52], [hx + 0.62, y + 1.1, hz + 0.57, 0, 0.42, 0.52]);
-    for (const [x, z] of [[506.8, -17.2], [513.2, -17.2], [506.4, -19.4], [513.6, -19.4]]) win.push(stoneLantern(b, x, terrainY(id, x, z), z));
-    group.add(b.mesh(texBright('gtex2_brick.png', 0xe4dccc, 2.3))); glowWindows(group, win, 0xffb765);
+    { const hx = 510, hz = -20.4, o = CRAFT.ysGroup(CRAFT.makeYashiro({ w: 3.2, big: true })); o.position.set(hx, W.h(hx, hz) + 0.38, hz); o.userData.noTerrain = true; group.add(o); glowBlob(group, hx, o.position.y + 1.1, hz + 1.7, 3.6, 0xffb060, 0.24); }
+    stoneLanterns(group, id, [[506.8, -17.2], [513.2, -17.2], [506.4, -19.4], [513.6, -19.4]], win); glowWindows(group, win, 0xffb765);
     // 雲海（足元を流れる雲の面と、峰のあいだの雲）
     stillWater(group, 510, -1.5, -24, 118, 66, '0.60, 0.58, 0.74', '0.97, 0.94, 0.98', '0.0');
     mist(group, [[504, -0.7, -9.6, 44, 1.7], [512, 0.6, -28, 76, 4.6]], 0xfff4fa, 0.55);
