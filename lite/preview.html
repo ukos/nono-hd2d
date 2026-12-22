@@ -286,7 +286,7 @@
     <button id="startBtn" type="button">▶ はじめる</button>
     <button id="resumeBtn" type="button">▶ つづける</button>
   </div>
-  <div class="ver">HD-2D lite ver. A.114</div>
+  <div class="ver">HD-2D lite ver. A.115</div>
 </div>
 <div id="errbox" style="display:none; position:fixed; left:8px; right:8px; bottom:8px; z-index:20;
   color:#ffd7d7; background:rgba(80,10,10,.88); font:12px/1.5 monospace; padding:8px 10px;
@@ -1150,14 +1150,17 @@ const player = makeChar('assets/nono_sheet8z2.png', 1.18, 8);
 // 2026-11-21 シート作り直しで横向き行1コマ目の向きが正しくなったため、旧シート由来の反転対策は無効化
 player.userData.flipSide0 = false;
 player.userData.sideSlim = 0.9; // 横向きだけ横幅を8割に（太く見える対策）
-const yui = makeChar('assets/yui_sheet8s.png', 1.16, 8);
-const rei = makeChar('assets/rei_sheet8s.png', 1.15, 8);
+const yui = makeChar('assets/yui_sheet8v.png', 1.16, 8);
+const rei = makeChar('assets/rei_sheet8v.png', 1.15, 8);
 for (const ch of [yui, rei]) {
   ch.userData.vel = new THREE.Vector2();
   ch.userData.walkPhase = 0;
   ch.userData.dirRow = 0;
   ch.userData.rippleTimer = 0;
 }
+// 足元に接する影（濃い芯と、やわらかい広がり）。太陽の影だけだと足が浮いて見える
+const footTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); for (let i = 0; i <= 12; i++) { const q = i / 12; g.addColorStop(q, `rgba(0,0,0,${(Math.pow(Math.cos(q * Math.PI / 2), 1.3)).toFixed(3)})`); } x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
+const FOOT = [player, yui, rei].flatMap((ch) => [[0.62, 0.78], [1.15, 0.48]].map(([w, op]) => { const m = blobShadow(scene, w, 0, 0, op); Object.assign(m.material, { map: footTex, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); m.renderOrder = -1; return { ch, m, op }; }));
 // パーティの周りだけを暖かく照らす提灯のような光（周囲の暗さはそのまま残す）
 const partyLight = new THREE.PointLight(0xffa050, 3.2, 8.5, 1.7);
 partyLight.position.set(0, 1.6, 0.9);
@@ -2375,8 +2378,8 @@ const REAL_ACT_ASPECT = { akuryou: 0.811, bandit: 0.482, chouchin: 0.566, dokuhe
 const DIAG_ACT_ASPECT = { bear: 1.385, gaikotsu: 0.854, golem: 0.658, hitotsume: 0.55, hyouga: 0.817, iwaryu: 1.528, kgolem: 0.533, kishin: 0.505, koorioni: 0.781, kyojin: 0.844, nue: 1.716, nurikabe: 0.622, oni: 0.504, oogumo: 1.534, oowani: 2.999, oowashi: 1.889, oozaru: 0.806, pontanuki: 0.639, robo: 0.754, tonosama: 0.548, wani: 2.174, yukio: 0.916 };
 const PARTY = {
   nono: { name: 'nono', sheet: 'assets/nono_sheet8z2.png', hp: 62, maxhp: 62, mp: 18, maxmp: 18, atk: 14, def: 6, spd: 8 },
-  yui:  { name: 'ユイ', sheet: 'assets/yui_sheet8s.png',   hp: 48, maxhp: 48, mp: 14, maxmp: 14, atk: 11, def: 4, spd: 11 },
-  rei:  { name: 'レイ', sheet: 'assets/rei_sheet8s.png',   hp: 44, maxhp: 44, mp: 6,  maxmp: 6,  atk: 13, def: 4, spd: 15 },
+  yui:  { name: 'ユイ', sheet: 'assets/yui_sheet8v.png',   hp: 48, maxhp: 48, mp: 14, maxmp: 14, atk: 11, def: 4, spd: 11 },
+  rei:  { name: 'レイ', sheet: 'assets/rei_sheet8v.png',   hp: 44, maxhp: 44, mp: 6,  maxmp: 6,  atk: 13, def: 4, spd: 15 },
 };
 const SPELLS = [
   { id: 'fire',    name: 'ほのお',   mp: 3, kind: 'dmgOne',  fx: 'fire',    pow: 9 },
@@ -6933,6 +6936,7 @@ function animate() {
   liftActorsOnTerrain();
 
   // ビルボードをカメラへ向ける（円筒）
+  for (const c of FOOT) { const p = c.ch.position, y = standY(area, p.x, p.z), up = Math.max(0, p.y - y); c.m.visible = c.ch.visible; c.m.position.set(p.x, y + 0.03, p.z + 0.03); if (R.terrain && R.terrain.deep) { layOnTerrain(c.m, area); c.m.position.y = y + 0.03; } else c.m.rotation.set(-Math.PI / 2, 0, 0); c.m.material.opacity = c.op * (1 - Math.min(0.5, up * 4)); } // 足元の接地影
   scene.traverse((o) => { if (o.userData.billboard) o.rotation.y = Math.atan2(camera.position.x - o.position.x, camera.position.z - o.position.z); });
 
   // ホタル
@@ -7049,7 +7053,7 @@ const WMAP = (() => {
   }
   function open() {
     if (mapOpen || inBattle || settingsOpen || transitioning) return; mapOpen = true; sfx('open', { vol: 0.5 });
-    if (!img.src) img.src = 'assets/worldmap.jpg'; if (!cloud) cloud = makeCloud(); if (!sheets) sheets = ['nono_sheet8z2', 'yui_sheet8s', 'rei_sheet8s'].map((n) => { const i = new Image(); i.src = `assets/${n}.png`; return i; });
+    if (!img.src) img.src = 'assets/worldmap.jpg'; if (!cloud) cloud = makeCloud(); if (!sheets) sheets = ['nono_sheet8z2', 'yui_sheet8v', 'rei_sheet8v'].map((n) => { const i = new Image(); i.src = `assets/${n}.png`; return i; });
     root.classList.add('open'); fit(); const [x, y] = here(); cam = { x, y, z: 2.15, touched: false }; t0 = performance.now(); last = 0;
     const n = mapLit.size; document.getElementById('mapCount').textContent = n >= 16 ? 'すべての土地に、灯りがともった' : `灯りのともった土地　${n} / 16`;
     pick(area === 'labyrinth' ? 'tasogare' : area, true); raf = requestAnimationFrame(draw);
