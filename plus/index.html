@@ -298,7 +298,7 @@
     <button id="resumeBtn" type="button" hidden>つづける</button>
     <button id="titleSnd" type="button">♪ サウンド ON</button>
   </div>
-  <div class="ver">HD-2D Plus ver. A.126</div>
+  <div class="ver">HD-2D Plus ver. A.127</div>
 </div>
 <div id="errbox" style="display:none; position:fixed; left:8px; right:8px; bottom:8px; z-index:20;
   color:#ffd7d7; background:rgba(80,10,10,.88); font:12px/1.5 monospace; padding:8px 10px;
@@ -1157,6 +1157,7 @@ player.userData.flipSide0 = false;
 player.userData.sideSlim = 0.9; // 横向きだけ横幅を8割に（太く見える対策）
 const yui = makeChar('assets/yui_sheet8v.png', 1.16, 8);
 const rei = makeChar('assets/rei_sheet8v.png', 1.15, 8);
+[player, yui, rei].forEach((ch, i) => Object.assign(ch.material, { polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: [-200, 0, 200][i] })); // ほぼ同じ奥行きで重なった時の取り合い（黒いすじ）を防ぐ。前から nono・ユイ・レイ
 for (const ch of [yui, rei]) {
   ch.userData.vel = new THREE.Vector2();
   ch.userData.walkPhase = 0;
