@@ -152,8 +152,26 @@
   .swStages span.tap { cursor:pointer; }
   .swStages span.viewing { outline:2px solid #ffd94d; outline-offset:1px; }
   .swRemain { margin-top:8px; font-size:12px; color:#bbc; line-height:1.6; }
-  #mapCanvas, #pvCanvas { width:100%; border-radius:10px; background:#0a0c1c; display:block; }
-  #mapNote { font-size:12px; color:#bbc; margin-top:4px; }
+  #pvCanvas { width:100%; border-radius:10px; background:#0a0c1c; display:block; }
+  /* 旅の地図 */
+  #mapBtn { position:fixed; top:10px; right:166px; z-index:16; background:rgba(12,12,28,.66); color:#ffe9b8;
+    border:1px solid rgba(255,220,150,.5); border-radius:14px; padding:5px 12px; font-size:12px; cursor:pointer; }
+  body.inbattle #mapBtn { display:none; }
+  #worldMap { position:fixed; inset:0; z-index:42; background:#0a1424; opacity:0; visibility:hidden; transition:opacity .7s, visibility 0s .7s;
+    font-family:"Hiragino Mincho ProN","Yu Mincho",YuMincho,"Noto Serif JP",serif; color:#fff3da; }
+  #worldMap.open { opacity:1; visibility:visible; transition:opacity .9s; }
+  #worldMapCv { position:absolute; inset:0; width:100%; height:100%; touch-action:none; }
+  #mapHead { position:absolute; left:max(20px, env(safe-area-inset-left)); top:14px; pointer-events:none; text-shadow:0 1px 8px rgba(0,0,10,.9); }
+  #mapHead .t { font-size:20px; letter-spacing:.28em; }
+  #mapCount { font-size:12px; letter-spacing:.12em; opacity:.88; margin-top:4px; }
+  #mapClose { position:absolute; right:max(16px, env(safe-area-inset-right)); top:12px; min-width:88px; min-height:44px; padding:0 20px; border-radius:22px;
+    border:1px solid rgba(255,226,170,.55); background:rgba(26,20,44,.62); color:#fff3da; font:inherit; font-size:14px; letter-spacing:.14em; cursor:pointer; }
+  #mapCap { position:absolute; left:0; right:0; bottom:max(16px, env(safe-area-inset-bottom)); text-align:center; pointer-events:none; padding:0 16px; text-shadow:0 1px 10px rgba(0,0,10,.95); opacity:0; }
+  #mapCap.show { animation:mapCapIn 1.5s .25s ease-out forwards; }
+  @keyframes mapCapIn { from { opacity:0; transform:translateY(8px); filter:blur(5px) } to { opacity:1; transform:none; filter:none } }
+  #mapCapName { font-size:19px; letter-spacing:.24em; color:#ffe4a6; }
+  #mapCapText { font-size:14px; letter-spacing:.1em; margin-top:5px; line-height:1.7; }
+  @media (orientation: portrait) { #mapBtn, #setBtn, body:not(.inbattle) #bgmBtn { top:86px; } #minimapWrap { top:126px !important; } }
   .sliderRow { display:flex; align-items:center; gap:10px; margin:9px 0; }
   .sliderRow label { width:86px; font-size:13px; }
   .sliderRow input { flex:1; accent-color:#e8b030; height:28px; }
@@ -239,16 +257,19 @@
   <div id="bcmd"></div>
 </div>
 <button id="bgmBtn">♪ ON</button>
+<button id="mapBtn">地図</button>
 <button id="setBtn">⚙ 設定</button>
+<div id="worldMap"><canvas id="worldMapCv"></canvas>
+  <div id="mapHead"><div class="t">旅の地図</div><div id="mapCount"></div></div>
+  <button id="mapClose">とじる</button>
+  <div id="mapCap"><div id="mapCapName"></div><div id="mapCapText"></div></div>
+</div>
 <div id="settings"><div class="setCard">
   <div class="setHead"><span>設定</span><button id="setClose">✕ 閉じる</button></div>
   <h3>剣の進化状態</h3>
   <div id="swordBox"></div>
   <h3>お宝</h3>
   <div id="treasureBox"></div>
-  <h3>全体マップ</h3>
-  <canvas id="mapCanvas" width="640" height="300"></canvas>
-  <div id="mapNote"></div>
   <h3>カメラ・視点</h3>
   <canvas id="pvCanvas" width="600" height="380"></canvas>
   <div class="sliderRow"><label>距離</label><input type="range" id="camDist" min="5" max="14" step="0.1"><span id="camDistV"></span></div>
@@ -265,7 +286,7 @@
     <button id="startBtn" type="button">▶ はじめる</button>
     <button id="resumeBtn" type="button">▶ つづける</button>
   </div>
-  <div class="ver">お試し版（はじまりの野・大森林・大溪谷・竹林を奥まで）</div>
+  <div class="ver">HD-2D lite ver. A.109</div>
 </div>
 <div id="errbox" style="display:none; position:fixed; left:8px; right:8px; bottom:8px; z-index:20;
   color:#ffd7d7; background:rgba(80,10,10,.88); font:12px/1.5 monospace; padding:8px 10px;
@@ -492,6 +513,7 @@ const GROUND_TEX = {
   slab: { img: 'assets/gtex2_slab.png' },
   brick: { img: 'assets/gtex2_brick.png' },
   wood: { img: 'assets/gtex_wood.png' },
+  jungle: { img: 'assets/gtex2_jungle.png' },
   marsh: { img: 'assets/gtex2_marsh.png', base: '#3d5c40', dots: ['#334f36', '#476a4a', '#38543c', '#4d7050'], patch: '#2c4630' },
 };
 
@@ -2151,7 +2173,7 @@ const REGIONS = {
     fireflies: { n: 14, seed: 89, box: { x: [410, 440], y: [0.4, 1.6], z: [-2.5, 3.5] } },
     exits: [
       { edge: 'west', at: 409.2, to: 'umisoko', spawn: { x: 611.7, z: 0.4, row: 6, trail: 1 } },
-      { edge: 'south', at: 4.45, to: 'jungle', spawn: { x: 680, z: -2.6, row: 0, trail: [0, -1] } },
+      { edge: 'south', at: 4.45, to: 'jungle', spawn: { x: 680, z: -20.0, row: 0, trail: [0, -1] } },
       { edge: 'spot', x: 435, w: 0.9, at: -22.6, to: 'kikai', spawn: { x: 935, z: 3.6, row: 4, trail: [0, 1] } },
     ],
   },
@@ -2236,28 +2258,29 @@ const REGIONS = {
   },
   jungle: {
     label: 'ジャングル',
+    terrain: { shape: 'jungle', deep: true, zFar: -40, zFine: -12, cx: 680, halfW: 44, pathZ: 0.8, backdropDy: -15.4, backdropZ: -14, tuftKeep: 0.35,
+      top: 'assets/gtex2_jungle.png', path: 'assets/gtex2_dirt_dark.png', side: 'assets/gtex2_dirt_dark.png', cTop: 0xffffff, cPath: 0xf0d8b0, cSide: 0xc0b090, gain: [1.5, 1.7, 1.4] },
+    lift: { color: 0xb8dcb0, i: 0.8, sky: 0x16302a, skyMix: 0.5, tint: [0.1, 0.18, 0.14], haze: 0x5f8a68 }, // 蒸した緑の霞
     centerX: 680,
-    bounds: { minX: 663.4, maxX: 697.6, minZ: -3.4, maxZ: 4.6 },
-    fog: { color: 0x50304a, near: 14, far: 44 },
+    bounds: { minX: 663.4, maxX: 697.6, minZ: -22.9, maxZ: 4.6 },
+    fog: { color: 0x50304a, near: 13, far: 46 },
     bg: 0x38263e,
     sun: { i: 2.3, pos: [666, 11, -4.5], tgt: [680, 0, 0.4] },
-    sub: 'ジャングル ／ 移動： WASD・矢印キー ／ 西の端から妖怪の里へ、北の端から大溪谷へ',
-    backdrop: 'assets/far_flower.jpg',
+    sub: 'ジャングル ／ 移動： WASD・矢印キー ／ 西の端から妖怪の里へ、密林の神殿の扉から大溪谷へ',
+    backdrop: 'assets/far_forest.jpg',
     lush: true,
     wadeZ: null,
     spawn: { x: 680, z: 3.6, row: 4 },
     grounds: [
-      { tex: 'meadow', repeat: [13, 6], w: 40, d: 18, x: 680, y: 0, z: 0.6 },
+      { tex: 'jungle', repeat: [13, 6], w: 40, d: 18, x: 680, y: 0, z: 0.6 },
     ],
     scatter: [
-      { t: 'flower', n: 380, seed: 157, x: [664, 696], zCenter: 0.6, offMin: 1.8, offMax: 8.4, s: [0.7, 1.3] },
       { t: 'tuft', n: 300, seed: 167, x: [664, 696], zCenter: 0.6, offMin: 1.7, offMax: 7.6, s: [0.8, 0.8], frontS: 0.6 },
       { t: 'tree', n: 5, seed: 173, x: [664.5, 695.5], zCenter: 0.6, offMin: 5.6, offMax: 8.6, s: [0.9, 1.3], frontS: 0.6 },
     ],
     props: [
       { t: 'wtree', x: 676, z: -2.9 },
-      { t: 'torii', x: 693, z: -2.3 },
-      { t: 'shrine', x: 693, z: -3.2 },
+      { t: 'pillar', x: 693, z: -2.4, s: 1.1 },
       { t: 'stump', x: 676, z: 3.2 },
       { t: 'signpost', x: 666.5, z: 2.6, rot: 0 },
     ],
@@ -2265,7 +2288,7 @@ const REGIONS = {
     fireflies: { n: 16, seed: 163, box: { x: [665, 695], y: [0.4, 1.6], z: [-2.5, 3.5] } },
     exits: [
       { edge: 'west', at: 664.2, to: 'youkai', spawn: { x: 186.7, z: 0.4, row: 6, trail: 1 } },
-      { edge: 'north', at: -3.2, to: 'daikeikoku', spawn: { x: 425, z: 3.6, row: 4, trail: [0, 1] } },
+      { edge: 'spot', x: 680, w: 0.9, at: -21.6, to: 'daikeikoku', spawn: { x: 425, z: 3.6, row: 4, trail: [0, 1] } },
     ],
   },
 };
@@ -2507,7 +2530,28 @@ const bambooLoop = (x, z) => distPath(BAMBOO.loop, x + (tNoise(x * 0.1, z * 0.12
 // はじまりの野：湖。左の岸に風車、中央に桟橋と小島、右の岸の奥に石門
 const LAKESIDE = { pier: { x: 0.8, z0: -2.5, z1: -9.9 }, isle: { x: 0.8, z: -12.6, rx: 3.9, rz: 3.1 }, mill: { x: -10.6, z: -12.8 }, gate: { x: 11.6, z: -21.0 }, paths: [[[-17, 0.9], [17, 0.9]], [[0.8, 0.9], [0.8, -3]], [[-5, 0.9], [-8.4, -4], [-9.0, -9.5], [-10.4, -11]], [[7, 0.9], [10, -4], [10.6, -12], [11.6, -23]]] };
 const lakeD = (x, z) => Math.min(...LAKESIDE.paths.map((q) => distPath(q, x, z + (tNoise(x * 0.06, 0.4) - 0.5) * 1.0)));
+// ジャングル：けもの道 → 沼 → 密林の神殿（扉が奥の出口）
+const JUNGLE = { temple: { x: 680, z: -26.4 }, door: -21.9, pond: { x: 677.4, z: -13.6, rx: 3.3, rz: 2.3 }, paths: [[[663, 0.8], [698, 0.8]], [[680, 0.8], [676.6, -4], [680.4, -8.6], [684.8, -12.6], [682.4, -17.2], [680, -20], [680, -23]], [[680.4, -8.6], [673.2, -10], [671.6, -14.6], [675.2, -18.4], [680, -19.6]]] };
+const jungleD = (x, z) => Math.min(...JUNGLE.paths.map((q) => distPath(q, x + (tNoise(x * 0.1, z * 0.1) - 0.5) * 0.7, z + (tNoise(x * 0.07, 0.7) - 0.5) * 0.9)));
+const junglePond = (x, z) => Math.hypot((x - JUNGLE.pond.x) / JUNGLE.pond.rx, (z - JUNGLE.pond.z) / JUNGLE.pond.rz) + (tNoise(x * 0.12, z * 0.12) - 0.5) * 0.4;
+let _jList = null;
+function jungleList() { // 木と草の置き場所。big=巨木 mid=中くらい palm banana fern vine
+  if (_jList) return _jList;
+  const r2 = mulberry32(131), O = { big: [], mid: [], palm: [], banana: [], fern: [] }, all = [];
+  const put = (k, n, gap, clear, z0, z1, s0, s1) => {
+    for (let i = 0, c = 0; i < n * 14 && c < n; i++) {
+      const x = 680 - 35 + r2() * 70, z = z0 - Math.pow(r2(), 1.1) * (z0 - z1), d = jungleD(x, z);
+      if (d < clear || junglePond(x, z) < 1.12 + (k === 'fern' ? 0 : 0.25) || (Math.abs(x - 680) < 7.4 && z < -20.4 && z > -32) || (Math.abs(x - 680) < 2.6 && z < -17 && z > -21)) continue;
+      if (all.some((t) => Math.hypot(t.x - x, t.z - z) < Math.max(gap, t.gap * 0.6))) continue;
+      const t = { x, z, s: s0 + r2() * (s1 - s0), v: (r2() * 3) | 0, gap }; O[k].push(t); all.push(t); c++;
+    }
+  };
+  put('big', 62, 2.7, 1.75, -3.4, -35, 0.95, 1.4); put('mid', 44, 1.7, 1.6, -4.5, -33, 1.1, 1.7); put('palm', 34, 1.4, 1.5, -3.0, -28, 0.95, 1.55); put('banana', 150, 0.72, 1.12, -1.9, -27, 0.8, 1.55); put('fern', 340, 0.36, 0.82, -1.3, -26, 0.75, 1.5);
+  for (let i = 0; i < 26; i++) { const x = 680 - 20 + i * 1.6 + r2(), z = 5.4 + r2() * 1.6; O[i % 3 ? 'fern' : 'banana'].push({ x, z, s: i % 3 ? 1.1 : 0.62, v: 0, gap: 0 }); } // 手前のふちどり
+  return (_jList = O);
+}
 const PATH_EXTRA = { // 小道を描く濃さ
+  jungle: (x, z) => tStep(1.1, 0.55, jungleD(x, z)),
   greatForest: (x, z) => tStep(1.3, 0.75, forestD(x, z)),
   canyon: (x, z) => (z < -3.6 ? tStep(1.5, 0.8, Math.min(Math.abs(x - canyonGap(z)) + tStep(-13, -15, z) * 9, distPath([[430.5, -13], [431.5, -17.5], [435, -23]], x, z))) : 0),
   bamboo: (x, z) => Math.max(tStep(1.25, 0.7, bambooLoop(x, z)), tStep(1.0, 0.72, bambooClear(x, z))),
@@ -2520,6 +2564,7 @@ const WALK_HEIGHT = { // 地面とは別の高さを歩く場所（橋の上な�
 function standY(id, x, z) { const T = REGIONS[id].terrain, f = T && T.deep && WALK_HEIGHT[T.shape], y = f ? f(x, z) : null; return y === null || y === false || y === undefined ? terrainY(id, x, z) : y; }
 const WALK_BLOCK = { // true = 通れない
   greatForest() { return false; },
+  jungle(x, z) { const T = JUNGLE.temple; return junglePond(x, z) < 0.96 || (z < -20.6 && Math.abs(x - T.x) < 6.6 && !(Math.abs(x - T.x) < 0.75 && z > JUNGLE.door - 0.9)); },
   canyon(x, z) {
     if (z > -3.7) return false;
     const f = REGIONS.daikeikoku.terrain.fall, C = CANYON;
@@ -2564,6 +2609,7 @@ const WALK_BLOCK = { // true = 通れない
   },
 };
 const WALK_COLLIDERS = {
+  jungle() { const L = jungleList(); return [...L.big.map((t) => ({ x: t.x, z: t.z, r: 0.52 * t.s })), ...L.mid.map((t) => ({ x: t.x, z: t.z, r: 0.22 * t.s })), ...L.palm.map((t) => ({ x: t.x, z: t.z, r: 0.2 * t.s })), ...L.banana.map((t) => ({ x: t.x, z: t.z, r: 0.2 * t.s }))].filter((c) => c.z < 4.8 && c.z > -25); },
   greatForest() { const F = FOREST; return [...forestTrees().filter((t) => !t.far).map((t) => ({ x: t.x, z: t.z, r: 0.24 * t.s })), { x: F.tree.x, z: F.tree.z, r: 2.5 }, { x: F.gate.x - 1.15, z: F.gate.z, r: 0.42 }, { x: F.gate.x + 1.15, z: F.gate.z, r: 0.42 }]; },
   canyon() { return []; },
   bamboo() { const B = BAMBOO; return [{ x: B.hall.x, z: B.hall.z, r: 2.2 }]; },
@@ -2580,6 +2626,7 @@ function lakeTrees() { // 両岸の木
   return (_lTrees = L);
 }
 const WALK_KEEPOUT = { // 元からある草木や岩を置かない場所
+  jungle(x, z) { return z < -1.6 && (jungleD(x, z) < 1.0 || z < -5 || jungleList().big.concat(jungleList().mid).some((t) => Math.hypot(t.x - x, t.z - z) < 1.2)); },
   greatForest(x, z) { return z < -2.4 && (forestD(x, z) < 1.7 || Math.hypot(x - FOREST.tree.x, z - FOREST.tree.z) < 5 || Math.abs(x - 85.5) < 5.4 || z < -4.6); },
   canyon(x, z) { return z < -3.5 || (z < -2.9 && Math.abs(x - canyonGap(-3)) < 2.4); },
   bamboo(x, z) { return z < -2.6 && (z < -4.3 || Math.abs(x - BAMBOO.px) < 1.7 || bambooLoop(x, z) < 1.5); },
@@ -2647,6 +2694,15 @@ const TERRAIN_SHAPES = {
     const cl = 1 - tStep(0.95, 1.45, bambooClear(x, z)), st = Math.max(1 - tStep(1.0, 2.2, Math.abs(x - T.cx - 1)), cl, 1 - tStep(0.9, 2.4, bambooLoop(x, z))), up = tMix(Math.min(1, Math.max(0, (-3.6 - z) / 14.4)), 1, cl) * 2.0;
     y = tMix(y, up + ((n1 - 0.5) * 1.7 + (n2 - 0.5) * 0.4 + 0.3) * (1 - st), tStep(-3.3, -5.2, z));
     return y - tStep(5.0, 9.5, z) * (0.6 + n1);
+  },
+  // ジャングル：ぬかるんだ起伏。沼は掘り下げ、神殿の前はならす
+  jungle(x, z, T) {
+    const n1 = tNoise(x * 0.05 + 0.1, z * 0.05), n2 = tNoise(x * 0.17 + 0.3, z * 0.17 + 0.2), d = jungleD(x, z), J = JUNGLE;
+    const pl = 1 - tStep(0.8, 1.35, Math.max(Math.abs(x - J.temple.x) / 7.6, Math.abs(z + 25.5) / 6.6)); // 神殿の敷地
+    let y = ((n1 - 0.5) * 1.5 * tStep(-1.5, -6, z) + (n1 - 0.5) * 0.4 + (n2 - 0.5) * 0.32) * tMix(0.35, 1, tStep(0.7, 2.4, d)) + tStep(1.0, 3.2, d) * tStep(-2, -5, z) * 0.28;
+    y = tMix(y, 0.15 + (n2 - 0.5) * 0.06, pl);
+    const q = junglePond(x, z); y = tMix(y, -0.22, 1 - tStep(1.05, 1.7, q)) - (1 - tStep(0.6, 1.08, q)) * 0.6;
+    return y - tStep(5.0, 9.5, z) * (0.5 + n1 * 0.6);
   },
   // はじまりの野：草の岸と湖。岸の高さが -0.36 より低い所は深くて入れない
   lakeside(x, z, T) {
@@ -2920,6 +2976,32 @@ function buildBambooCrowd(group, id, list) {
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), c = new THREE.Color();
   bambooGeos().forEach((g, v) => { const L = list.filter((t) => t.v === v); for (const [geo, mat] of [[g.culm, culmMat()], [g.leaf, folMat('leaf_bamboo.png')]]) { const m = new THREE.InstancedMesh(geo, mat, L.length); L.forEach((t, i) => { M.compose(new THREE.Vector3(t.x, terrainY(id, t.x, t.z) - 0.05, t.z), Q.setFromAxisAngle(_tUp, (t.x * 9.1) % 6.28), new THREE.Vector3(t.s * 1.15, t.s, t.s * 1.15)); m.setMatrixAt(i, M); m.setColorAt(i, c.setScalar(0.75 + Math.abs(Math.sin(t.x * 5.3 + t.z * 3.1)) * 0.4)); }); m.frustumCulled = false; m.userData.noTerrain = true; group.add(m); } });
 }
+function stillWater(group, x, y, z, w, d, c0, c1, sp) { // 池・沼の水面
+  const pond = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { tN: { value: terrainNoiseTex() }, uT: waterUniforms.uTime, uW: waterUniforms.uWtr, uSun: { value: sun.color } },
+      vertexShader: 'varying vec3 vP; varying vec2 vUv; void main(){ vUv = uv; vP = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform sampler2D tN; uniform float uT, uW; uniform vec3 uSun; varying vec3 vP; varying vec2 vUv; void main(){ float a = texture2D(tN, vP.xz * 0.11 + vec2(uT * 0.008, 0.0)).b, b = texture2D(tN, vP.xz * 0.2 - vec2(0.0, uT * 0.011)).g; float n = a * 0.5 + b * 0.5;
+        vec3 c = mix(vec3(${c0}), vec3(${c1}), smoothstep(0.35, 0.62, n)) + vec3(0.9, 0.95, 0.85) * smoothstep(0.62, 0.68, n) * ${sp}; float d = length((vUv - 0.5) * 2.0);
+        gl_FragColor = vec4(c * uW * mix(vec3(1.0), uSun, 0.5) * 0.9, 0.86 * smoothstep(1.0, 0.86, d));
+        #include <colorspace_fragment>
+      }` }));
+  pond.rotation.x = -Math.PI / 2; pond.position.set(x, y, z); pond.renderOrder = 2; pond.userData.noTerrain = true; group.add(pond);
+}
+function plantCrowd(group, id, list, parts, tint = 0xffffff) { // 同じ形の植物をまとめて描く。parts = [[形, 材質, 色をつけるか], …]
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), c = new THREE.Color();
+  for (const [geo, mat, col] of parts) {
+    const m = new THREE.InstancedMesh(geo, mat, list.length);
+    list.forEach((t, i) => { M.compose(new THREE.Vector3(t.x, (t.y === undefined ? terrainY(id, t.x, t.z) : t.y) - 0.06, t.z), Q.setFromAxisAngle(_tUp, t.ry === undefined ? (t.x * 7.3) % 6.28 : t.ry), new THREE.Vector3(t.s, t.s * (t.h || 1), t.s)); m.setMatrixAt(i, M); if (col) m.setColorAt(i, c.set(tint).multiplyScalar(0.78 + Math.abs(Math.sin(t.x * 12.7 + t.z * 3)) * 0.36)); });
+    m.frustumCulled = false; m.userData.noTerrain = true; group.add(m);
+  }
+}
+function frondGeo(n, len, w, up, droop, seed, base = 0.1, rings = 1) { // 放射状に開く大きな葉
+  const P = [], N = [], UV = [], C = [], I = [], rnd = mulberry32(seed);
+  for (let f = 0; f < n; f++) {
+    const k = f % rings, th = f / n * 6.2832 * (rings > 1 ? 1.62 * rings / 2 : 1) + rnd() * 0.5, L = len * (0.8 + rnd() * 0.4), ux = Math.cos(th), uz = Math.sin(th), U = up * (1 + k * 0.7) * (0.85 + rnd() * 0.3), o = P.length / 3;
+    for (let i = 0; i <= 6; i++) { const t = i / 6, h = base + U * Math.sin(t * 2.1) - droop * t * t, x = ux * L * t * (1 - k * 0.22), z = uz * L * t * (1 - k * 0.22); for (const q of [-1, 1]) { P.push(x - uz * w * q, h + 0.1 * w * Math.abs(q), z + ux * w * q); N.push(ux * 0.4, 0.86, uz * 0.4 + 0.12); UV.push(t, (q + 1) / 2); const c = 0.55 + 0.5 * t; C.push(c, c, c); } if (i < 6) { const a = o + i * 2; I.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+  }
+  return mkGeo(P, N, UV, C, I);
+}
 function stoneGate(group, id, x, z, tex, gear) { // 石の門（奥の出口）
   const y = terrainY(id, x, z), b = new BoxBag(0.5);
   for (const sx of [-1, 1]) b.box(x + sx * 1.15, y + 0.1, z, 0.86, 0.4, 0.86, 0.9).box(x + sx * 1.15, y + 1.2, z, 0.58, 2.3, 0.62, 1.02, sx * 0.06, 0.48, 0.52);
@@ -2928,6 +3010,55 @@ function stoneGate(group, id, x, z, tex, gear) { // 石の門（奥の出口）
   const o = new THREE.Mesh(gear ? new THREE.TorusGeometry(0.3, 0.1, 6, 10) : new THREE.OctahedronGeometry(0.17), m); o.position.set(x, y + (gear ? 2.66 : 2.5), z + 0.42); o.userData.noTerrain = true; group.add(o);
 }
 const LANDMARKS = {
+  // ジャングル：巨木と蔓、大きな葉、沼、苔むした神殿
+  jungle(group, id, T) {
+    const J = JUNGLE, L = jungleList(), rnd = mulberry32(19), lm = folMat('leaf_cluster.png'), bk = barkMat2();
+    // 巨木（板根つき）
+    const big = [0, 1, 2].map((v) => {
+      const bl = [[0, 5.3, 0, 1.5, 0.8], [-1.5, 4.7, 0.3, 1.1, 0.6], [1.5, 4.8, -0.2, 1.15, 0.62], [0.3, 4.5, 1.3, 1.0, 0.55], [-0.4, 4.6, -1.3, 1.0, 0.55]].map(([x, y, z, q, e]) => [x * (1 + v * 0.1), y + (v - 1) * 0.35, z, q, e]), bend = [0.25, -0.3, 0.1][v];
+      const tb = [{ path: [[0, -0.4, 0, 0.95], [0, 0.15, 0, 0.62], [bend * 0.3, 0.9, 0, 0.4], [bend, 2.4, 0.05, 0.31], [bend * 0.8, 3.8, 0, 0.27], [0, 5.0, 0, 0.14]], lobes: 5, lobeAmp: 0.95, phase: v }];
+      for (const [x, y, z] of bl.slice(1)) tb.push({ path: [[bend * 0.85, 3.3, 0, 0.14], [x * 0.5, 3.9, z * 0.5, 0.1], [x, y - 0.1, z, 0.04]] });
+      return { leaf: foliageGeo(bl, 34, 0.42, 900 + v), trunk: tubesGeo(tb, 16) };
+    });
+    for (let v = 0; v < 3; v++) plantCrowd(group, id, L.big.filter((t) => t.v === v), [[big[v].leaf, lm, true], [big[v].trunk, bk]], 0xc4e0b0);
+    for (let v = 0; v < 3; v++) { const g = treeGeos(v); plantCrowd(group, id, L.mid.filter((t) => t.v === v), [[g.leaf, lm, true], [g.trunk, bk]], 0xd8f0c0); }
+    { const g = palmGeos(); plantCrowd(group, id, L.palm, [[g.leaf, folMat('palm_frond.png'), true], [g.trunk, bk]]); }
+    plantCrowd(group, id, L.banana, [[frondGeo(9, 1.15, 0.27, 1.15, 0.75, 41, 0.1, 2), folMat('leaf_banana.png'), true]]);
+    plantCrowd(group, id, L.fern, [[frondGeo(9, 0.72, 0.17, 0.42, 0.36, 43, 0.04), folMat('leaf_fern.png'), true]]);
+    // 蔓：巨木の枝から垂らす
+    const V = []; for (const t of L.big) for (let k = 0; k < 8; k++) { const a = rnd() * 6.283, d = (0.6 + rnd() * 1.6) * t.s, len = 1.6 + rnd() * 2.0; V.push({ x: t.x + Math.cos(a) * d, z: t.z + Math.sin(a) * d, y: terrainY(id, t.x, t.z) + 4.5 * t.s, s: 1, h: len, ry: rnd() * 0.8 - 0.4 }); }
+    const vg = new THREE.PlaneGeometry(0.34, 1); vg.translate(0, -0.5, 0); vg.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(12).fill(1), 3)); { const N = vg.attributes.normal; for (let i = 0; i < 4; i++) N.setXYZ(i, 0, 0.6, 0.8); }
+    plantCrowd(group, id, V, [[vg, folMat('leaf_vine.png'), true]]);
+    // 神殿：段々の石積み・階段・入口・頂上の祠
+    const X = J.temple.x, y0 = 0.1, b = new BoxBag(0.42), m0 = new BoxBag(0.42), tiers = 5, moss = [], W = 12.4;
+    for (let i = 0; i < tiers; i++) {
+      const w = W - i * 2.0, h = 0.92, z = -26.4, y = y0 + i * h; b.box(X, y + h / 2, z, w, h, w * 0.74, 0.86 + (i % 2) * 0.12, 0, w - 0.3, w * 0.74 - 0.3).box(X, y + h - 0.05, z, w - 0.1, 0.16, w * 0.74 - 0.1, 1.12);
+      for (let k = 0; k < 9 - i; k++) { const u = (rnd() - 0.5) * (w - 0.6); if (Math.abs(u) > 1.6) moss.push([X + u, y + h + 0.02, z + w * 0.37 - 0.25, 0.3 + rnd() * 0.28, 0.16 + rnd() * 0.1]); }
+    }
+    const fz = -26.4 + W * 0.37;
+    for (let i = 0; i < 16; i++) b.box(X, y0 + 1.95 + i * 0.17, fz - 0.55 - i * 0.24, 2.2, 0.26, 0.4, 0.95 + (i % 2) * 0.14); // 上の段の飾り階段
+    b.box(X, y0 + tiers * 0.92 + 0.6, -26.6, 2.4, 1.2, 1.9, 0.95).box(X, y0 + tiers * 0.92 + 1.3, -26.6, 2.9, 0.24, 2.4, 1.12).box(X, y0 + tiers * 0.92 + 1.6, -26.6, 1.7, 0.4, 1.3, 1.0);
+    for (const sx of [-1, 1]) { b.box(X + sx * 1.35, y0 + 1.05, J.door + 0.35, 0.72, 2.3, 1.5, 1.05, 0, 0.62, 1.4).box(X + sx * 2.9, y0 + 0.55, J.door + 1.0, 0.8, 1.2, 0.8, 1.0, 0, 0.6, 0.6).box(X + sx * 2.9, y0 + 1.42, J.door + 1.0, 0.72, 0.62, 0.66, 1.1).box(X + sx * 2.9, y0 + 1.42, J.door + 1.36, 0.2, 0.3, 0.2, 1.2); }
+    b.box(X, y0 + 2.3, J.door + 0.35, 3.7, 0.5, 1.7, 1.14).box(X, y0 + 2.72, J.door + 0.3, 2.6, 0.36, 1.3, 1.0).box(X, y0 + 0.02, J.door + 1.6, 2.6, 0.12, 1.0, 1.0);
+    group.add(b.mesh(texLambert('surf_castle.png', 0xa8b890)));
+    const hole = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 2.15), new THREE.MeshBasicMaterial({ color: 0x050a06 })); hole.position.set(X, y0 + 1.05, J.door - 0.25); hole.userData.noTerrain = true; group.add(hole);
+    glowWindows(group, [[X - 2.9 - 0.16, y0 + 1.5, J.door + 1.34, 0, 0.07, 0.05], [X - 2.9 + 0.16, y0 + 1.5, J.door + 1.34, 0, 0.07, 0.05], [X + 2.9 - 0.16, y0 + 1.5, J.door + 1.34, 0, 0.07, 0.05], [X + 2.9 + 0.16, y0 + 1.5, J.door + 1.34, 0, 0.07, 0.05]], 0x6affc0);
+    const eg = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 2.0), new THREE.MeshBasicMaterial({ map: glowTex, color: 0x4affb0, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); eg.position.set(X, y0 + 1.0, J.door - 0.2); eg.userData.noTerrain = true; group.add(eg);
+    const mg = new THREE.Mesh(foliageGeo(moss.map(([x, y, z, q, e]) => [x, y, z, q, e]), 90, 0.17, 77), folMat('leaf_cluster.png', true)); mg.userData.noTerrain = true; group.add(mg);
+    const V2 = []; for (let i = 0; i < 26; i++) { const t = (rnd() * 4) | 0, w = W - t * 2, u = (rnd() - 0.5) * (w - 0.5); if (Math.abs(u) < 1.5) continue; V2.push({ x: X + u, z: -26.4 + w * 0.37 + 0.06, y: y0 + (t + 1) * 0.92 + 0.1, s: 1.15, h: 0.7 + rnd() * 0.8, ry: 0 }); }
+    for (const [u, h] of [[-1.5, 1.0], [-0.7, 0.55], [0.5, 0.7], [1.3, 1.2]]) V2.push({ x: X + u, z: J.door + 1.24, y: y0 + 2.62, s: 1.1, h, ry: 0 });
+    plantCrowd(group, id, V2, [[vg, folMat('leaf_vine.png', true), true]]);
+    // けもの道の崩れた石柱
+    const rb = new BoxBag(0.5); for (const [x, z, h] of [[678.3, -5.6, 0.8], [682.6, -7.4, 1.5], [686.9, -11.4, 0.6], [670.0, -12.2, 1.2], [677.6, -19.4, 1.6], [682.4, -19.4, 1.1]]) { const y = terrainY(id, x, z); rb.box(x, y + 0.04, z, 0.66, 0.26, 0.66, 0.85, x).box(x, y + h / 2, z, 0.42, h, 0.42, 1.0, x, 0.38, 0.38); } group.add(rb.mesh(texLambert('surf_castle.png', 0x9cb088)));
+    // 沼
+    const O = J.pond; stillWater(group, O.x, -0.36, O.z, O.rx * 2.8, O.rz * 3.0, '0.03, 0.10, 0.06', '0.12, 0.26, 0.13', '0.25');
+    const pads = []; for (let i = 0; i < 60 && pads.length < 22; i++) { const x = O.x + (rnd() - 0.5) * 5.4, z = O.z + (rnd() - 0.5) * 3.6; if (junglePond(x, z) < 0.82) pads.push([x, z, 0.16 + rnd() * 0.17]); }
+    const pm = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 11, 0.3, 5.7), new THREE.MeshLambertMaterial({ color: 0x5f9a3c, side: THREE.DoubleSide }), pads.length), fm = new THREE.InstancedMesh(new THREE.ConeGeometry(0.1, 0.14, 7, 1, true), new THREE.MeshLambertMaterial({ color: 0xf4a8c8, side: THREE.DoubleSide }), pads.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion();
+    pads.forEach(([x, z, q], i) => { M.compose(new THREE.Vector3(x, -0.34, z), Q.setFromEuler(new THREE.Euler(-Math.PI / 2, 0, x * 5)), new THREE.Vector3(q, q, q)); pm.setMatrixAt(i, M); const f = i % 4 ? 0.001 : 1.5; M.compose(new THREE.Vector3(x, -0.28, z), Q.setFromEuler(new THREE.Euler(Math.PI, 0, 0)), new THREE.Vector3(f, f, f)); fm.setMatrixAt(i, M); });
+    for (const m of [pm, fm]) { m.frustumCulled = false; m.userData.noTerrain = true; group.add(m); }
+    mist(group, [[676, 0.9, -11.2, 40, 2.2], [686, 1.3, -18.6, 46, 2.8]], 0xc8e8c0, 0.12);
+    lightShafts(group, [[674, 2.4, -6.6, 1.5, 9], [679.4, 2.4, -9.6, 2.2, 9], [685.5, 2.4, -7.2, 1.2, 9], [681, 2.6, -17.5, 2.6, 9], [691, 2.2, -6.2, 1.8, 9]], 0xf0ffb8, 0.22);
+  },
   // はじまりの野：風車、桟橋、小島の石と桜、石門
   lakeside(group, id, T) {
     const K = LAKESIDE, wood = new BoxBag(0.8), rnd = mulberry32(12);
@@ -3075,14 +3206,7 @@ const LANDMARKS = {
     }
     group.add(b.mesh(sandstoneMat()));
     // オアシスの水と草
-    const O = D.oasis, pond = new THREE.Mesh(new THREE.PlaneGeometry(O.rx * 2.7, O.rz * 2.9), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { tN: { value: terrainNoiseTex() }, uT: waterUniforms.uTime, uW: waterUniforms.uWtr, uSun: { value: sun.color } },
-      vertexShader: 'varying vec3 vP; varying vec2 vUv; void main(){ vUv = uv; vP = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `uniform sampler2D tN; uniform float uT, uW; uniform vec3 uSun; varying vec3 vP; varying vec2 vUv; void main(){ float a = texture2D(tN, vP.xz * 0.11 + vec2(uT * 0.008, 0.0)).b, b = texture2D(tN, vP.xz * 0.2 - vec2(0.0, uT * 0.011)).g; float n = a * 0.5 + b * 0.5;
-        vec3 c = mix(vec3(0.03, 0.22, 0.24), vec3(0.16, 0.52, 0.5), smoothstep(0.35, 0.62, n)) + vec3(0.9, 0.95, 0.85) * smoothstep(0.62, 0.68, n) * 0.6; float d = length((vUv - 0.5) * 2.0);
-        gl_FragColor = vec4(c * uW * mix(vec3(1.0), uSun, 0.5) * 0.9, 0.86 * smoothstep(1.0, 0.86, d));
-        #include <colorspace_fragment>
-      }` }));
-    pond.rotation.x = -Math.PI / 2; pond.position.set(O.x, D.y - 0.27, O.z); pond.renderOrder = 2; pond.userData.noTerrain = true; group.add(pond);
+    const O = D.oasis; stillWater(group, O.x, D.y - 0.27, O.z, O.rx * 2.7, O.rz * 2.9, '0.03, 0.22, 0.24', '0.16, 0.52, 0.5', '0.6');
     for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283, k = 1.05 + rnd() * 0.32, x = O.x + Math.cos(a) * O.rx * k, z = O.z + Math.sin(a) * O.rz * k, n = TUFTS.length; placeTuft(group, x, z, rnd, 0.75, grassLushTex); const t = TUFTS.pop(); t.m.position.y = terrainY(id, x, z) - 0.03; layOnTerrain(t.sh, id); }
   },
   greatForest(group, id, T) {
@@ -3184,7 +3308,7 @@ function buildTerrainMesh(id) {
     const k = j * nx + i, x = xs[i], z = zs[j];
     pos[k * 3] = x; pos[k * 3 + 1] = (j === 0) ? -9 : terrainY(id, x, z); pos[k * 3 + 2] = z;
     mask[k * 2] = 1 - tStep(0.7 * (T.pathW || 1), 1.9 * (T.pathW || 1), Math.abs(z - T.pathZ - (tNoise(x * 0.03, 0.5) - 0.5) * 1.2)); // 道
-    if (PATH_EXTRA[T.shape]) mask[k * 2] = T.shape === 'lakeside' ? PATH_EXTRA.lakeside(x, z) : Math.max(mask[k * 2], PATH_EXTRA[T.shape](x, z));
+    if (PATH_EXTRA[T.shape]) mask[k * 2] = T.shape === 'lakeside' || T.shape === 'jungle' ? PATH_EXTRA[T.shape](x, z) : Math.max(mask[k * 2], PATH_EXTRA[T.shape](x, z));
     if (T.shape === 'desert' && z < -2) mask[k * 2] = Math.max(mask[k * 2], tStep(1.25, 0.8, Math.abs(x - desertAx(z))) * tStep(-13, -11.5, z));
     if (T.shape === 'castle' && z < -4) mask[k * 2] = tStep(1.3, 0.9, Math.abs(x - CASTLE.cx)) * tStep(-20.5, -19, z) * tStep(-9, -11, z);
     if (T.shape === 'village' && z < -3.4) { // 段の上の小道と、石段の前後も石畳
@@ -3446,7 +3570,7 @@ REGIONS.daishinrin.enemies = [ { kind: 'kumo', x: 76, z: 0.6 }, { kind: 'kinokoo
 REGIONS.daikeikoku.enemies = [ { kind: 'bandit', x: 419, z: 1.6 }, { kind: 'x_kappa', x: 417.6, z: -3.2 }, { kind: 'vulture', x: 431, z: -14.5 }, { kind: 'golem', x: 433.5, z: -18 }, { kind: 'kgolem', x: 428, z: -18.6 }, { kind: 'gorori', x: 422, z: 2.4 } ];
 REGIONS.umisoko.enemies = [ { kind: 'kurage', x: 589, z: 1.8 }, { kind: 'x_bluejelly', x: 598, z: 2.4 }, { kind: 'tako', x: 604, z: 1.2 }, { kind: 'x_darkocto', x: 584, z: 2.6 }, { kind: 'utsubo', x: 607, z: 2.0 }, { kind: 'ankou', x: 592, z: 0.7 }, { kind: 'ankou', x: 601, z: 3.0 } ];
 REGIONS.youkai.enemies = [ { kind: 'hitotsume', x: 162, z: 1.6 }, { kind: 'chouchin', x: 165.5, z: -6.4 }, { kind: 'karakasa', x: 176.5, z: -6.4 }, { kind: 'nurikabe', x: 181, z: 2.0 }, { kind: 'pontanuki', x: 177, z: -16.6 }, { kind: 'onibi', x: 166, z: -11.7 } ];
-REGIONS.jungle.enemies = [ { kind: 'wani', x: 673, z: 1.8 }, { kind: 'kaeru', x: 680, z: 2.4 }, { kind: 'dokuhebi', x: 687, z: 1.2 }, { kind: 'oumu', x: 692, z: 2.6 }, { kind: 'gama', x: 668, z: 1.0 }, { kind: 'oowani', x: 683, z: 3.0 }, { kind: 'cobra', x: 676, z: 3.1 }, { kind: 'cobra', x: 690, z: 0.7 } ];
+REGIONS.jungle.enemies = [ { kind: 'wani', x: 672.6, z: -13.2 }, { kind: 'kaeru', x: 680.6, z: -12.6 }, { kind: 'dokuhebi', x: 684.2, z: -14.2 }, { kind: 'oumu', x: 691, z: 2.4 }, { kind: 'gama', x: 668, z: 1.6 }, { kind: 'oowani', x: 678.6, z: -18.2 }, { kind: 'cobra', x: 674, z: -9.6 }, { kind: 'cobra', x: 688, z: 1.0 } ];
 REGIONS.tasogare.enemies = [ { kind: 'yamiinu', x: 759, z: 1.8 }, { kind: 'akuryou', x: 766.2, z: -14.0 }, { kind: 'mukade', x: 774, z: 1.6 }, { kind: 'shinigami', x: 759.8, z: -14.4 }, { kind: 'nue', x: 763, z: -17.6 }, { kind: 'hirari', x: 760, z: -16.8 }, { kind: 'hirari', x: 771, z: 2.0 } ];
 REGIONS.hyouga.enemies = [ { kind: 'koorioni', x: 844, z: 1.8 }, { kind: 'yukio', x: 854, z: 2.4 }, { kind: 'raichou', x: 860, z: 1.2 }, { kind: 'hyouga', x: 850, z: 3.0 }, { kind: 'koorislime', x: 847, z: 0.8 }, { kind: 'koorislime', x: 857, z: 2.9 } ];
 REGIONS.kikai.enemies = [ { kind: 'robo', x: 928, z: 1.8 }, { kind: 'drone', x: 937, z: 2.4 }, { kind: 'iwagani', x: 944, z: 1.2 }, { kind: 'kishin', x: 934, z: 3.0 } ];
@@ -4162,9 +4286,11 @@ function setRegion(name) {
   activeNPCs = REGION_RT[name].npcs;
   activeEnemies = name === 'labyrinth' ? (REGION_RT[name].enemies || []) : pickHalfEnemies(REGION_RT[name].enemies || []);
   document.getElementById('hudSub').textContent = A.sub;
+  if (typeof lightAfterBoot === 'function') lightAfterBoot(name);
   document.getElementById('minimapWrap').style.display = name === 'labyrinth' ? 'block' : 'none';
 }
 let transitioning = false;
+var lightAfterBoot; // 地図の準備ができたら入る（訪れた土地に灯りをともす）
 function teleportTo(x, z, faceRow, trailSign, cx) {
   player.position.set(x, 0, z);
   vel.set(0, 0);
@@ -5632,31 +5758,6 @@ const MAP_GRID = [ // 全体マップの配置は出口（exits）の接続ど�
   ['shakusa', 'gunjou', 'umisoko', 'daikeikoku'],
   ['kouren', 'kasumi', 'youkai', 'jungle'],
 ];
-function drawMap() {
-  const cv = document.getElementById('mapCanvas'), g = cv.getContext('2d');
-  g.clearRect(0, 0, 640, 300);
-  const tw = 154, th = 63, gap = 5, x0 = 3, y0 = 22;
-  g.fillStyle = '#bbc'; g.font = '11px sans-serif'; g.textAlign = 'left';
-  g.fillText('北 ↑', 6, 14);
-  MAP_GRID.forEach((row, ri) => row.forEach((id, ci) => {
-    const r = REGIONS[id]; if (!r) return;
-    const x = x0 + ci * (tw + gap), y = y0 + ri * (th + gap);
-    g.fillStyle = '#' + (r.bg >>> 0).toString(16).padStart(6, '0');
-    g.fillRect(x, y, tw, th);
-    g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1; g.strokeRect(x + .5, y + .5, tw - 1, th - 1);
-    g.fillStyle = '#fff'; g.font = '12px sans-serif'; g.textAlign = 'center';
-    g.fillText(r.label, x + tw / 2, y + 17);
-    if (id === area || (area === 'labyrinth' && id === 'tasogare')) {
-      g.strokeStyle = '#ffd94d'; g.lineWidth = 3; g.strokeRect(x + 1, y + 1, tw - 2, th - 2);
-      g.fillStyle = '#ffd94d'; g.font = 'bold 11px sans-serif';
-      g.fillText(area === 'labyrinth' ? '大迷宮の中' : '現在地', x + tw / 2, y + th - 6);
-      const b = r.bounds, px = x + (player.position.x - b.minX) / (b.maxX - b.minX) * tw, py = y + (player.position.z - b.minZ) / (b.maxZ - b.minZ) * th;
-      g.fillStyle = '#ff5e5e'; g.beginPath(); g.arc(Math.max(x + 4, Math.min(x + tw - 4, px)), Math.max(y + 4, Math.min(y + th - 4, py)), 4.5, 0, 7); g.fill();
-      g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.stroke();
-    }
-  }));
-  document.getElementById('mapNote').textContent = '2D版と同じ4×4の配置です（上が北）。黄昏の地の北の石門が大迷宮の入口。赤い点が今いる場所です。';
-}
 function syncCamUI() {
   const set = (id, v, vid) => { document.getElementById(id).value = v; document.getElementById(vid).textContent = (+v).toFixed(1); };
   set('camDist', CAMSET.dist, 'camDistV'); set('camHeight', CAMSET.height, 'camHeightV'); set('camLook', CAMSET.look, 'camLookV');
@@ -5665,7 +5766,7 @@ function openSettings() {
   sfx('open', { vol: 0.5 });
   settingsOpen = true;
   swordViewStage = -1;
-  buildSwordBox(); buildTreasureBox(); drawMap(); syncCamUI();
+  buildSwordBox(); buildTreasureBox(); syncCamUI();
   document.getElementById('settings').classList.add('open');
   if (!pvRenderer) {
     try {
@@ -5874,7 +5975,7 @@ function animate() {
 
   // 移動（目標速度へなめらかに追随させ、歩幅は実際に進んだ距離で進める）
   const pPrevX = player.position.x, pPrevZ = player.position.z;
-  const iv = (dialog.open || inBattle || settingsOpen) ? { x: 0, z: 0, mag: 0 } : inputVector();
+  const iv = (dialog.open || inBattle || settingsOpen || mapOpen) ? { x: 0, z: 0, mag: 0 } : inputVector();
   const MAX_SPEED = 2.5; // 移動速度[m/s]（2026-11-18 実機感想で 3.1 → 2.5 に）
   const accel = 1 - Math.pow(0.0025, dt); // 立ち上がり・停止をなめらかに
   vel.x += (iv.x * MAX_SPEED - vel.x) * accel;
@@ -6041,13 +6142,125 @@ function animate() {
     s.material.opacity = (0.24 + 0.2 * (0.5 + 0.5 * Math.sin(t * 1.4 + sd * 3.1))) * fireflyGain;
   }
 
-  composer.render();
+  if (!mapOpen) composer.render(); // 地図を開いている間は、下の景色を描かない
   if (settingsOpen && pvRenderer && pvCam) { // 設定画面のミニビューワー（スライダー値で即時描画）
     pvCam.position.set(camTarget.x, CAMSET.height + camZh(camTarget.z) + camGround, camTarget.z + CAMSET.dist);
     pvCam.lookAt(camTarget.x, CAMSET.look + camGround, camTarget.z - 1.6);
     pvRenderer.render(scene, pvCam);
   }
 }
+// ================= 旅の地図（設定とは別の画面。訪れた土地に灯りがともり、まだ見ぬ土地は雲の下） =================
+const MAP_POS = { reihou: [330, 205], shumatsu: [790, 170], tasogare: [1235, 200], hyouga: [1665, 190], hajimari: [300, 430], hakurei: [745, 385], daishinrin: [1200, 440], kikai: [1670, 415], shakusa: [345, 665], gunjou: [775, 640], umisoko: [1190, 675], daikeikoku: [1625, 650], kouren: [385, 890], kasumi: [810, 880], youkai: [1225, 905], jungle: [1650, 885] }; // tools/make_world_map.py の POS と同じ値
+const MAP_WORDS = {
+  hajimari: '湖をわたる風。すべての旅は、ここから。', reihou: '雲より高い場所で、祈りだけが残っている。', shumatsu: '終わりの名を持つ大地にも、朝は来る。', tasogare: '日の沈まぬ城。誰かの帰りを、まだ待っている。',
+  hyouga: '音さえ凍る場所で、自分の息だけが白い。', hakurei: '足あとは雪が消す。歩いたことは消えない。', daishinrin: '大樹のうろに、いつも灯りがひとつ。', kikai: '止まった歯車は、動いていた頃の夢を見る。',
+  shakusa: '砂に埋もれても、道は空の星が知っている。', gunjou: '寄せて返して、海は同じ話をくり返す。', umisoko: '光の届かない底にも、都の記憶がゆれている。', daikeikoku: '水はあきらめない。だから、谷ができた。',
+  kouren: '大地の鼓動が、足の裏から聞こえてくる。', kasumi: '霧の向こうで鈴が鳴る。人か、狐か。', youkai: '提灯がともれば、だれもが帰る場所になる。', jungle: '蔓の下で眠る神殿。森はすべてを抱きしめる。',
+  labyrinth: '地の底へ。灯りはひとつ、心は三つ。',
+};
+const MAP_LIT_KEY = 'nono-hd2d-lights';
+let mapLit = new Set(); try { mapLit = new Set(JSON.parse(localStorage.getItem(MAP_LIT_KEY) || '[]')); } catch (e) { /* 保存が使えない環境では、この回の分だけ覚える */ }
+const mapNewLit = new Set(); // 前に地図を開いてから新しくともった灯り
+function lightRegion(id) { const k = id === 'labyrinth' ? 'tasogare' : id; if (!MAP_POS[k] || mapLit.has(k)) return; mapLit.add(k); mapNewLit.add(k); try { localStorage.setItem(MAP_LIT_KEY, JSON.stringify([...mapLit])); } catch (e) { /* 同上 */ } }
+let mapOpen = false;
+const WMAP = (() => {
+  const root = document.getElementById('worldMap'), cv = document.getElementById('worldMapCv'), g = cv.getContext('2d'), W = 2000, H = 1080;
+  const img = new Image(); let cloud = null, sheets = null, raf = 0, t0 = 0, sel = null, cam = null, drag = null, vw = 0, vh = 0, dpr = 1, last = 0;
+  const motes = Array.from({ length: 46 }, () => ({ x: Math.random(), y: Math.random(), s: 0.4 + Math.random(), p: Math.random() * 6.28 }));
+  const ease = (x) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+  const roads = []; for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) { const a = MAP_GRID[r][c]; if (c < 3) roads.push([a, MAP_GRID[r][c + 1]]); if (r < 3) roads.push([a, MAP_GRID[r + 1][c]]); }
+  const here = () => { // 一行の立つ場所（地方の中での位置も少し反映する）
+    const k = area === 'labyrinth' ? 'tasogare' : area, P = MAP_POS[k] || MAP_POS.hajimari, b = REGIONS[k].bounds;
+    if (area === 'labyrinth') return [P[0] + 136, P[1] + 52];
+    const u = (player.position.x - b.minX) / (b.maxX - b.minX) - 0.5, v = (player.position.z - b.minZ) / (b.maxZ - b.minZ) - 0.5;
+    return [P[0] + u * 230, P[1] + 34 + v * 80];
+  };
+  function makeCloud() { // 雲のかたまり（ノイズから1枚だけ作って使い回す）
+    const c = document.createElement('canvas'); c.width = 384; c.height = 216; const x = c.getContext('2d'), d = x.createImageData(384, 216);
+    for (let j = 0; j < 216; j++) for (let i = 0; i < 384; i++) {
+      const e = 1 - Math.hypot((i - 192) / 190, (j - 108) / 104), n = tNoise(i / 900, j / 640) * 0.6 + tNoise(i / 420 + 0.3, j / 300) * 0.4, a = Math.min(1, Math.max(0, (e * 1.7 + (n - 0.5) * 2.0) * 1.15)) * Math.min(1, Math.max(0, e * 3.2)), l = 0.86 + (tNoise(i / 900, (j + 16) / 640) - tNoise(i / 900, (j - 16) / 640)) * 0.9 + (0.5 - j / 216) * 0.22;
+      d.data.set([Math.min(255, 236 * l), Math.min(255, 232 * l), Math.min(255, 244 * l), a * a * (3 - 2 * a) * 255], (j * 384 + i) * 4);
+    }
+    x.putImageData(d, 0, 0); return c;
+  }
+  const glow = (x, y, r, col, a) => { const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(${col},${a})`); q.addColorStop(0.35, `rgba(${col},${a * 0.38})`); q.addColorStop(1, `rgba(${col},0)`); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); };
+  function pick(id, quiet) {
+    sel = id; const k = area === 'labyrinth' && id === 'tasogare' ? 'labyrinth' : id, lit = mapLit.has(id), box = document.getElementById('mapCap');
+    box.classList.remove('show'); void box.offsetWidth; box.classList.add('show');
+    document.getElementById('mapCapName').textContent = lit ? REGIONS[k].label : 'まだ見ぬ土地';
+    document.getElementById('mapCapText').textContent = lit ? MAP_WORDS[k] : '雲の下で、だれかの灯りを待っている。';
+    if (!quiet) sfx('select', { vol: 0.35 });
+  }
+  function fit() { dpr = Math.min(2, window.devicePixelRatio || 1); vw = root.clientWidth; vh = root.clientHeight; cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr); }
+  const scale = () => Math.max(vw / W, vh / H) * cam.z;
+  function clampCam() { const s = scale(), hx = vw / 2 / s, hy = vh / 2 / s; cam.x = Math.min(W - hx, Math.max(hx, cam.x)); cam.y = Math.min(H - hy + 64 / s, Math.max(hy, cam.y)); }
+  function draw(now) {
+    if (!mapOpen) return; raf = requestAnimationFrame(draw);
+    if (now - last < 30) return; last = now; // 1秒30回で足りる
+    const t = (now - t0) / 1000;
+    if (!drag && !cam.touched) { const k = ease((t - 0.35) / 3.2); cam.z = 2.15 + ((vw > vh ? 1.24 : 1.06) - 2.15) * k; cam.y = here()[1] + 20 * k; cam.x = here()[0]; }
+    clampCam(); const s = scale();
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#0a1424'; g.fillRect(0, 0, vw, vh);
+    g.save(); g.translate(vw / 2 - cam.x * s, vh / 2 - cam.y * s); g.scale(s, s);
+    if (img.complete && img.naturalWidth) g.drawImage(img, 0, 0, W, H);
+    { const q = g.createLinearGradient(0, H - 90, 0, H); q.addColorStop(0, 'rgba(10,20,36,0)'); q.addColorStop(1, '#0a1424'); g.fillStyle = q; g.fillRect(0, H - 90, W, 91); }
+    // 時刻の光
+    const dn = Math.min(Math.abs(dayT - 0.9), 1 - Math.abs(dayT - 0.9)), night = Math.max(0, 1 - dn / 0.17), dusk = Math.max(0, 1 - Math.abs(dayT - 0.7) / 0.18), dawn = Math.max(0, 1 - Math.abs(dayT - 0.1) / 0.18);
+    g.globalCompositeOperation = 'multiply'; const mx = (a, b, c, d) => Math.round(a - night * b - dusk * c - dawn * d);
+    g.fillStyle = `rgb(${mx(236, 118, 0, 22)},${mx(224, 98, 40, 18)},${mx(222, 38, 58, 0)})`; g.fillRect(0, 0, W, H);
+    // 旅の道筋：灯りのともった土地どうしを結ぶ
+    g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+    roads.forEach(([a, b], i) => {
+      if (!mapLit.has(a) || !mapLit.has(b)) return; const A = MAP_POS[a], B = MAP_POS[b], mxx = (A[0] + B[0]) / 2 + (i % 2 ? 26 : -22), my = (A[1] + B[1]) / 2 + (i % 3 ? 20 : -18), L = Math.hypot(A[0] - B[0], A[1] - B[1]), n = Math.round(L / 13), rev = ease((t - 1.1 - (i % 5) * 0.16) / 1.8);
+      for (let k = 1; k < n * rev; k++) { const u = k / n, x = (1 - u) ** 2 * A[0] + 2 * u * (1 - u) * mxx + u * u * B[0], y = (1 - u) ** 2 * A[1] + 2 * u * (1 - u) * my + u * u * B[1] + 26, w = 0.32 + 0.6 * Math.max(0, Math.sin(u * 7 - t * 1.6 + i)) ** 6; g.fillStyle = `rgba(255,214,140,${w})`; g.beginPath(); g.arc(x, y, 2.7, 0, 7); g.fill(); }
+    });
+    // 土地の灯り
+    for (const id in MAP_POS) {
+      if (!mapLit.has(id)) continue; const [x, y] = MAP_POS[id], sd = x * 0.013 + y * 0.021, nw = mapNewLit.has(id) ? ease((t - 1.8) / 1.6) : 1, f = (0.86 + 0.14 * Math.sin(t * 2.1 + sd) * Math.sin(t * 3.7 + sd * 2)) * nw, burst = mapNewLit.has(id) ? Math.max(0, 1 - Math.abs(t - 3.0) / 1.1) : 0;
+      glow(x, y + 26, 190 + burst * 170, '255,176,88', (0.3 + night * 0.34 + burst * 0.4) * f); glow(x, y + 26, 46, '255,226,160', (0.72 + night * 0.24) * f);
+    }
+    g.globalCompositeOperation = 'source-over';
+    // 雲：まだ見ぬ土地をおおう
+    if (cloud) for (const id in MAP_POS) {
+      const nw = mapNewLit.has(id), gone = nw ? ease((t - 1.4) / 2.4) : 1; if (mapLit.has(id) && gone >= 1) continue; const [x, y] = MAP_POS[id], sd = x * 0.01 + y * 0.017;
+      for (let k = 0; k < 4; k++) { const ox = Math.sin(t * 0.07 + sd + k * 1.7) * 34 + (k % 2 ? 96 : -96) * (k < 2 ? 1 : 0.25), oy = Math.cos(t * 0.05 + sd * 2 + k) * 14 + (k < 2 ? 0 : k === 2 ? -44 : 42), w = 390 + k * 26; g.globalAlpha = (nw ? 1 - gone : 1) * 0.74; const dr = nw ? gone * 150 * (k % 2 ? 1 : -1) : 0; g.drawImage(cloud, x - w / 2 + ox + dr, y - 128 + oy, w, 252); }
+      g.globalAlpha = 1;
+    }
+    { // 雲にも時刻の色をのせる
+      g.globalCompositeOperation = 'multiply'; g.fillStyle = `rgba(${Math.round(255 - night * 130)},${Math.round(246 - night * 110 - dusk * 34)},${Math.round(240 - night * 46 - dusk * 40)},1)`; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'lighter'; }
+    // 今いる場所：光の柱と一行
+    const [px, py] = here(), pf = 0.9 + 0.1 * Math.sin(t * 2.6);
+    { const q = g.createLinearGradient(0, py - 270, 0, py); q.addColorStop(0, 'rgba(255,236,190,0)'); q.addColorStop(1, `rgba(255,236,190,${0.34 * pf})`); g.fillStyle = q; g.beginPath(); g.moveTo(px - 13, py - 270); g.lineTo(px + 13, py - 270); g.lineTo(px + 38, py); g.lineTo(px - 38, py); g.fill(); }
+    for (let k = 0; k < 2; k++) { const u = (t * 0.42 + k * 0.5) % 1; g.strokeStyle = `rgba(255,232,170,${0.75 * (1 - u)})`; g.lineWidth = 3; g.beginPath(); g.ellipse(px, py, 18 + u * 74, 7 + u * 30, 0, 0, 7); g.stroke(); }
+    glow(px, py - 14, 120, '255,206,130', 0.62 * pf); g.globalCompositeOperation = 'source-over';
+    if (sheets) [[2, -31, 0], [1, -4, 3], [0, 25, 1]].forEach(([k, ox, oy]) => { const im = sheets[k]; if (!im.complete || !im.naturalWidth) return; const fr = [0, 1, 2, 1][Math.floor(t * 3 + k) % 4], fw = im.naturalWidth / 3, fh = im.naturalHeight / 8, h = 74, w = h * fw / fh; g.drawImage(im, fr * fw, 0, fw, fh, px + ox - w / 2, py + oy - h + 8 + Math.abs(Math.sin(t * 4 + k)) * -2, w, h); });
+    // 土地の名
+    g.textAlign = 'center'; const fs = Math.max(19, 12.5 / s); g.font = `600 ${fs}px "Hiragino Mincho ProN","Yu Mincho",YuMincho,"Noto Serif JP",serif`;
+    for (const id in MAP_POS) { if (!mapLit.has(id) || id === sel) continue; const [x, y] = MAP_POS[id], yy = y + 92, sy = vh / 2 + (yy - cam.y) * s, a = ease((t - 2.0) / 1.2) * 0.92 * Math.min(1, Math.max(0, (vh - 74 - sy) / 26)) * Math.min(1, Math.max(0, (sy - (Math.abs(x - cam.x) * s > vw / 2 - 230 ? 66 : 8)) / 22)); if (a <= 0) continue; g.globalAlpha = a; g.shadowColor = 'rgba(10,8,24,.95)'; g.shadowBlur = 9 * dpr; g.fillStyle = id === sel ? '#ffe9b0' : '#fff6e4'; g.fillText(REGIONS[id].label, x, yy); g.fillText(REGIONS[id].label, x, yy); g.shadowBlur = 0; }
+    g.globalAlpha = 1; g.restore();
+    // 舞う光と、四隅の闇
+    g.globalCompositeOperation = 'lighter'; for (const m of motes) { const y = (m.y - t * 0.012 * m.s + 10) % 1, x = m.x + Math.sin(t * 0.3 + m.p) * 0.012; glow(x * vw, y * vh, 5 * m.s + 2, '255,224,160', 0.5 * (0.5 + 0.5 * Math.sin(t * 1.3 + m.p))); }
+    g.globalCompositeOperation = 'source-over'; const v = g.createRadialGradient(vw / 2, vh * 0.48, Math.min(vw, vh) * 0.42, vw / 2, vh / 2, Math.hypot(vw, vh) * 0.56); v.addColorStop(0, 'rgba(8,8,24,0)'); v.addColorStop(1, 'rgba(8,8,24,.62)'); g.fillStyle = v; g.fillRect(0, 0, vw, vh);
+    { const q = g.createLinearGradient(0, vh - 130, 0, vh); q.addColorStop(0, 'rgba(8,8,24,0)'); q.addColorStop(1, 'rgba(8,8,24,.78)'); g.fillStyle = q; g.fillRect(0, vh - 130, vw, 130); }
+  }
+  function open() {
+    if (mapOpen || inBattle || settingsOpen || transitioning) return; mapOpen = true; sfx('open', { vol: 0.5 });
+    if (!img.src) img.src = 'assets/worldmap.jpg'; if (!cloud) cloud = makeCloud(); if (!sheets) sheets = ['nono_sheet8z2', 'yui_sheet8s', 'rei_sheet8s'].map((n) => { const i = new Image(); i.src = `assets/${n}.png`; return i; });
+    root.classList.add('open'); fit(); const [x, y] = here(); cam = { x, y, z: 2.15, touched: false }; t0 = performance.now(); last = 0;
+    const n = mapLit.size; document.getElementById('mapCount').textContent = n >= 16 ? 'すべての土地に、灯りがともった' : `灯りのともった土地　${n} / 16`;
+    pick(area === 'labyrinth' ? 'tasogare' : area, true); raf = requestAnimationFrame(draw);
+  }
+  function close() { if (!mapOpen) return; mapOpen = false; mapNewLit.clear(); cancelAnimationFrame(raf); sfx('close', { vol: 0.5 }); root.classList.remove('open'); }
+  cv.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false }; try { cv.setPointerCapture(e.pointerId); } catch (err) { /* なくても動く */ } });
+  cv.addEventListener('pointermove', (e) => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.hypot(dx, dy) > 7) { drag.moved = true; cam.touched = true; } if (drag.moved) { const s = scale(); cam.x = drag.cx - dx / s; cam.y = drag.cy - dy / s; } });
+  const up = (e) => { if (drag && !drag.moved && e.type === 'pointerup') { const s = scale(), r = cv.getBoundingClientRect(), x = cam.x + (e.clientX - r.left - vw / 2) / s, y = cam.y + (e.clientY - r.top - vh / 2) / s; let b = null, bd = 1e9; for (const id in MAP_POS) { const d = Math.hypot(MAP_POS[id][0] - x, (MAP_POS[id][1] + 20 - y) * 1.5); if (d < bd) { bd = d; b = id; } } if (bd < 270) pick(b); } drag = null; };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  document.getElementById('mapBtn').addEventListener('click', open); document.getElementById('mapClose').addEventListener('click', close);
+  window.addEventListener('resize', () => { if (mapOpen) fit(); });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); else if ((e.key === 'm' || e.key === 'M') && !e.repeat) { if (mapOpen) close(); else open(); } });
+  lightAfterBoot = lightRegion; lightRegion(area); mapNewLit.clear(); // 始めた土地には、もう灯りがある
+  return { open, close };
+})();
 applyResponsiveCamera();
 try {
   animate();
