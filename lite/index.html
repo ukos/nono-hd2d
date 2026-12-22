@@ -265,7 +265,7 @@
     <button id="startBtn" type="button">▶ はじめる</button>
     <button id="resumeBtn" type="button">▶ つづける</button>
   </div>
-  <div class="ver">HD-2D lite ver. A.101</div>
+  <div class="ver">HD-2D lite ver. A.102</div>
 </div>
 <div id="errbox" style="display:none; position:fixed; left:8px; right:8px; bottom:8px; z-index:20;
   color:#ffd7d7; background:rgba(80,10,10,.88); font:12px/1.5 monospace; padding:8px 10px;
@@ -2282,6 +2282,15 @@ const SPELLS = [
 const SKILL_NONO = { name: '回転切り', kind: 'dmgAll', pow: -2, uses: 3 }; // とくぎは1戦闘3回まで
 let inBattle = false, noEncounterUntil = 0, battleHpMul = 1;
 let activeEnemies = [];
+const FIELD_ENEMY_SCALE = 2 / 3; // フィールドの敵の大きさ（2026-12-22 に3分の2へ）
+// フィールドに出す敵を半分にする。入るたびに顔ぶれを選び直すので、どの種類にも会える（蚩尤だけは必ず出す）
+function pickHalfEnemies(all) {
+  const need = Math.ceil(all.length / 2), rest = all.filter((e) => e.kindKey !== 'shiyuu');
+  for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+  const picked = [...all.filter((e) => e.kindKey === 'shiyuu'), ...rest].slice(0, need);
+  for (const e of all) { const on = picked.includes(e); e.mesh.visible = on && e.alive; if (e.shadow) e.shadow.visible = on; }
+  return picked;
+}
 const bEl = (id) => document.getElementById(id);
 const bSleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function bMsg(txt) { bEl('bmsg').textContent = txt; }
@@ -2589,7 +2598,7 @@ function buildRegion(id, def) {
     const useDiag = tscale > 1 && DIAG_ASPECT[e.kind];
     const useReal = !useDiag && REAL_ASPECT[e.kind];
     const baseAspect = useDiag ? DIAG_ASPECT[e.kind] : useReal ? REAL_ASPECT[e.kind] : kind.aspect;
-    const fh = kind.h * tscale * (kind.fscale || 1);
+    const fh = kind.h * tscale * FIELD_ENEMY_SCALE * (kind.fscale || 1);
     const mesh = billboard(group, loadTex(useDiag ? `assets/enemy_${e.kind}_diag.png` : useReal ? `assets/enemy_${e.kind}_real.png` : kind.img), fh * baseAspect, fh, e.x, e.z, {});
     const shadow = blobShadow(group, fh * 0.95, e.x, e.z, 0.3);
     const actAspect = useDiag ? DIAG_ACT_ASPECT[e.kind] : useReal ? REAL_ACT_ASPECT[e.kind] : null;
@@ -2917,7 +2926,7 @@ function buildLabyrinth(data) {
     const useDiag = tscale > 1 && DIAG_ASPECT[kindKey];
     const useReal = !useDiag && REAL_ASPECT[kindKey];
     const baseAspect = useDiag ? DIAG_ASPECT[kindKey] : useReal ? REAL_ASPECT[kindKey] : kind.aspect;
-    const fh = kind.h * tscale * (kind.fscale || 1);
+    const fh = kind.h * tscale * FIELD_ENEMY_SCALE * (kind.fscale || 1);
     const mesh = billboard(group, loadTex(useDiag ? `assets/enemy_${kindKey}_diag.png` : useReal ? `assets/enemy_${kindKey}_real.png` : kind.img), fh * baseAspect, fh, wp.x, wp.z, {});
     const shadow = blobShadow(group, fh * 0.95, wp.x, wp.z, 0.3);
     const actAspect = useDiag ? DIAG_ACT_ASPECT[kindKey] : useReal ? REAL_ACT_ASPECT[kindKey] : null;
@@ -3020,7 +3029,7 @@ function buildLabFloor(f, where) {
   rt.group.add(built.group);
   rt.colliders = built.colliders;
   rt.enemies = built.enemies || [];
-  activeEnemies = rt.enemies;
+  activeEnemies = rt.enemies = pickHalfEnemies(rt.enemies);
   walkBounds = { minX: LAB_OX + 0.4, maxX: LAB_OX + data.w * LAB_TILE - 0.4, minZ: -(data.h * LAB_TILE) / 2 + 0.4, maxZ: (data.h * LAB_TILE) / 2 - 0.4 };
   let sx, sz;
   if (where === 'random') {
@@ -3325,7 +3334,7 @@ function setRegion(name) {
   for (const [id, rt] of Object.entries(REGION_RT)) rt.group.visible = id === name;
   activeColliders = REGION_RT[name].colliders;
   activeNPCs = REGION_RT[name].npcs;
-  activeEnemies = REGION_RT[name].enemies || [];
+  activeEnemies = name === 'labyrinth' ? (REGION_RT[name].enemies || []) : pickHalfEnemies(REGION_RT[name].enemies || []);
   document.getElementById('hudSub').textContent = A.sub;
   document.getElementById('minimapWrap').style.display = name === 'labyrinth' ? 'block' : 'none';
 }
@@ -3390,10 +3399,12 @@ function startTransition(exit) {
 }
 
 // 動作確認用: ?area=labyrinth&seed=N で大迷宮から開始できる
+setTimeout(() => { // 動作確認用。効果音の準備が済んでから入る
 if (new URLSearchParams(location.search).get('area') === 'labyrinth') {
   const sd = parseInt(new URLSearchParams(location.search).get('seed'), 10);
   enterLabyrinth(Number.isFinite(sd) ? sd : 12345);
 }
+}, 0);
 
 // ---------- 会話（現在の地方のNPC・汎用） ----------
 const dialogEl = document.getElementById('dialog');
