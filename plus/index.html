@@ -17,7 +17,7 @@
   canvas { display:block; }
   #vignette { position:fixed; inset:0; pointer-events:none;
     box-shadow: inset 0 0 160px rgba(10,6,24,0.38); }
-  #hud { position:fixed; top:10px; left:12px; color:#ffe9c9; pointer-events:none;
+  #hud { position:fixed; top:calc(20px + env(safe-area-inset-top)); left:calc(20px + env(safe-area-inset-left)); max-width:calc(100vw - 150px - env(safe-area-inset-right)); color:#ffe9c9; pointer-events:none;
     font-family: "Yu Gothic", "游ゴシック", YuGothic, "メイリオ", Meiryo, sans-serif;
     text-shadow: 0 1px 3px rgba(0,0,0,.8); }
   #hud .title { font-size:15px; font-weight:700; letter-spacing:.04em; }
@@ -31,7 +31,7 @@
   #knob { position:absolute; left:50%; top:50%; width:48px; height:48px; border-radius:50%;
     background:rgba(255,233,201,.45); transform:translate(-50%,-50%); }
   @media (pointer: coarse) { #stick { display:block; } }
-  #minimapWrap { position:fixed; top:74px; right:10px; z-index:6; display:none;
+  #minimapWrap { position:fixed; top:calc(20px + env(safe-area-inset-top) + 144px); right:calc(20px + env(safe-area-inset-right)); z-index:6; display:none;
     background:rgba(8,8,18,0.55); border:1px solid rgba(255,255,255,0.25); border-radius:10px; padding:6px 6px 4px; }
   #minimapWrap .mmLabel { color:#e8dfc8; font-size:11px; letter-spacing:0.25em; text-align:center; margin-bottom:3px; }
   #minimap { display:block; }
@@ -49,32 +49,32 @@
     background:rgba(255,217,138,.92); color:#3a2a12; border:none; border-radius:999px;
     font-size:15px; font-weight:700; padding:12px 22px; box-shadow:0 2px 10px rgba(0,0,0,.45);
     cursor:pointer; font-family:"Yu Gothic", "游ゴシック", YuGothic, "メイリオ", Meiryo, sans-serif; }
-  #splash { position:fixed; inset:0; z-index:15;
+  /* タイトル画面：NONO GAMES のタイトル画面標準 v1.1（上の余白＝ステータスバー＋20px、左右20px、ロゴとボタンの間20px、ボタン高さ56px・間12px・文字は中央） */
+  #splash { position:fixed; inset:0; z-index:15; --tw:min(calc(100vw - 40px), 570px);
     background:
       radial-gradient(130vmin 105vmin at 50% 46%, #282633 0%, #23212c 52%, #1c1a25 100%);
-    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px;
-    box-sizing:border-box; padding-bottom:calc(72px + env(safe-area-inset-bottom));
+    display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:20px;
+    box-sizing:border-box; padding:calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom));
     transition:opacity .6s; }
-  #splash .ver { position:absolute; right:14px; bottom:calc(10px + env(safe-area-inset-bottom));
+  #splash .ver { position:absolute; right:20px; bottom:calc(12px + env(safe-area-inset-bottom));
     color:#ffe9c9; font-size:11px; letter-spacing:.08em;
     font-family:"Yu Gothic", "游ゴシック", YuGothic, "メイリオ", Meiryo, sans-serif; }
-  #splash img { display:block; width:min(82vmin, 540px); height:auto; border:2px solid #2a3242; border-radius:8px; }
-  /* タイトルロゴのウインドウ枠: 本編タイトル画面の .card と同じ仕様（白枠3px＋外側に bg 色と line 色の二重リング、内側の絵には line 色2pxの縁） */
-  #splash .logoframe { background:#151922; border:3px solid #ece6d6; border-radius:16px;
+  /* ロゴの枠: 本編タイトル画面の .card と同じ仕様（白枠3px＋外側に二重リング6px、内側の絵には2pxの縁）。リングの外側がボタンの端とそろう */
+  #splash .logoframe { flex:none; box-sizing:border-box; margin:6px; background:#151922; border:3px solid #ece6d6; border-radius:16px;
+    width:min(calc(var(--tw) - 12px), calc(100vh - 330px)); width:min(calc(var(--tw) - 12px), calc(100dvh - 330px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
     box-shadow:0 0 0 3px #0c0e13, 0 0 0 6px #2a3242; padding:12px; }
-  /* タイトル画面の開始ボタン（共通仕様：サイズを揃えて枠いっぱい・折り返しなし・左詰め） */
-  #splash .titleBtns { display:flex; flex-direction:column; gap:10px; width:min(calc(82vmin + 30px), 570px); }
-  #splash .titleBtns button { width:100%; box-sizing:border-box; padding:13px 18px; text-align:left; white-space:nowrap;
+  #splash img { display:block; width:100%; height:auto; box-sizing:border-box; border:2px solid #2a3242; border-radius:8px; }
+  #splash .titleBtns { flex:none; display:flex; flex-direction:column; gap:12px; width:var(--tw); }
+  #splash .titleBtns button { width:100%; height:56px; flex:none; box-sizing:border-box; padding:0 18px; text-align:center; white-space:nowrap;
     font-family:"Yu Gothic", "游ゴシック", YuGothic, "メイリオ", Meiryo, sans-serif;
-    font-size:16px; letter-spacing:.1em; color:#ffe9c9;
-    background:#232838; border:2px solid #ece6d6; border-radius:10px; cursor:pointer; }
-  #splash .titleBtns button:disabled { opacity:.38; cursor:default; }
-  /* 横向きの低い画面：左にロゴ、右にボタン（全体が1画面に収まるように） */
-  @media (orientation: landscape) and (max-height: 520px) {
-    #splash { flex-direction:row; gap:28px; padding:0 calc(20px + env(safe-area-inset-right)) 0 calc(20px + env(safe-area-inset-left)); }
-    #splash .logoframe { flex:none; padding:8px; }
-    #splash img { width:auto; height:min(calc(100vh - 66px), 420px); height:min(calc(100dvh - 66px), 420px); }
-    #splash .titleBtns { width:min(38vw, 340px); }
+    font-size:17px; letter-spacing:.1em; color:#ffe9c9;
+    background:#232838; border:2px solid #ece6d6; border-radius:14px; cursor:pointer; }
+  #splash .titleBtns button[hidden] { display:none; }
+  /* 横向き：左にロゴ（動かない）、右にボタン（入りきらないときは右だけスクロール） */
+  @media (orientation: landscape) {
+    #splash { flex-direction:row; justify-content:center; gap:32px; padding-left:calc(20px + env(safe-area-inset-left)); padding-right:calc(20px + env(safe-area-inset-right)); }
+    #splash .logoframe { width:min(calc(50vw - 48px), 540px, calc(100vh - 52px)); width:min(calc(50vw - 48px), 540px, calc(100dvh - 52px - env(safe-area-inset-top) - env(safe-area-inset-bottom))); padding:8px; }
+    #splash .titleBtns { width:min(40vw, 380px); max-height:100%; overflow-y:auto; }
   }
   /* ---------- バトル ---------- */
   #battle { position:fixed; inset:0; z-index:13; overflow:hidden; background:#101018;
@@ -125,10 +125,15 @@
   .fximg { position:absolute; transform:translate(-50%,-50%); mix-blend-mode:screen; pointer-events:none;
     animation:fxpop .62s ease-out forwards; z-index:4; }
   @keyframes fxpop { 0%{ opacity:0; scale:.55 } 25%{ opacity:1 } 100%{ opacity:0; scale:1.12 } }
-  #bgmBtn { position:fixed; top:10px; right:10px; z-index:16; background:rgba(12,12,28,.66); color:#fff;
+  /* ゲーム画面の右上：地図・設定・音を縦に3つ（端から20px、間14px）。タイトル画面では出さない */
+  :root { --gbT:calc(20px + env(safe-area-inset-top)); --gbR:calc(20px + env(safe-area-inset-right)); --gbW:84px; --gbH:34px; --gbP:48px; }
+  #mapBtn, #setBtn, #bgmBtn { box-sizing:border-box; width:var(--gbW); height:var(--gbH); white-space:nowrap; text-align:center; }
+  #mapBtn::after, #setBtn::after, #bgmBtn::after { content:''; position:absolute; inset:-7px -10px; } /* 押せる範囲は見た目より広く */
+  body.title #mapBtn, body.title #setBtn, body.title #bgmBtn, body.title #hud, body.title #minimapWrap { visibility:hidden; }
+  #bgmBtn { position:fixed; top:calc(var(--gbT) + var(--gbP) * 2); right:var(--gbR); z-index:16; background:rgba(12,12,28,.66); color:#fff;
     border:1px solid rgba(255,255,255,.35); border-radius:8px; padding:5px 10px; font-size:12px; cursor:pointer;
     transition:top .3s, right .3s; }
-  #setBtn { position:fixed; top:10px; right:86px; z-index:16; background:rgba(12,12,28,.66); color:#fff;
+  #setBtn { position:fixed; top:calc(var(--gbT) + var(--gbP)); right:var(--gbR); z-index:16; background:rgba(12,12,28,.66); color:#fff;
     border:1px solid rgba(255,255,255,.35); border-radius:8px; padding:5px 10px; font-size:12px; cursor:pointer; }
   body.inbattle #setBtn { display:none; }
   #settings { position:fixed; inset:0; z-index:40; background:rgba(6,8,18,.72); display:none;
@@ -161,7 +166,7 @@
   .swRemain { margin-top:8px; font-size:12px; color:#bbc; line-height:1.6; }
   #pvCanvas { width:100%; border-radius:10px; background:#0a0c1c; display:block; }
   /* 旅の地図 */
-  #mapBtn { position:fixed; top:10px; right:166px; z-index:16; background:rgba(12,12,28,.66); color:#ffe9b8;
+  #mapBtn { position:fixed; top:var(--gbT); right:var(--gbR); z-index:16; background:rgba(12,12,28,.66); color:#ffe9b8;
     border:1px solid rgba(255,220,150,.5); border-radius:14px; padding:5px 12px; font-size:12px; cursor:pointer; }
   body.inbattle #mapBtn { display:none; }
   #worldMap { position:fixed; inset:0; z-index:42; background:#0a1424; opacity:0; visibility:hidden; transition:opacity .7s, visibility 0s .7s;
@@ -178,7 +183,6 @@
   @keyframes mapCapIn { from { opacity:0; transform:translateY(8px); filter:blur(5px) } to { opacity:1; transform:none; filter:none } }
   #mapCapName { font-size:19px; letter-spacing:.24em; color:#ffe4a6; }
   #mapCapText { font-size:14px; letter-spacing:.1em; margin-top:5px; line-height:1.7; }
-  @media (orientation: portrait) { #mapBtn, #setBtn, body:not(.inbattle) #bgmBtn { top:86px; } #minimapWrap { top:126px !important; } }
   .sliderRow { display:flex; align-items:center; gap:10px; margin:9px 0; }
   .sliderRow label { width:86px; font-size:13px; }
   .sliderRow input { flex:1; accent-color:#e8b030; height:28px; }
@@ -241,7 +245,7 @@
 } }
 </script>
 </head>
-<body>
+<body class="title">
 <div id="app"></div>
 <div id="vignette"></div>
 <div id="hud">
@@ -290,10 +294,11 @@
 <div id="splash">
   <div class="logoframe"><img src="assets/logo.jpg" alt="NONO: Blade of the Dawn HD-2D Plus"></div>
   <div class="titleBtns">
-    <button id="startBtn" type="button">▶ はじめる</button>
-    <button id="resumeBtn" type="button">▶ つづける</button>
+    <button id="startBtn" type="button">はじめる</button>
+    <button id="resumeBtn" type="button" hidden>つづける</button>
+    <button id="titleSnd" type="button">♪ サウンド ON</button>
   </div>
-  <div class="ver">HD-2D Plus ver. A.122</div>
+  <div class="ver">HD-2D Plus ver. A.123</div>
 </div>
 <div id="errbox" style="display:none; position:fixed; left:8px; right:8px; bottom:8px; z-index:20;
   color:#ffd7d7; background:rgba(80,10,10,.88); font:12px/1.5 monospace; padding:8px 10px;
@@ -5816,7 +5821,44 @@ const BGM = (() => {
     if (echoWet) echoWet.gain.setTargetAtTime(R ? 0 : (S.echo || 0), t, 0.1);
     richLoops = 0;
   }
+  // ---- 音源ファイルの曲（サン＝サーンス 交響曲第3番）。タイトル・通常の戦闘・ボス／ライバル戦・蚩尤戦＝第3楽章、それ以外＝第4楽章（2026-12-23 ユーザー決定）
+  // 音源を assets/bgm/ に置いたら TRACKS_READY を true にする。false の間と、読み込めなかったときは、これまでの曲が鳴る
+  const TRACKS_READY = false;
+  const TRACK_SRC = { mvt3: 'assets/bgm/saint-saens-sym3-mvt3.mp3', mvt4: 'assets/bgm/saint-saens-sym3-mvt4.mp3' }, TRACK_VOL = 0.8;
+  let tracks = null, tracksOn = TRACKS_READY, trackNow = null;
+  function wantTrack() { let t = true; try { t = !titleDone; } catch (e) {} return t || cur === 'battle' || cur === 'shiyuu' ? 'mvt3' : 'mvt4'; }
+  function makeTracks() { // 解錠ジェスチャの中で両方を一度再生し、あとから場面に合わせて切り替えられるようにする（iOS）
+    if (!tracksOn) return;
+    if (tracks) for (const k in tracks) tracks[k].el.pause();
+    tracks = {}; trackNow = null;
+    for (const k in TRACK_SRC) {
+      const el = new Audio(); el.src = TRACK_SRC[k]; el.loop = true; el.preload = 'auto';
+      const g = ctx.createGain(); g.gain.value = 0; ctx.createMediaElementSource(el).connect(g); g.connect(master);
+      const T = tracks[k] = { el, g, stop: 0 };
+      el.addEventListener('error', () => { if (tracks && tracks[k] === T) { tracksOn = false; for (const j in tracks) tracks[j].el.pause(); tracks = null; step = 0; nextT = ctx.currentTime + 0.06; } });
+      const pr = el.play(); if (pr) pr.catch(() => {});
+    }
+    playTrack();
+  }
+  function playTrack() { // いまの場面の曲へ、なめらかに切り替える。同じ曲のままなら途切れない
+    if (!tracksOn || !tracks || !ctx) return;
+    const k = wantTrack(), quiet = muted || document.hidden, t = ctx.currentTime;
+    for (const j in tracks) {
+      const T = tracks[j], on = j === k; clearTimeout(T.stop);
+      if (on && !quiet) {
+        if (trackNow !== k && k === 'mvt3') { try { T.el.currentTime = 0; } catch (e) {} } // 第3楽章は毎回頭から。第4楽章は戦闘の前の続きから
+        if (T.el.paused) { const pr = T.el.play(); if (pr) pr.catch(() => {}); }
+        T.g.gain.cancelScheduledValues(t); T.g.gain.setTargetAtTime(TRACK_VOL, t, k === 'mvt3' ? 0.06 : 0.35);
+      } else {
+        T.g.gain.cancelScheduledValues(t); T.g.gain.setTargetAtTime(0, t, 0.18);
+        if (quiet) T.el.pause(); else T.stop = setTimeout(() => T.el.pause(), trackNow ? 900 : 60);
+      }
+    }
+    if (!quiet) trackNow = k;
+  }
+  document.addEventListener('visibilitychange', () => { try { playTrack(); } catch (e) {} }); // 画面を離れたら止め、戻ったら続きから
   function schedule() {
+    if (tracksOn && tracks) return; // 音源ファイルの曲が鳴っている間は、従来の曲は休む
     const S = SONGS[cur], stepDur = 60 / S.bpm / 2, spb = S.spb || 8, len = S.len || 64; // spb=1小節のステップ数（6/8拍子の曲は6）、len=曲全体のステップ数
     if (step >= len) step = 0;
     if (nextT < ctx.currentTime - 0.25) nextT = ctx.currentTime + 0.06; // バックグラウンド復帰時の遅延を切り捨て（音符の洪水防止）
@@ -5904,6 +5946,7 @@ const BGM = (() => {
       echoWet = ctx.createGain(); echoWet.gain.value = (SONGS[cur] && SONGS[cur].echo) || 0;
       master.connect(dly); dly.connect(flt); flt.connect(fb); fb.connect(dly); flt.connect(echoWet); echoWet.connect(ctx.destination);
       applySongFx();
+      try { makeTracks(); } catch (e) { tracksOn = false; tracks = null; }
       step = 0; nextT = ctx.currentTime + 0.06;
       timer = setInterval(schedule, 42);
       ctx.onstatechange = () => { if (ctx && ctx.state !== 'running' && !document.hidden) ctx.resume(); };
@@ -5950,16 +5993,22 @@ const BGM = (() => {
       },
     },
     has(name) { return !!SONGS[name]; },
-    set(name) { if (SONGS[name] && name !== cur) { cur = name; step = 0; applySongFx(); } },
-    toggle() { muted = !muted; if (ctx && ctx.state !== 'running') ctx.resume(); if (master) master.gain.value = muted ? 0 : 0.9; return muted; },
+    set(name) { if (SONGS[name] && name !== cur) { cur = name; step = 0; applySongFx(); playTrack(); } },
+    refresh() { playTrack(); }, // 場面が変わったときに曲を合わせ直す
+    toggle() { muted = !muted; if (ctx && ctx.state !== 'running') ctx.resume(); if (master) master.gain.value = muted ? 0 : 0.9; playTrack(); return muted; },
     unlock() { init(true); }, // ボタンの click ハンドラから直接呼ぶ解錠口（生成＋resume をその場で行う）
     isMuted() { return muted; }, // タイトル画面の開始ゲート（A.93）が BGM のオン／オフを参照する
   };
 })();
-document.getElementById('bgmBtn').addEventListener('click', (e) => {
+function toggleSound(e) { // ゲーム画面の♪と、タイトル画面のサウンドは同じもの
   e.stopPropagation();
-  e.target.textContent = BGM.toggle() ? '♪ OFF' : '♪ ON';
-});
+  const off = BGM.toggle();
+  document.getElementById('bgmBtn').textContent = off ? '♪ OFF' : '♪ ON';
+  document.getElementById('titleSnd').textContent = off ? '♪ サウンド OFF' : '♪ サウンド ON';
+  if (!off) { BGM.unlock(); titleGatePassed = true; } // ここで音楽が鳴り始めるので、次のタップから開始できる
+}
+document.getElementById('bgmBtn').addEventListener('click', toggleSound);
+document.getElementById('titleSnd').addEventListener('click', toggleSound);
 
 // ================= バトル =================
 function foeEl(f) { return battle.foeEls[battle.foes.indexOf(f)]; }
@@ -6714,7 +6763,7 @@ const splashEl = document.getElementById('splash');
 const startBtn = document.getElementById('startBtn');
 const resumeBtn = document.getElementById('resumeBtn');
 function titleHasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (e) { return false; } }
-if (resumeBtn) resumeBtn.disabled = !titleHasSave(); // セーブが無いときは「つづける」を無効にする（共通仕様）
+if (resumeBtn) resumeBtn.hidden = !titleHasSave(); // 「つづける」はセーブがあるときだけ出す（タイトル画面標準 v1.1）
 // 開始ゲート（A.93、全タイトル共通仕様）：タイトル画面では1回目のタップは場所を問わず音楽を鳴らすだけで、ゲームは始まらない。
 // 2回目にボタンを押して初めて開始する。BGM がオフのときはゲートを通さず、ボタンは1回目から通常どおり動作する。
 let titleGatePassed = false, titleDone = false;
@@ -6733,7 +6782,9 @@ window.addEventListener('click', () => { // ボタン以外の場所への1回�
 function dismissSplash() {
   if (!splashEl || splashEl.style.display === 'none') return;
   titleDone = true;
-  splashEl.style.opacity = '0';
+  document.body.classList.remove('title');
+  BGM.refresh(); // タイトルの曲から土地の曲へ
+  splashEl.style.opacity = '0'; splashEl.style.pointerEvents = 'none';
   setTimeout(() => { splashEl.style.display = 'none'; }, 650);
 }
 if (startBtn) startBtn.addEventListener('click', () => {
@@ -6746,7 +6797,7 @@ if (startBtn) startBtn.addEventListener('click', () => {
     SAVE = { beaten: [], treasures: {}, holyEquip: false };
     try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
     applySwordAtk(); buildSwordBox(); buildTreasureBox();
-    if (resumeBtn) resumeBtn.disabled = true;
+    if (resumeBtn) resumeBtn.hidden = true;
   }
   sfx('confirm', { vol: 0.6 });
   dismissSplash();
