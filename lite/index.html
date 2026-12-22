@@ -265,7 +265,7 @@
     <button id="startBtn" type="button">▶ はじめる</button>
     <button id="resumeBtn" type="button">▶ つづける</button>
   </div>
-  <div class="ver">HD-2D lite ver. A.102</div>
+  <div class="ver">HD-2D lite ver. A.103</div>
 </div>
 <div id="errbox" style="display:none; position:fixed; left:8px; right:8px; bottom:8px; z-index:20;
   color:#ffd7d7; background:rgba(80,10,10,.88); font:12px/1.5 monospace; padding:8px 10px;
@@ -473,25 +473,25 @@ let _stripAlpha = null, _softAlpha = null;
 
 // 地面テクスチャの定義（地方データから参照する）
 const GROUND_TEX = {
-  grass: { img: 'assets/gtex_grass.png', base: '#4d7353', dots: ['#40644a', '#5a7f5e', '#65855c', '#486a4d', '#758a63'], patch: '#38543f' },
-  sand: { img: 'assets/gtex_sand.png', base: '#b08d5f', dots: ['#9c7a4e', '#c2a06e', '#a8845a', '#c9ab77'], patch: '#8a6a42' },
-  forestFloor: { img: 'assets/gtex_forest.png', base: '#33503a', dots: ['#2a4530', '#3c5c42', '#2f4d36', '#425f45'], patch: '#26402c' },
-  meadow: { img: 'assets/gtex_grass_flower.png', base: '#578a49', dots: ['#4a7a3e', '#679c55', '#77ac60', '#4f8145', '#8fbc72', '#a5cc84'], patch: '#45703a' },
-  meadowDusk: { img: 'assets/gtex_purple.png', base: '#626f3e', dots: ['#525f33', '#6d7c46', '#75834c', '#5d683a', '#8a6f45', '#97804f'], patch: '#4c5730' },
-  dirtPath: { img: 'assets/gtex_dirt.png', base: '#7d6242', dots: ['#6f5638', '#8a6d4a', '#755c3c'], patch: '#63492c' },
-  wetbank: { img: 'assets/gtex_dirt_dark.png', base: '#5c4832', dots: ['#4f3d2a', '#68543c', '#554331', '#71604a'], patch: '#473723' },
-  rock: { img: 'assets/gtex_rocky.png', base: '#6a5a4c', dots: ['#5d4f42', '#776655', '#655746'], patch: '#534639' },
-  snow: { img: 'assets/gtex_snow.png', base: '#b3bedd', dots: ['#a7b2d4', '#bfc9e6', '#aeb9dc'], patch: '#9fabcc' },
-  highland: { img: 'assets/gtex_grass.png', base: '#6f9a4e', dots: ['#628c43', '#7da858', '#678f47', '#87b364'], patch: '#567a3a' },
-  ice: { img: 'assets/gtex_ice.png' },
-  lavarock: { img: 'assets/gtex_lavarock.png' },
+  grass: { img: 'assets/gtex2_grass.png', base: '#4d7353', dots: ['#40644a', '#5a7f5e', '#65855c', '#486a4d', '#758a63'], patch: '#38543f' },
+  sand: { img: 'assets/gtex2_sand.png', base: '#b08d5f', dots: ['#9c7a4e', '#c2a06e', '#a8845a', '#c9ab77'], patch: '#8a6a42' },
+  forestFloor: { img: 'assets/gtex2_forest.png', base: '#33503a', dots: ['#2a4530', '#3c5c42', '#2f4d36', '#425f45'], patch: '#26402c' },
+  meadow: { img: 'assets/gtex2_meadow.png', base: '#578a49', dots: ['#4a7a3e', '#679c55', '#77ac60', '#4f8145', '#8fbc72', '#a5cc84'], patch: '#45703a' },
+  meadowDusk: { img: 'assets/gtex2_dusk.png', base: '#626f3e', dots: ['#525f33', '#6d7c46', '#75834c', '#5d683a', '#8a6f45', '#97804f'], patch: '#4c5730' },
+  dirtPath: { img: 'assets/gtex2_dirt.png', base: '#7d6242', dots: ['#6f5638', '#8a6d4a', '#755c3c'], patch: '#63492c' },
+  wetbank: { img: 'assets/gtex2_dirt_dark.png', base: '#5c4832', dots: ['#4f3d2a', '#68543c', '#554331', '#71604a'], patch: '#473723' },
+  rock: { img: 'assets/gtex2_rocky.png', base: '#6a5a4c', dots: ['#5d4f42', '#776655', '#655746'], patch: '#534639' },
+  snow: { img: 'assets/gtex2_snow.png', base: '#b3bedd', dots: ['#a7b2d4', '#bfc9e6', '#aeb9dc'], patch: '#9fabcc' },
+  highland: { img: 'assets/gtex2_grass.png', base: '#6f9a4e', dots: ['#628c43', '#7da858', '#678f47', '#87b364'], patch: '#567a3a' },
+  ice: { img: 'assets/gtex2_ice.png' },
+  lavarock: { img: 'assets/gtex2_lavarock.png' },
   lava: { img: 'assets/gtex_lava.png' },
-  stoneDark: { img: 'assets/gtex_stonefloor_dark.png' },
+  stoneDark: { img: 'assets/gtex2_stonefloor_dark.png' },
   stoneLight: { img: 'assets/gtex_stonefloor_light.png' },
-  slab: { img: 'assets/gtex_slab.png' },
-  brick: { img: 'assets/gtex_brick.png' },
+  slab: { img: 'assets/gtex2_slab.png' },
+  brick: { img: 'assets/gtex2_brick.png' },
   wood: { img: 'assets/gtex_wood.png' },
-  marsh: { img: 'assets/gtex_marsh.png', base: '#3d5c40', dots: ['#334f36', '#476a4a', '#38543c', '#4d7050'], patch: '#2c4630' },
+  marsh: { img: 'assets/gtex2_marsh.png', base: '#3d5c40', dots: ['#334f36', '#476a4a', '#38543c', '#4d7050'], patch: '#2c4630' },
 };
 
 // ---------- 共有テクスチャ ----------
@@ -596,9 +596,9 @@ function treeTex(name) {
   if (!TREE_TEX[name]) { const t = loadTex('assets/' + name); t.magFilter = THREE.LinearFilter; TREE_TEX[name] = t; }
   return TREE_TEX[name];
 }
-function placeTree(parent, colliders, x, z, s = 1, rng = Math.random, snowy = false) {
+function placeTree(parent, colliders, x, z, s = 1, rng = Math.random, snowy = false, palm = false) {
   // ローポリ＋質感の広葉樹（本物の立体なので、カメラで回す必要もない）
-  const t = makeTree3D(s, rng, { snowy });
+  const t = makeTree3D(s, rng, { snowy, palm });
   t.position.set(x, 0, z);
   parent.add(t);
   blobShadow(parent, 2.3 * s, x, z, 0.30);
@@ -679,33 +679,107 @@ function makeRock3D(scale = 1, rng = Math.random, snowy = false) {
   m.rotation.y = rng() * Math.PI * 2;
   return m;
 }
+// ---------- 葉むら（葉のかたまりの板を、丸い樹冠の表面に散らす。法線は樹冠の外向きにして、ふっくら光らせる） ----------
+function foliageMat(texName, alphaTest = 0.5) {
+  const t = loadTex('assets/' + texName);
+  const m = new THREE.MeshLambertMaterial({ map: t, alphaTest, side: THREE.DoubleSide, vertexColors: true });
+  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); };
+  return m;
+}
+const _folMats = {};
+const folMat = (n) => _folMats[n] || (_folMats[n] = foliageMat(n));
+let _barkMat = null;
+function barkMat2() { if (!_barkMat) { const t = loadTex('assets/surf_bark2.png'); t.wrapS = t.wrapT = THREE.RepeatWrapping; _barkMat = new THREE.MeshLambertMaterial({ map: t }); } return _barkMat; }
+function foliageGeo(blobs, density, size, seed) {
+  const rnd = mulberry32(seed), P = [], N = [], UV = [], C = [], I = [];
+  let yMin = 1e9, yMax = -1e9; for (const b of blobs) { yMin = Math.min(yMin, b[1] - b[4]); yMax = Math.max(yMax, b[1] + b[4]); }
+  const d = new THREE.Vector3(), a = new THREE.Vector3(), b2 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  for (const [bx, by, bz, r, ry] of blobs) {
+    const n = Math.round(density * r * r);
+    for (let k = 0; k < n; k++) {
+      const y = 1 - 1.75 * (k + 0.5) / n, th = k * 2.39996 + rnd(), rr = Math.sqrt(Math.max(0, 1 - y * y));
+      d.set(Math.cos(th) * rr, y, Math.sin(th) * rr);
+      const q = 0.55 + Math.pow(rnd(), 0.6) * 0.48, cx = bx + d.x * r * q, cy = by + d.y * ry * q, cz = bz + d.z * r * q;
+      a.crossVectors(Math.abs(d.y) > 0.92 ? new THREE.Vector3(1, 0, 0) : up, d).normalize(); b2.crossVectors(d, a);
+      const ro = (rnd() - 0.5) * 1.6, ca = Math.cos(ro), sa = Math.sin(ro), s = size * (0.75 + rnd() * 0.5), tilt = (rnd() - 0.5) * 0.7;
+      const sh = (0.5 + 0.5 * Math.max(0, (cy - yMin) / (yMax - yMin))) * (0.86 + rnd() * 0.28), o = P.length / 3;
+      for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        const x1 = (u * ca - v * sa) * s, y1 = (u * sa + v * ca) * s;
+        P.push(cx + a.x * x1 + b2.x * y1 + d.x * u * tilt * s, cy + a.y * x1 + b2.y * y1 + d.y * u * tilt * s, cz + a.z * x1 + b2.z * y1 + d.z * u * tilt * s);
+        N.push(d.x * 0.8, d.y * 0.8 + 0.35, d.z * 0.8); UV.push((u + 1) / 2, (v + 1) / 2); C.push(sh, sh, sh);
+      }
+      I.push(o, o + 1, o + 2, o, o + 2, o + 3);
+    }
+  }
+  return mkGeo(P, N, UV, C, I);
+}
+function mkGeo(P, N, UV, C, I) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2));
+  if (C) g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+  g.setIndex(I);
+  if (N) g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); else g.computeVertexNormals();
+  return g;
+}
+// 曲がった管（幹・枝・根）。path=[[x,y,z,半径],…]。lobes は根元のひだ
+function tubesGeo(tubes, seg = 9, uvS = 1) {
+  const P = [], UV = [], I = [], t = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
+  for (const { path, lobes = 0, lobeAmp = 0, phase = 0 } of tubes) {
+    const o = P.length / 3, n = path.length; let len = 0;
+    for (let i = 0; i < n; i++) {
+      const p = path[i], p0 = path[Math.max(0, i - 1)], p1 = path[Math.min(n - 1, i + 1)];
+      t.set(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]).normalize();
+      a.set(0, 0, 1); if (Math.abs(t.z) > 0.9) a.set(1, 0, 0); a.cross(t).normalize(); b.crossVectors(t, a);
+      if (i) len += Math.hypot(p[0] - p0[0], p[1] - p0[1], p[2] - p0[2]);
+      const f = lobeAmp * Math.exp(-i / n * 4.2);
+      for (let k = 0; k <= seg; k++) {
+        const th = k / seg * Math.PI * 2, r = p[3] * (1 + f * (Math.pow(0.5 + 0.5 * Math.cos(th * lobes + phase), 1.6) * 1.7 - 0.45) + 0.06 * Math.sin(th * 5 + phase * 3 + i * 0.4));
+        P.push(p[0] + (a.x * Math.cos(th) + b.x * Math.sin(th)) * r, p[1] + (a.y * Math.cos(th) + b.y * Math.sin(th)) * r, p[2] + (a.z * Math.cos(th) + b.z * Math.sin(th)) * r);
+        UV.push(k / seg * Math.max(1, Math.round(path[0][3] * 4.5)) * uvS, len * 0.7 * uvS);
+        if (i < n - 1 && k < seg) { const q = o + i * (seg + 1) + k; I.push(q, q + 1, q + seg + 1, q + 1, q + seg + 2, q + seg + 1); }
+      }
+    }
+  }
+  return mkGeo(P, null, UV, null, I);
+}
+const TREE_BLOBS = [
+  [[0, 1.86, 0, 0.78, 0.6], [-0.62, 1.5, 0.12, 0.52, 0.42], [0.64, 1.56, -0.08, 0.55, 0.44], [0.06, 1.42, 0.5, 0.46, 0.36], [0.05, 2.32, -0.02, 0.48, 0.4]],
+  [[-0.25, 1.75, 0, 0.7, 0.58], [0.5, 1.95, 0.05, 0.6, 0.5], [0.2, 1.42, 0.42, 0.45, 0.35], [-0.72, 1.35, -0.1, 0.42, 0.34], [0, 2.4, 0, 0.42, 0.38]],
+  [[0, 1.5, 0, 0.72, 0.5], [0.1, 2.05, 0, 0.6, 0.5], [0, 2.55, 0, 0.4, 0.38], [-0.5, 1.25, 0.25, 0.42, 0.3], [0.55, 1.28, 0.1, 0.42, 0.3]],
+];
+const _treeGeos = {};
+function treeGeos(v, wide) {
+  const k = v + (wide ? 'w' : '');
+  if (_treeGeos[k]) return _treeGeos[k];
+  const sp = wide ? 1.45 : 1, bl = TREE_BLOBS[v].map(([x, y, z, r, ry]) => [x * sp, y, z, r * (wide ? 1.12 : 1), ry]);
+  const bend = [0.08, -0.12, 0.05][v];
+  const tubes = [{ path: [[0, -0.12, 0, 0.27], [0, 0.1, 0, 0.18], [bend * 0.5, 0.5, 0, 0.125], [bend, 0.95, 0.02, 0.105], [bend * 0.7, 1.5, 0, 0.07]], lobes: 5, lobeAmp: 0.55, phase: v }];
+  for (const [x, y, z] of bl.slice(1, 4)) tubes.push({ path: [[bend, 0.85, 0, 0.06], [bend + x * 0.45, 1.1 + (y - 1.3) * 0.3, z * 0.5, 0.045], [x * 0.85, y - 0.08, z * 0.8, 0.02]] });
+  return (_treeGeos[k] = { leaf: foliageGeo(bl, 84, 0.28, 700 + v * 31 + (wide ? 7 : 0)), trunk: tubesGeo(tubes) });
+}
+function palmGeos() {
+  if (_treeGeos.palm) return _treeGeos.palm;
+  const P = [], N = [], UV = [], C = [], I = [], rnd = mulberry32(77), top = [0.42, 2.45, 0];
+  for (let f = 0; f < 13; f++) {
+    const th = f / 13 * Math.PI * 2 + rnd() * 0.3, L = 1.25 + rnd() * 0.3, lift = f % 2 ? 0.62 : 0.2, w = 0.3, ux = Math.cos(th), uz = Math.sin(th), o = P.length / 3;
+    for (let i = 0; i <= 6; i++) {
+      const s = i / 6, h = lift * Math.sin(s * 2.2) * 1.0 - s * s * 0.85, x = top[0] + ux * L * s, z = top[2] + uz * L * s, y = top[1] + h;
+      for (const q of [-1, 1]) { P.push(x - uz * w * q, y - 0.09 * (1 - s), z + ux * w * q); N.push(ux * 0.35, 0.9, uz * 0.35 + 0.15); UV.push(s, (q + 1) / 2); const c = 0.72 + 0.36 * s; C.push(c, c, c); }
+      if (i < 6) { const k = o + i * 2; I.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+    }
+  }
+  const tr = []; for (let i = 0; i <= 12; i++) { const s = i / 12; tr.push([0.42 * s * s, s * 2.45 - 0.08, 0, (0.15 - 0.075 * s) * (i % 2 ? 1.12 : 0.94)]); }
+  return (_treeGeos.palm = { leaf: mkGeo(P, N, UV, C, I), trunk: tubesGeo([{ path: tr }]) });
+}
 function makeTree3D(s = 1, rng = Math.random, opts = {}) {
-  // 幹（円柱）＋葉の塊（粗い多面体）に質感を貼ったローポリ広葉樹。形は粗く、細かさは質感で出す
-  const g = new THREE.Group();
-  const barkMat = new THREE.MeshStandardMaterial({ map: surfTex('surf_bark.png', 1, 1), roughness: 1, flatShading: true });
-  const leafMat = new THREE.MeshStandardMaterial({ map: surfTex(opts.snowy ? 'surf_leaf_snow.png' : 'surf_leaf.png', 3, 3), roughness: 1, flatShading: true });
-  if (opts.snowy) { // 雪の葉は淡く自発光させ、夕方でも青灰色に沈まないようにする
-    leafMat.emissive = new THREE.Color(0xaebadd);
-    leafMat.emissiveMap = leafMat.map;
-    leafMat.emissiveIntensity = 0.33;
-  }
-  const trunkH = 1.15 * (0.9 + rng() * 0.25);
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.17, trunkH, 7), barkMat);
-  trunk.position.y = trunkH / 2;
-  trunk.castShadow = true;
-  g.add(trunk);
-  const spread = opts.wide ? 1.5 : 1.0;
-  const base = [[0, 1.72, 0, 0.92], [-0.58, 1.4, 0.12, 0.58], [0.6, 1.44, -0.1, 0.62], [0.02, 2.1, -0.02, 0.55], [-0.12, 1.52, 0.38, 0.5]];
-  for (const [bx, by, bz, br] of base) {
-    const b = new THREE.Mesh(jitterGeo(new THREE.IcosahedronGeometry(br * (0.85 + rng() * 0.3), opts.detail || 2), bx * 13 + by * 7 + rng() * 5), leafMat);
-    b.position.set(bx * spread * (0.9 + rng() * 0.2), by * (0.92 + rng() * 0.16) + trunkH - 1.15, bz * (0.9 + rng() * 0.2));
-    b.castShadow = true;
-    g.add(b);
-  }
+  // 曲がった幹＋葉むらの広葉樹（砂漠ではヤシ）。乱数を使う回数は旧版と同じ27回にそろえる（後に続く小物の位置を変えないため）
+  const v = (rng() * 3) | 0; for (let i = 0; i < 25; i++) rng();
+  const g = new THREE.Group(), k = opts.palm ? palmGeos() : treeGeos(v, opts.wide);
+  const leaf = new THREE.Mesh(k.leaf, folMat(opts.palm ? 'palm_frond.png' : opts.snowy ? 'leaf_cluster_snow.png' : 'leaf_cluster.png')), trunk = new THREE.Mesh(k.trunk, barkMat2());
+  leaf.castShadow = trunk.castShadow = true; g.add(leaf, trunk);
   if (opts.door) { // 大森林の大樹の扉（南を向けて固定）
-    const door = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.72, 0.07), new THREE.MeshStandardMaterial({ color: 0x4a3220, roughness: 1 }));
-    door.position.set(0, 0.36, 0.09);
-    g.add(door);
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.42, 0.07), new THREE.MeshStandardMaterial({ color: 0x4a3220, roughness: 1 }));
+    door.position.set(0, 0.24, 0.2); g.add(door);
   }
   g.scale.setScalar(s);
   g.rotation.y = opts.door ? 0 : rng() * Math.PI * 2;
@@ -1396,6 +1470,7 @@ function buildValleyCustom(group) {
   );
   river.rotation.x = -Math.PI / 2;
   river.position.set(425, 0.02, -2.2);
+  river.userData.noTerrain = river.userData.oldRiver = true;
   river.renderOrder = 2;
   group.add(river);
 }
@@ -1568,6 +1643,9 @@ const REGIONS = {
   },
   shakusa: {
     label: '灼砂の砂漠',
+    terrain: { shape: 'desert', cx: 1020, halfW: 40, pathZ: 0.4, backdropDy: -9.2,
+      top: 'assets/gtex2_sand.png', path: 'assets/gtex2_dirt.png', side: 'assets/gtex2_sand.png', cTop: 0xffffff, cPath: 0xf0cc9c, cSide: 0xe8c08c, gain: [0.6, 0.85, 0.62] }, // 立体地形
+    palm: true,
     centerX: 1020,
     bounds: { minX: 1003.4, maxX: 1037.6, minZ: -3.4, maxZ: 4.6 },
     fog: { color: 0x6b5636, near: 15, far: 46 },
@@ -1665,9 +1743,9 @@ const REGIONS = {
     fog: { color: 0x40201c, near: 13, far: 42 },
     bg: 0x2e1712,
     lift: { color: 0xffb08c, i: 1.8, sky: 0x4a2430, skyMix: 0.5, tint: [0.42, 0.24, 0.2], haze: 0x7a4a44 }, // 溶岩の照り返しで明るく（夜ほど強く効く）
-    terrain: { shape: 'volcano', cx: 1190, halfW: 40, lavaY: -1.35, backdropDy: -12.2, // 立体地形（標準 第4〜6項）
+    terrain: { shape: 'volcano', cx: 1190, pathZ: 0.4, halfW: 40, lavaY: -1.35, backdropDy: -12.2, // 立体地形（標準 第4〜6項）
       pools: [{ x: 1182, z: -1.6, rx: 4.2, rz: 2.2 }, { x: 1200, z: 1.8, rx: 3.3, rz: 1.8 }], // 浅い溶岩だまり（歩ける。元の lava の位置）
-      top: 'assets/gtex_lavarock.png', path: 'assets/gtex_dirt.png', side: 'assets/surf_rock.png', cTop: 0xffe0d4, cPath: 0xd8b4a4, cSide: 0x94685e, gain: [2.3, 1.15, 1.0] },
+      top: 'assets/gtex2_lavarock.png', path: 'assets/gtex2_dirt.png', side: 'assets/surf_cliff.png', cTop: 0xffe0d4, cPath: 0xd8b4a4, cSide: 0x94685e, gain: [2.2, 1.0, 1.05] },
     sun: { i: 2.0, pos: [1176, 10, -4.5], tgt: [1190, 0, 0.4] },
     sub: '紅蓮の火山 ／ 移動： WASD・矢印キー ／ 北の端から灼砂の砂漠へ、東の端から霞の竹林へ',
     backdrop: 'assets/far_volcano.jpg',
@@ -1798,9 +1876,11 @@ const REGIONS = {
   },
   daishinrin: {
     label: '大森林',
+    terrain: { shape: 'greatForest', clear: { x: 86, w: 5.4, z: -2.7 }, cx: 85, halfW: 38, pathZ: 0.4, backdropDy: -15.4,
+      top: 'assets/gtex2_forest.png', path: 'assets/gtex2_dirt.png', side: 'assets/surf_bark2.png', cTop: 0xffffff, cPath: 0xd8c4a0, cSide: 0xa89478, gain: [1.5, 1, 1] },
     centerX: 85,
     bounds: { minX: 68.6, maxX: 102.5, minZ: -1.9, maxZ: 2.7 },
-    fog: { color: 0x463257, near: 9, far: 30 },
+    fog: { color: 0x463257, near: 13, far: 50 }, // 奥の大樹が見えるように霧を引く
     bg: 0x1e2b26,
     sun: { i: 1.9, pos: [71, 11, -4.5], tgt: [85, 0, 0.4] },
     sub: '大森林 ／ 移動： WASD・矢印キー ／ 北の端から黄昏の地へ、西の端から白嶺の雪山へ、東の端から機械遺跡へ、南の端から海の底へ',
@@ -2004,6 +2084,8 @@ const REGIONS = {
   },
   daikeikoku: {
     label: '大溪谷',
+    terrain: { shape: 'canyon', cx: 425, halfW: 38, pathZ: 0.4, backdropDy: -5.5, fall: { x: 417.6, z: -5.3, top: 3.1 },
+      top: 'assets/gtex2_rocky.png', path: 'assets/gtex2_dirt.png', side: 'assets/surf_cliff.png', cTop: 0xffffff, cPath: 0xe0ccb0, cSide: 0xc8b49c, gain: [1.25, 1, 1], top2: 'assets/gtex2_grass.png', cTop2: 0xb8c890, top2Y: 0.55 },
     centerX: 425,
     bounds: { minX: 408.4, maxX: 442.6, minZ: -3.4, maxZ: 4.6 },
     fog: { color: 0x2c4034, near: 12, far: 40 },
@@ -2356,6 +2438,48 @@ const TERRAIN_SHAPES = {
     y -= tStep(5.0, 9.5, z) * (0.9 + n1); // 手前は下げて視界を空ける
     return y;
   },
+  // 灼砂の砂漠：ゆるい砂丘 → 奥へ大きな砂丘。ピラミッドの足元は少し低い
+  desert(x, z, T) {
+    const n1 = tNoise(x * 0.04, z * 0.05), n2 = tNoise(x * 0.13 + 0.3, z * 0.13);
+    const pf = 1 - tStep(0.9, 2.6, Math.abs(z - T.pathZ));
+    let y = ((n1 - 0.5) * 0.75 + (n2 - 0.5) * 0.12) * (1 - pf * 0.7);
+    const back = tStep(-4.2, -8, z);
+    if (back > 0) { // 片側が急な砂丘の峰
+      const u = z * 0.17 + x * 0.05 + (tNoise(x * 0.022, z * 0.03) - 0.5) * 3.4, f = u - Math.floor(u), ridge = f < 0.72 ? tStep(0, 0.72, f) : 1 - tStep(0.72, 1, f);
+      y = tMix(y, -1.5 + ridge * (0.9 + n1 * 1.3) - tStep(-14, -22, z) * 1.0, back);
+    }
+    return y - tStep(5.0, 9.5, z) * (0.7 + n1);
+  },
+  // 大森林：道の両わきは根の張った土手、奥は大樹の立つ窪地
+  greatForest(x, z, T) {
+    const n1 = tNoise(x * 0.05, z * 0.05), n2 = tNoise(x * 0.17 + 0.3, z * 0.17 + 0.6);
+    const pf = 1 - tStep(0.8, 2.0, Math.abs(z - T.pathZ - (tNoise(x * 0.03, 0.5) - 0.5) * 0.8));
+    let y = ((n1 - 0.5) * 0.7 + (n2 - 0.5) * 0.28) * (1 - pf * 0.8);
+    const back = tStep(-3.4, -8.5, z), d = Math.hypot((x - T.cx - 1) / 9, (z + 11.8) / 6.5);
+    y -= (1 - tStep(3.5, 7, Math.abs(x - T.cx - 1))) * tStep(-2.6, -4.6, z) * 0.75; // 大樹の根元が見えるよう手前を下げる
+    y = tMix(y, -0.9 + (n1 - 0.5) * 2.6 + (n2 - 0.5) * 0.5 - (1 - tStep(0.4, 1.25, d)) * 1.7, back);
+    return y - tStep(3.8, 8.5, z) * (0.6 + n1);
+  },
+  // 大溪谷：河原と川 → 段になった高い崖。右寄りに谷の切れ目、左に滝
+  canyon(x, z, T) {
+    const cx = x - T.cx, n1 = tNoise(x * 0.045, z * 0.045), n2 = tNoise(x * 0.16 + 0.3, z * 0.16 + 0.7);
+    const pf = 1 - tStep(0.8, 2.0, Math.abs(z - T.pathZ));
+    let y = ((n1 - 0.5) * 0.5 + (n2 - 0.5) * 0.16) * (1 - pf * 0.7);
+    const wob = 0.15 * Math.sin(cx * 0.55) + 0.1 * Math.sin(cx * 1.37 + 1.7);
+    const rv = 1 - tStep(0.62, 1.32 + wob, Math.abs(z + 2.2)); // 川底（浅瀬。歩いて渡れる）
+    y = tMix(Math.max(y, -0.02), -0.24 + n2 * 0.1, rv);
+    const f = T.fall, fx = Math.abs(x - f.x), notch = 1 - tStep(1.25, 1.9, fx + (n2 - 0.5) * 0.4); // 滝の落ち口
+    const eN = (tNoise(x * 0.075, 0.2) - 0.5) * 2.6 + (n2 - 0.5) * 0.7;
+    const gap = 1 - tStep(1.6, 3.1, Math.abs(cx - 5.2 - (tNoise(0.1, z * 0.05) - 0.5) * 5) + (n2 - 0.5) * 1.1 - tStep(-9, -22, z) * 2.4); // 谷の切れ目
+    // 段々の崖：段ごとに前縁が下がる
+    let h = 0; const lv = [[-4.35, 0.75], [-5.0, 0.8], [-5.9, 0.95], [-7.4, 0.9], [-9.6, 0.9]];
+    for (let i = 0; i < lv.length; i++) { const e = lv[i][0] + eN * (0.35 + i * 0.3) + (tNoise(x * 0.12 + i * 0.27, 0.6) - 0.5) * (1.2 + i * 0.5); h += lv[i][1] * tStep(e, e - 0.3, z); }
+    h += (n1 - 0.5) * 0.7 * tStep(-5, -8, z) + (n2 - 0.5) * 0.14;
+    h = tMix(h, z < f.z ? f.top + 0.02 * n2 : -0.35, notch * tStep(-3.2, -3.7, z));
+    h = tMix(h, -0.25 - tStep(-5, -20, z) * 2.6 + n2 * 0.3, gap);
+    y = tMix(y, h, tStep(-3.55, -4.0, z));
+    return y - tStep(5.0, 9.5, z) * (0.7 + n1);
+  },
 };
 function terrainY(id, x, z) {
   const T = REGIONS[id] && REGIONS[id].terrain;
@@ -2368,6 +2492,156 @@ function layOnTerrain(m, id) { // 丸い影を斜面に沿わせる
   m.quaternion.copy(_tq.setFromUnitVectors(_tUp, _tn)).multiply(_tFlat);
   m.position.y = y + 0.03;
 }
+// ---------- 地方の目玉（建物・大樹・滝など）。歩ける範囲の外に置くので当たり判定は持たない ----------
+let _sandstone = null;
+function sandstoneMat() {
+  if (_sandstone) return _sandstone;
+  const t = loadTex('assets/surf_sandstone.png'); t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return (_sandstone = new THREE.MeshLambertMaterial({ map: t, vertexColors: true, color: 0xc9b48e }));
+}
+class BoxBag { // 箱をたくさん1つの形にまとめる（UV は実寸に合わせる）
+  constructor(uv = 0.5) { this.P = []; this.N = []; this.U = []; this.C = []; this.I = []; this.uv = uv; }
+  box(cx, cy, cz, w, h, d, shade = 1, ry = 0, tw = w, td = d) { // tw/td: 上面の幅（先細り）
+    const c = Math.cos(ry), s = Math.sin(ry), v = (x, y, z) => [cx + x * c + z * s, cy + y, cz - x * s + z * c];
+    const a = w / 2, b = d / 2, A = tw / 2, B = td / 2, y0 = -h / 2, y1 = h / 2, k = this.uv;
+    const f = [[[-a, y0, b], [a, y0, b], [A, y1, B], [-A, y1, B], [0, 0, 1], w, h], [[a, y0, -b], [-a, y0, -b], [-A, y1, -B], [A, y1, -B], [0, 0, -1], w, h],
+      [[a, y0, b], [a, y0, -b], [A, y1, -B], [A, y1, B], [1, 0, 0], d, h], [[-a, y0, -b], [-a, y0, b], [-A, y1, B], [-A, y1, -B], [-1, 0, 0], d, h], [[-A, y1, B], [A, y1, B], [A, y1, -B], [-A, y1, -B], [0, 1, 0], w, d]];
+    const ou = Math.abs(Math.sin(cx * 3.1 + cy * 7.7)) * 3, ov = cy;
+    for (const [p, q, r, t, n, U, V] of f) {
+      const o = this.P.length / 3; for (const m of [p, q, r, t]) this.P.push(...v(...m));
+      const nn = [n[0] * c + n[2] * s, n[1], -n[0] * s + n[2] * c]; for (let i = 0; i < 4; i++) { this.N.push(...nn); this.C.push(shade, shade, shade); }
+      this.U.push(ou, ov * k, ou + U * k, ov * k, ou + U * k, (ov + V) * k, ou, (ov + V) * k); this.I.push(o, o + 1, o + 2, o, o + 2, o + 3);
+    }
+    return this;
+  }
+  mesh(mat) { const m = new THREE.Mesh(mkGeo(this.P, this.N, this.U, this.C, this.I), mat); m.castShadow = m.receiveShadow = true; m.userData.noTerrain = true; return m; }
+}
+function makePyramid(base, courses, seed, entrance) { // 石を積んだ段々のピラミッド。角と縁を欠けさせる
+  const g = new BoxBag(0.36), rnd = mulberry32(seed), H = base * 0.62, ch = H / courses;
+  for (let i = 0; i < courses; i++) {
+    const w = base * (1 - i / courses), y = ch * (i + 0.5), sh = 0.82 + rnd() * 0.26;
+    g.box(0, y, 0, w, ch, w, sh);
+    const n = Math.ceil(w / (ch * 2.6)); // 縁に飛び出した石、欠けた石
+    for (let k = 0; k < n; k++) for (let f = 0; f < 4; f++) {
+      if (rnd() > 0.34) continue;
+      const u = (rnd() - 0.5) * w * 0.94, o = w / 2 + ch * (0.12 + rnd() * 0.2), a = f * Math.PI / 2, bw = ch * (1 + rnd() * 1.4);
+      g.box(Math.cos(a) * u + Math.sin(a) * (o - ch * 0.4), y + (rnd() - 0.4) * ch * 0.2, -Math.sin(a) * u + Math.cos(a) * (o - ch * 0.4), bw, ch * 0.86, ch * 0.9, 0.74 + rnd() * 0.42, a);
+    }
+  }
+  const grp = new THREE.Group(); grp.add(g.mesh(sandstoneMat()));
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(base / courses * 1.5, base / courses * 1.9, 4, 1), new THREE.MeshStandardMaterial({ color: 0xffd36a, metalness: 0.35, roughness: 0.35, emissive: 0x6a4208, flatShading: true }));
+  cap.rotation.y = Math.PI / 4; cap.position.y = H + base / courses * 0.35; grp.add(cap);
+  if (entrance) { // 南面の入口：柱・まぐさ・暗い口・石段
+    const e = new BoxBag(0.5), s = base * 0.05, z = base * 0.44;
+    e.box(-1.5 * s, 1.9 * s, z, s * 0.9, 3.8 * s, s * 2.6, 1.08, 0, s * 0.75, s * 2.3).box(1.5 * s, 1.9 * s, z, s * 0.9, 3.8 * s, s * 2.6, 1.08, 0, s * 0.75, s * 2.3).box(0, 4.15 * s, z, s * 4.6, s * 0.8, s * 2.9, 1.15).box(0, 4.75 * s, z, s * 3.6, s * 0.4, s * 2.5, 1.0);
+    for (let i = 0; i < 5; i++) e.box(0, s * (0.55 - i * 0.12), z + s * (1.6 + i * 0.55), s * (2.2 + i * 0.28), s * 0.5, s * 0.6, 1.0 + (i % 2) * 0.12);
+    grp.add(e.mesh(sandstoneMat()));
+    const hole = new THREE.Mesh(new THREE.PlaneGeometry(s * 2.2, s * 3.6), new THREE.MeshBasicMaterial({ color: 0x140c06 })); hole.position.set(0, 1.9 * s, z + s * 0.9); grp.add(hole);
+    const gl = new THREE.Mesh(new THREE.PlaneGeometry(s * 1.6, s * 2.2), new THREE.MeshBasicMaterial({ map: glowTex, color: 0xff9a40, transparent: true, opacity: 0.55, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })); gl.position.set(0, 1.5 * s, z + s * 0.95); grp.add(gl);
+  }
+  grp.userData.noTerrain = true;
+  return grp;
+}
+function buildTreeCrowd(group, id, list, texName, tint = 0xffffff) { // 奥の木々（まとめて描く）。list=[{x,z,s,v}]
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), V = new THREE.Vector3(), c = new THREE.Color();
+  for (let v = 0; v < 3; v++) {
+    const L = list.filter((t) => t.v === v); if (!L.length) continue;
+    const g = treeGeos(v), a = new THREE.InstancedMesh(g.leaf, folMat(texName), L.length), b = new THREE.InstancedMesh(g.trunk, barkMat2(), L.length);
+    L.forEach((t, i) => {
+      M.compose(V.set(t.x, terrainY(id, t.x, t.z) - 0.08, t.z), Q.setFromAxisAngle(_tUp, (t.x * 7.3) % 6.28), S.set(t.s, t.s * (1 + ((t.z * 3.7) % 1) * 0.15), t.s));
+      a.setMatrixAt(i, M); b.setMatrixAt(i, M); const k = 0.82 + Math.abs(Math.sin(t.x * 12.7 + t.z)) * 0.3; a.setColorAt(i, c.set(tint).multiplyScalar(k));
+    });
+    for (const m of [a, b]) { m.frustumCulled = false; m.userData.noTerrain = true; group.add(m); }
+  }
+}
+function lightShafts(group, list, color, op) { // 木漏れ日・差し込む光
+  const cv = document.createElement('canvas'); cv.width = 64; cv.height = 128; const x = cv.getContext('2d'), im = x.createImageData(64, 128);
+  for (let j = 0; j < 128; j++) for (let i = 0; i < 64; i++) { const e = Math.sin(i / 63 * Math.PI) ** 2, v = Math.max(0, 1 - j / 127) ** 0.8 * Math.min(1, j / 10) * e * 255; im.data.set([v, v, v, 255], (j * 64 + i) * 4); }
+  x.putImageData(im, 0, 0); const tx = new THREE.CanvasTexture(cv), mat = new THREE.MeshBasicMaterial({ map: tx, color, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide });
+  for (const [px, py, pz, w, h] of list) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(px, py, pz); m.rotation.z = 0.42; m.renderOrder = 4; m.userData.noTerrain = true; group.add(m);
+    m.onBeforeRender = () => { mat.opacity = op * Math.max(0, (waterUniforms.uWtr.value - 0.35) / 0.65); }; } // 夜は消える
+}
+const LANDMARKS = {
+  desert(group, id, T) {
+    const put = (o, x, z, y, ry) => { o.position.set(x, y, z); o.rotation.y = ry; group.add(o); };
+    put(makePyramid(10.5, 24, 5, true), T.cx + 1.5, -13.6, terrainY(id, T.cx + 1.5, -13.6) - 0.5, 0.52);
+    put(makePyramid(7.2, 19, 9, false), T.cx - 11.5, -16.5, -2.3, 0.7);
+    put(makePyramid(5.6, 16, 13, false), T.cx + 14.5, -17.5, -2.0, 0.6);
+    // オベリスクと、砂に埋もれた列柱
+    const b = new BoxBag(0.5), rnd = mulberry32(31);
+    for (const [x, z, h, t] of [[T.cx - 2.6, -6.6, 3.3, 0], [T.cx + 5.3, -6.8, 2.2, 0.05]]) { const y = terrainY(id, x, z); b.box(x, y + 0.1, z, 1.0, 0.5, 1.0, 0.95).box(x, y + h / 2 + 0.3, z, 0.55, h, 0.55, 1.08, 0.3 + t, 0.36, 0.36).box(x, y + h + 0.47, z, 0.36, 0.34, 0.36, 1.2, 0.3 + t, 0.02, 0.02); }
+    for (let i = 0; i < 9; i++) { const x = T.cx - 14.5 + i * 1.15 + rnd() * 0.3, z = -6.1 - (i % 2) * 1.7, h = 0.5 + rnd() * 1.7, y = terrainY(id, x, z); b.box(x, y + h / 2 - 0.15, z, 0.5, h, 0.5, 0.95, rnd(), 0.44, 0.44); if (rnd() < 0.6) b.box(x, y + h - 0.02, z, 0.72, 0.2, 0.72, 1.1, rnd()); }
+    b.box(T.cx - 12.4, terrainY(id, T.cx - 12.4, -6.1) + 1.62, -6.1, 2.6, 0.26, 0.6, 1.05, 0.04);
+    group.add(b.mesh(sandstoneMat()));
+  },
+  greatForest(group, id, T) {
+    // 大樹：窪地の奥から立ち上がる
+    const gx = T.cx + 1, gz = -11.8, gy = terrainY(id, gx, gz) + 0.25, tree = new THREE.Group();
+    const tubes = [{ path: [[0, -0.6, 0, 2.5], [0, 0.1, 0, 1.75], [0.05, 0.8, 0, 1.28], [0.12, 1.8, 0, 1.02], [0.05, 3.0, 0, 0.92], [-0.1, 4.2, 0, 0.8], [0, 5.4, 0, 0.45]], lobes: 7, lobeAmp: 0.62, phase: 0.6 }];
+    const bl = [[0, 6.0, 0, 2.3, 1.35], [-2.6, 5.2, 0.5, 1.8, 1.0], [2.8, 5.3, 0.3, 1.9, 1.05], [-4.6, 4.4, 0.6, 1.4, 0.78], [4.9, 4.5, 0.2, 1.45, 0.8], [0.8, 5.0, 1.8, 1.55, 0.8], [-1.3, 4.6, 2.2, 1.2, 0.65], [2.6, 4.2, 2.0, 1.15, 0.6], [-3.4, 3.8, 1.9, 1.0, 0.55]];
+    for (const [x, y, z, r] of bl.slice(1)) tubes.push({ path: [[x * 0.08, 2.7 + (y - 4) * 0.35, z * 0.1, 0.5], [x * 0.38, 3.3 + (y - 4) * 0.5, z * 0.4, 0.3], [x * 0.72, y - 0.75, z * 0.75, 0.19], [x, y - 0.1, z, 0.08]] });
+    const rnd = mulberry32(8);
+    for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28 + rnd() * 0.4, L = 3 + rnd() * 1.9; tubes.push({ path: [[Math.cos(a) * 1.3, 0.75, Math.sin(a) * 1.3, 0.42], [Math.cos(a + 0.1) * L * 0.55, 0.34, Math.sin(a + 0.1) * L * 0.55, 0.3], [Math.cos(a - 0.12) * L * 0.8, 0.22, Math.sin(a - 0.12) * L * 0.8, 0.17], [Math.cos(a) * L, -0.25, Math.sin(a) * L, 0.07]] }); }
+    const trunk = new THREE.Mesh(tubesGeo(tubes, 30, 1), barkMat2()); trunk.castShadow = trunk.receiveShadow = true; tree.add(trunk);
+    tree.add(new THREE.Mesh(foliageGeo(bl, 40, 0.5, 4242), folMat('leaf_cluster.png')));
+    // うろの灯り
+    const hol = new THREE.Mesh(new THREE.CircleGeometry(0.42, 18), new THREE.MeshBasicMaterial({ color: 0xffb457 })); hol.scale.y = 1.45; hol.position.set(0.1, 0.95, 1.72); tree.add(hol);
+    const hg = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffa040, transparent: true, opacity: 0.6, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })); hg.scale.setScalar(3.4); hg.position.set(0.1, 1.0, 1.95); tree.add(hg);
+    tree.position.set(gx, gy, gz); tree.userData.noTerrain = true; group.add(tree);
+    // 森の木々（大樹のまわりだけ空ける）
+    const L = [], r2 = mulberry32(99);
+    for (let i = 0; i < 230 && L.length < 105; i++) {
+      const x = T.cx - 34 + r2() * 68, z = -5.4 - r2() * 15.8, d = Math.hypot((x - gx) / 7.2, (z - gz) / 5.0);
+      if (d < 1 || (z > -12 && Math.abs(x - gx) < 7.4 + (z + 5.4) * 0.12) || L.some((t) => Math.hypot(t.x - x, t.z - z) < 1.45)) continue;
+      L.push({ x, z, s: 1.25 + r2() * 1.0, v: (r2() * 3) | 0 });
+    }
+    buildTreeCrowd(group, id, L, 'leaf_cluster.png', 0xe6ffe0);
+    lightShafts(group, [[gx - 6, 2.2, -8, 2.2, 9], [gx - 1.8, 2.6, -9.2, 1.4, 9], [gx + 4.4, 2.2, -8.4, 2.6, 9], [gx + 12, 2.0, -7.4, 1.8, 8], [gx - 13, 2.0, -7.8, 2.0, 8]], 0xffe2a0, 0.2);
+  },
+  canyon(group, id, T) {
+    // 滝
+    const f = T.fall, W = 2.5, geo = new THREE.PlaneGeometry(W, 1, 14, 30), p = geo.attributes.position, topY = f.top + 0.06, botY = -0.3;
+    for (let i = 0; i < p.count; i++) { const u = p.getX(i) / (W / 2), v = 0.5 - p.getY(i); /* 0=上 */ let y, z; if (v < 0.12) { y = topY; z = f.z - 1.4 + v / 0.12 * 1.35; } else { const k = (v - 0.12) / 0.88; y = tMix(topY, botY, k); z = f.z - 0.05 + 0.62 * Math.pow(k, 0.55); } p.setXYZ(i, f.x + u * W / 2 * (0.86 + v * 0.22), y, z - u * u * 0.12); }
+    const U = { uT: waterUniforms.uTime, tN: { value: terrainNoiseTex() }, uW: waterUniforms.uWtr, uSun: { value: sun.color } };
+    const fm = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform float uT, uW; uniform sampler2D tN; varying vec2 vUv; void main(){ float v = 1.0 - vUv.y;
+        float a = texture2D(tN, vec2(vUv.x * 1.6, vUv.y * 0.22 + uT * 0.42)).b, b = texture2D(tN, vec2(vUv.x * 3.4 + 0.3, vUv.y * 0.3 + uT * 0.62)).r;
+        float s = smoothstep(0.38, 0.66, a * 0.55 + b * 0.45 + v * v * 0.16); vec3 c = mix(vec3(0.20, 0.42, 0.52), vec3(0.72, 0.80, 0.84), s);
+        float e = smoothstep(0.0, 0.16, min(vUv.x, 1.0 - vUv.x) + (b - 0.5) * 0.14); gl_FragColor = vec4(c * (0.35 + 0.65 * uW), e * (0.72 + 0.28 * s) * smoothstep(0.0, 0.04, v)); 
+        #include <colorspace_fragment>
+      }` });
+    const fall = new THREE.Mesh(geo, fm); fall.renderOrder = 3; fall.userData.noTerrain = true; group.add(fall);
+    // 滝つぼのしぶき
+    for (let i = 0; i < 9; i++) {
+      const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xe8f6ff, transparent: true, opacity: 0.3, depthWrite: false })), sd = i * 1.7;
+      m.userData.noTerrain = true; m.renderOrder = 5; m.scale.setScalar(1.2);
+      m.onBeforeRender = () => { const t = (waterUniforms.uTime.value * 0.32 + i / 9) % 1; m.position.set(f.x + Math.sin(sd) * 1.2, -0.05 + t * 1.0, f.z + 0.75 + Math.cos(sd * 2) * 0.3); m.scale.setScalar(0.9 + t * 1.7); m.material.opacity = 0.34 * Math.sin(t * Math.PI) * (0.3 + 0.7 * waterUniforms.uWtr.value); };
+      group.add(m);
+    }
+    // 川と滝つぼの水面（1枚の板。川底を掘ってあるので、岸の形は地面が決める）
+    for (const o of [...group.children]) if (o.userData.oldRiver) group.remove(o);
+    const wm = new THREE.ShaderMaterial({ fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...U }, transparent: true, depthWrite: false,
+      vertexShader: `varying vec3 vP; varying vec2 vUv;\n#include <fog_pars_vertex>\nvoid main(){ vUv = uv; vP = (modelMatrix * vec4(position, 1.0)).xyz; vec4 mvPosition = viewMatrix * vec4(vP, 1.0); gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}`,
+      fragmentShader: `uniform float uT, uW; uniform vec3 uSun; uniform sampler2D tN; varying vec3 vP; varying vec2 vUv;\n#include <common>\n#include <fog_pars_fragment>\nvoid main(){
+        vec2 f = vec2(${f.x.toFixed(1)}, ${(f.z + 0.6).toFixed(1)}); float d = length((vP.xz - f) * vec2(0.8, 1.0));
+        vec2 w = (texture2D(tN, vP.xz * 0.09 + uT * 0.006).rg - 0.5) * 0.16;
+        float a = texture2D(tN, vec2(vP.x * 0.045 - uT * 0.035, vP.z * 0.24) + w).b, b = texture2D(tN, vec2(vP.x * 0.1 - uT * 0.062, vP.z * 0.42) - w).g;
+        float n = a * 0.55 + b * 0.45;
+        vec3 c = mix(vec3(0.03, 0.15, 0.20), vec3(0.12, 0.40, 0.46), smoothstep(0.3, 0.62, n));
+        c += vec3(0.75, 0.88, 0.9) * smoothstep(0.60, 0.70, n) * 0.55; // 流れの白い筋
+        float rg = abs(fract(d * 1.05 - uT * 0.5 + n) - 0.5) * 2.0; c = mix(c, vec3(0.86, 0.95, 0.97), (smoothstep(0.6, 0.95, rg) * 0.55 + 0.45) * (1.0 - smoothstep(0.7, 2.3, d))); // 滝つぼの波紋と泡
+        float e = smoothstep(0.0, 0.06, vUv.y) * smoothstep(0.0, 0.06, 1.0 - vUv.y);
+        gl_FragColor = vec4(c * uW * 0.8 * mix(vec3(1.0), uSun, 0.6), 0.86 * e);
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }` });
+    for (const [x, z, w, d] of [[T.cx, -2.2, T.halfW * 2, 3.3], [f.x, f.z + 1.0, 4.2, 2.9]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), wm); m.rotation.x = -Math.PI / 2; m.position.set(x, -0.045, z); m.renderOrder = 2; m.userData.noTerrain = true; group.add(m); }
+    // 崖の上の木々
+    const L = [], r2 = mulberry32(57);
+    for (let i = 0; i < 260 && L.length < 60; i++) { const x = T.cx - 32 + r2() * 64, z = -6 - r2() * 14, y = terrainY(id, x, z), sl = Math.abs(terrainY(id, x + 0.4, z) - y) + Math.abs(terrainY(id, x, z + 0.4) - y); if (y < 0.7 || sl > 0.5 || Math.abs(x - f.x) < 2 || L.some((t) => Math.hypot(t.x - x, t.z - z) < 1.1)) continue; L.push({ x, z, s: 0.55 + r2() * 0.55, v: (r2() * 3) | 0 }); }
+    buildTreeCrowd(group, id, L, 'leaf_cluster.png');
+  },
+};
 let _tNoiseTex = null;
 function terrainNoiseTex() {
   if (_tNoiseTex) return _tNoiseTex;
@@ -2393,8 +2667,8 @@ function buildTerrainMesh(id) {
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const k = j * nx + i, x = xs[i], z = zs[j];
     pos[k * 3] = x; pos[k * 3 + 1] = (j === 0) ? -9 : terrainY(id, x, z); pos[k * 3 + 2] = z;
-    mask[k * 2] = 1 - tStep(0.7, 1.9, Math.abs(z - 0.4 - (tNoise(x * 0.03, 0.5) - 0.5) * 1.2)); // 道
-    let c = 0; for (const p of T.pools) c = Math.max(c, 1 - tStep(0.5, 1.15, Math.hypot((x - p.x) / p.rx, (z - p.z) / p.rz)));
+    mask[k * 2] = 1 - tStep(0.7, 1.9, Math.abs(z - T.pathZ - (tNoise(x * 0.03, 0.5) - 0.5) * 1.2)); // 道
+    let c = 0; for (const p of T.pools || []) c = Math.max(c, 1 - tStep(0.5, 1.15, Math.hypot((x - p.x) / p.rx, (z - p.z) / p.rz)));
     mask[k * 2 + 1] = c; // 溶岩だまり
     if (i < nx - 1 && j < nz - 1) { idx[q++] = k; idx[q++] = k + nx; idx[q++] = k + 1; idx[q++] = k + 1; idx[q++] = k + nx; idx[q++] = k + nx + 1; }
   }
@@ -2404,19 +2678,23 @@ function buildTerrainMesh(id) {
   geo.setIndex(new THREE.BufferAttribute(idx, 1));
   geo.computeVertexNormals();
   const U = { tN: { value: terrainNoiseTex() }, tTop: { value: tTex(T.top) }, tPath: { value: tTex(T.path) }, tSide: { value: tTex(T.side) },
-    cTop: { value: new THREE.Color(T.cTop).multiplyScalar(T.gain[0]) }, cPath: { value: new THREE.Color(T.cPath).multiplyScalar(T.gain[1]) }, cSide: { value: new THREE.Color(T.cSide).multiplyScalar(T.gain[2]) }, uT: waterUniforms.uTime, uLavaY: { value: T.lavaY } };
+    cTop: { value: new THREE.Color(T.cTop).multiplyScalar(T.gain[0]) }, cPath: { value: new THREE.Color(T.cPath).multiplyScalar(T.gain[1]) }, cSide: { value: new THREE.Color(T.cSide).multiplyScalar(T.gain[2]) }, uT: waterUniforms.uTime, uLavaY: { value: T.lavaY || 0 }, tTop2: { value: T.top2 ? tTex(T.top2) : null }, uTop2: { value: new THREE.Vector4(...new THREE.Color(T.cTop2 || 0xffffff).toArray(), T.top2Y || 0) } };
+  const hasLava = T.lavaY !== undefined, D = (on, code) => (on ? code : '');
   const mat = new THREE.MeshLambertMaterial(); // つや消しなので軽い方の材質で足りる
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aMask; varying vec2 vMk; varying vec3 vWp, vWn;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMk = aMask; vWp = (modelMatrix * vec4(position, 1.0)).xyz; vWn = normal;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec2 vMk; varying vec3 vWp, vWn; uniform sampler2D tN, tTop, tPath, tSide; uniform vec3 cTop, cPath, cSide; uniform float uT, uLavaY; vec3 tEmi;`)
+      varying vec2 vMk; varying vec3 vWp, vWn; uniform sampler2D tN, tTop, tPath, tSide; uniform vec3 cTop, cPath, cSide; uniform float uT, uLavaY; uniform sampler2D tTop2; uniform vec4 uTop2; vec3 tEmi;`)
       .replace('#include <map_fragment>', `
       vec3 wn = normalize(vWn);
       vec3 nA = texture2D(tN, vWp.xz * 0.05).rgb, nB = texture2D(tN, vWp.xz * 0.23).rgb;
       float up = smoothstep(0.62, 0.86, wn.y + (nB.r - 0.5) * 0.22);
-      vec3 top = texture2D(tTop, vWp.xz * 0.36).rgb * cTop;
+      // 同じ模様の繰り返しが見えないよう、向きと大きさを変えた2枚をノイズで混ぜる
+      vec2 q2 = mat2(0.92, 0.39, -0.39, 0.92) * vWp.xz * 0.29 + 0.37;
+      vec3 top = mix(texture2D(tTop, vWp.xz * 0.36).rgb, texture2D(tTop, q2).rgb, smoothstep(0.44, 0.56, nA.b)) * cTop;
+      ${D(T.top2, 'top = mix(top, texture2D(tTop2, vWp.xz * 0.36).rgb * uTop2.rgb, smoothstep(-0.25, 0.25, vWp.y - uTop2.w + (nB.b - 0.5) * 1.2));')}
       top *= 0.62 + 0.8 * nA.r + 0.35 * (nB.g - 0.5);
       float pt = smoothstep(0.35, 0.65, vMk.x + (nB.b - 0.5) * 0.9);
       vec3 pth = texture2D(tPath, vWp.xz * 0.36).rgb * cPath * (0.75 + 0.5 * nB.r);
@@ -2426,7 +2704,8 @@ function buildTerrainMesh(id) {
       float band = vWp.y * 5.0 + (nA.g - 0.5) * 5.0;
       sid *= 0.72 + 0.4 * smoothstep(0.25, 0.75, abs(fract(band) - 0.5) * 2.0) * (0.6 + 0.8 * nB.g);
       diffuseColor.rgb = mix(sid, top, up);
-      // 溶岩だまり：黒い殻の割れ目が光る
+      tEmi = vec3(0.0);
+      ${D(hasLava, `// 溶岩だまり：黒い殻の割れ目が光る
       vec2 cw = vWp.xz * 0.115 + (nB.rg - 0.5) * 0.05;
       float ra = abs(texture2D(tN, cw).b - 0.5), rb = abs(texture2D(tN, cw * 1.7 + 0.31).g - 0.5);
       float pool = smoothstep(0.25, 0.7, vMk.y + (nB.g - 0.5) * 0.7);
@@ -2436,11 +2715,13 @@ function buildTerrainMesh(id) {
       tEmi = vec3(1.0, 0.2, 0.03) * cr * 1.35 * pulse + vec3(0.32, 0.045, 0.01) * pool * 0.55 * pulse;
       // 谷の溶岩の照り返し（低いほど・谷に近いほど明るい）
       float gl = exp(-max(0.0, vWp.y - uLavaY) * 1.5) * smoothstep(-3.0, -4.6, vWp.z);
-      tEmi += vec3(1.0, 0.23, 0.05) * gl * (0.35 + 0.65 * nB.r) * pulse * 0.95;`)
+      tEmi += vec3(1.0, 0.23, 0.05) * gl * (0.35 + 0.65 * nB.r) * pulse * 0.95;`)}`)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += tEmi;');
   };
   const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.userData.terrain = true;
   group.add(m);
+  if (LANDMARKS[T.shape]) LANDMARKS[T.shape](group, id, T);
+  if (!hasLava) return;
   // 谷を流れる溶岩（1枚の板。奥から手前の岩壁に隠れる）
   const lm = new THREE.ShaderMaterial({ fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), tN: U.tN, uT: waterUniforms.uTime },
     vertexShader: `varying vec3 vWp;\n#include <fog_pars_vertex>\nvoid main(){ vWp = (modelMatrix * vec4(position, 1.0)).xyz; vec4 mvPosition = viewMatrix * vec4(vWp, 1.0); gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}`,
@@ -2461,11 +2742,13 @@ function buildTerrainMesh(id) {
   lava.rotation.x = -Math.PI / 2; lava.position.set(T.cx, T.lavaY, -7); group.add(lava);
 }
 function settleRegionOnTerrain(id) { // 小物の足元を地面に合わせる（地方を作った直後に1回）
-  const { group } = REGION_RT[id], b = REGIONS[id].bounds;
+  const { group } = REGION_RT[id], b = REGIONS[id].bounds, T = REGIONS[id].terrain;
   for (const m of [...group.children]) {
     if (m.userData.noTerrain) continue;
     const x = m.position.x, z = m.position.z, y = terrainY(id, x, z);
-    if (z < b.minZ - 0.3 && y < -0.45) { group.remove(m); continue; } // 谷の上に浮いてしまう飾りは置かない
+    if (T.clear && z < T.clear.z && Math.abs(x - T.clear.x) < T.clear.w) { group.remove(m); continue; } // 目玉の前をふさぐ飾りをどける（歩ける範囲の外だけ）
+    const slope = Math.abs(terrainY(id, x + 0.3, z) - y) + Math.abs(terrainY(id, x, z + 0.3) - y);
+    if (z < b.minZ - 0.3 && ((T.lavaY !== undefined && y < -0.45) || slope > 0.55)) { group.remove(m); continue; } // 谷の上や崖の途中に浮いてしまう飾りは置かない
     if (m.renderOrder === 1) layOnTerrain(m, id); // blobShadow
     else m.position.y += y - 0.03;
   }
@@ -2501,11 +2784,11 @@ function buildRegion(id, def) {
   }
   for (const g of def.terrain ? [] : def.grounds || []) { // 立体地形のある地方は平らな板を敷かない（buildTerrainMesh が作る）
     let mat;
-    const gm = ORGANIC_GROUND_KEYS.has(g.tex) ? 3 : 2; // 高精細化: 模様を細かく（有機質はより細かく）
+    const gm = 1; // 1枚 = 約3m。描き込みのあるテクスチャー（tools/make_ground_textures.py）なので細かく繰り返さない
     if (g.tex) {
       const tex = makeGroundTexture(g.tex);
       tex.repeat.set(g.repeat[0] * gm, g.strip ? g.repeat[1] : g.repeat[1] * gm); // 帯は深さ方向に繰り返さない
-      mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 1 });
+      mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 1, color: 0xd0d0d0 }); // 昼に白く飛ばない明るさ
     } else {
       mat = new THREE.MeshStandardMaterial({ color: g.color, roughness: 1 });
     }
@@ -2529,7 +2812,7 @@ function buildRegion(id, def) {
     const g0 = (def.grounds || [])[0];
     if (g0) {
       const tex = makeGroundTexture('snow');
-      tex.repeat.set(39, 18);
+      tex.repeat.set(13, 6);
       const m = new THREE.Mesh(
         new THREE.PlaneGeometry(g0.w, g0.d),
         new THREE.MeshStandardMaterial({ map: tex, roughness: 1 })
@@ -2543,7 +2826,7 @@ function buildRegion(id, def) {
   const placeProp = (p, r) => {
     const snowy = !!def.snow; // 雪原では各小物に雪を積もらせる
     if (p.t === 'pine') placePine(group, colliders, p.x, p.z, p.s || 1, r, snowy);
-    else if (p.t === 'tree') placeTree(group, colliders, p.x, p.z, p.s || 1, r, snowy);
+    else if (p.t === 'tree') placeTree(group, colliders, p.x, p.z, p.s || 1, r, snowy, def.palm);
     else if (p.t === 'gtree') placeBigTree(group, colliders, p.x, p.z, 'tree_great.png', 644 / 592, 4.3, 1.0);
     else if (p.t === 'wtree') placeBigTree(group, colliders, p.x, p.z, 'tree_wide.png', 532 / 468, 3.1, 0.9);
     else if (p.t === 'rock') placeRock(group, colliders, p.x, p.z, p.s || 1, r, snowy);
