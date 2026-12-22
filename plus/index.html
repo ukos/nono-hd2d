@@ -298,7 +298,7 @@
     <button id="resumeBtn" type="button" hidden>つづける</button>
     <button id="titleSnd" type="button">♪ サウンド ON</button>
   </div>
-  <div class="ver">HD-2D Plus ver. A.124</div>
+  <div class="ver">HD-2D Plus ver. A.125</div>
 </div>
 <div id="errbox" style="display:none; position:fixed; left:8px; right:8px; bottom:8px; z-index:20;
   color:#ffd7d7; background:rgba(80,10,10,.88); font:12px/1.5 monospace; padding:8px 10px;
@@ -901,7 +901,7 @@ const toriiDarkMat = new THREE.MeshStandardMaterial({ color: 0x7e2d20, roughness
 // ---------- ドット絵スプライト小物（画像素材なので Unity 版へそのまま引き継げる） ----------
 const FIXED_PROP_TEX = new Set(['bamboo.png', 'tree_dead.png', 'tree_willow.png', 'rock_lava.png']); // 木類・岩の小物は向きを固定する
 function placeSpriteProp(parent, colliders, x, z, texName, ar, h, r) {
-  billboard(parent, treeTex(texName), h * ar, h, x, z, { shadow: true, fixed: FIXED_PROP_TEX.has(texName) });
+  billboard(parent, treeTex(texName), h * ar, h, x, z, { shadow: true, fixed: FIXED_PROP_TEX.has(texName) }).material.transparent = false; // 景色は不透明の列で描く（陰に入った人の影絵が出るように）
   blobShadow(parent, h * ar * 0.95, x, z, 0.26);
   if (r) colliders.push({ x, z, r });
 }
@@ -1045,7 +1045,7 @@ function placeShrine(parent, colliders, x, z, scale = 1, rotY = 0, snowy = false
 const TUFTS = []; // 横向き画面で手前左右の草を隠すための登録簿
 function placeTuft(parent, x, z, rng = Math.random, s = 1, tex = 'green') {
   const w = (1.1 + rng() * 0.5) * s;
-  const m = new THREE.Mesh(CRAFT.tuftGeo(typeof tex === 'string' ? tex : 'green', (rng() * 5) | 0), CRAFT.tuftMat()); m.position.set(x, 0, z); m.scale.setScalar(w / 1.15); m.receiveShadow = true; parent.add(m); // 立体の草むら
+  const m = new THREE.Mesh(CRAFT.tuftGeo(typeof tex === 'string' ? tex : 'green', (rng() * 5) | 0), CRAFT.tuftMat()); m.renderOrder = 2; m.position.set(x, 0, z); m.scale.setScalar(w / 1.15); m.receiveShadow = true; parent.add(m); // 立体の草むら
   const sh = blobShadow(parent, w * 0.9, x, z, 0.26);
   m.userData.tuft = sh.userData.tuft = true;
   TUFTS.push({ m, sh, x, z });
@@ -4459,10 +4459,10 @@ function settleRegionOnTerrain(id) { // 小物の足元を地面に合わせる�
 }
 // 建物や木の陰に入った人を、うっすら影絵で見せる（奥まで歩ける地方だけ）
 const ghosts = [player, yui, rei].map((ch) => {
-  const m = new THREE.Mesh(ch.geometry, new THREE.MeshBasicMaterial({ map: ch.userData.tex, color: 0x9fc4ff, transparent: true, opacity: 0.42, alphaTest: 0.3, depthFunc: THREE.GreaterDepth, depthWrite: false, fog: false, side: THREE.DoubleSide }));
+  const m = new THREE.Mesh(ch.geometry, new THREE.MeshBasicMaterial({ map: ch.userData.tex, color: 0x9fc4ff, transparent: false, blending: THREE.CustomBlending, opacity: 0.42, alphaTest: 0.1, depthFunc: THREE.GreaterDepth, depthWrite: false, fog: false, side: THREE.DoubleSide }));
   m.material.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 q = projectionMatrix * vec4(mvPosition.xyz * (1.0 - 0.75 / length(mvPosition.xyz)), 1.0); gl_Position.z = q.z / q.w * gl_Position.w; }'); // 奥行きだけ手前へ寄せ、足元の地面には反応させない
     sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = mix(diffuse, diffuseColor.rgb, 0.45);'); }; // 黒い装束でも見えるように
-  m.renderOrder = 9; ch.add(m); return m;
+  m.renderOrder = 1; ch.add(m); return m; // 不透明の列で、地形・建物・木の直後に描く。仲間・敵（半透明の列）と草（renderOrder 2）は後から描くので反応しない
 });
 const sinkU = { value: new THREE.Vector4(0, 0, 0, 0) }; // 手前の崖を沈める（x, z, 足元の高さ, 効かせるか）
 function liftActorsOnTerrain() {
