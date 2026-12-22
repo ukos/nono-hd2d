@@ -298,7 +298,7 @@
     <button id="resumeBtn" type="button" hidden>つづける</button>
     <button id="titleSnd" type="button">♪ サウンド ON</button>
   </div>
-  <div class="ver">HD-2D Plus ver. A.123</div>
+  <div class="ver">HD-2D Plus ver. A.124</div>
 </div>
 <div id="errbox" style="display:none; position:fixed; left:8px; right:8px; bottom:8px; z-index:20;
   color:#ffd7d7; background:rgba(80,10,10,.88); font:12px/1.5 monospace; padding:8px 10px;
@@ -5822,43 +5822,48 @@ const BGM = (() => {
     richLoops = 0;
   }
   // ---- 音源ファイルの曲（サン＝サーンス 交響曲第3番）。タイトル・通常の戦闘・ボス／ライバル戦・蚩尤戦＝第3楽章、それ以外＝第4楽章（2026-12-23 ユーザー決定）
-  // 音源を assets/bgm/ に置いたら TRACKS_READY を true にする。false の間と、読み込めなかったときは、これまでの曲が鳴る
-  const TRACKS_READY = false;
-  const TRACK_SRC = { mvt3: 'assets/bgm/saint-saens-sym3-mvt3.mp3', mvt4: 'assets/bgm/saint-saens-sym3-mvt4.mp3' }, TRACK_VOL = 0.8;
-  let tracks = null, tracksOn = TRACKS_READY, trackNow = null;
+  // 音源は正本のまま置き、終わりの無音の手前（end 秒）で頭へ戻して繰り返す。読み込めなかったときは従来の曲が鳴る
+  const TRACKS = {
+    mvt3: { src: 'assets/bgm/saint-saens-sym3-mvt3.mp3', end: 46.9, vol: 0.85, battleVol: 0.5, keep: false }, // 毎回頭から。戦闘中は効果音が聞こえるように下げる
+    mvt4: { src: 'assets/bgm/saint-saens-sym3-mvt4.mp3', end: 61.9, vol: 0.7, keep: true },  // 戦闘の前の続きから
+  };
+  let tracksOn = true, trackNow = null;
+  for (const k in TRACKS) { const T = TRACKS[k]; T.pos = 0; T.node = null; T.buf = null; T.data = fetch(T.src).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }); T.data.catch(() => {}); }
   function wantTrack() { let t = true; try { t = !titleDone; } catch (e) {} return t || cur === 'battle' || cur === 'shiyuu' ? 'mvt3' : 'mvt4'; }
-  function makeTracks() { // 解錠ジェスチャの中で両方を一度再生し、あとから場面に合わせて切り替えられるようにする（iOS）
+  function trackFail() { for (const k in TRACKS) stopTrack(TRACKS[k], 0.05); tracksOn = false; trackNow = null; step = 0; nextT = ctx.currentTime + 0.06; }
+  function makeTracks() { // 音声の準備ができたときに1回（作り直しのときも）呼ぶ。楽曲データの展開が済みしだい鳴らす
     if (!tracksOn) return;
-    if (tracks) for (const k in tracks) tracks[k].el.pause();
-    tracks = {}; trackNow = null;
-    for (const k in TRACK_SRC) {
-      const el = new Audio(); el.src = TRACK_SRC[k]; el.loop = true; el.preload = 'auto';
-      const g = ctx.createGain(); g.gain.value = 0; ctx.createMediaElementSource(el).connect(g); g.connect(master);
-      const T = tracks[k] = { el, g, stop: 0 };
-      el.addEventListener('error', () => { if (tracks && tracks[k] === T) { tracksOn = false; for (const j in tracks) tracks[j].el.pause(); tracks = null; step = 0; nextT = ctx.currentTime + 0.06; } });
-      const pr = el.play(); if (pr) pr.catch(() => {});
+    trackNow = null;
+    const c = ctx;
+    for (const k in TRACKS) {
+      const T = TRACKS[k]; T.node = null;
+      if (T.buf) continue;
+      T.data.then((d) => new Promise((ok, ng) => { const pr = c.decodeAudioData(d.slice(0), ok, ng); if (pr && pr.catch) pr.catch(() => {}); }))
+        .then((b) => { T.buf = b; playTrack(); }).catch(() => { if (tracksOn && c === ctx) trackFail(); });
     }
     playTrack();
   }
-  function playTrack() { // いまの場面の曲へ、なめらかに切り替える。同じ曲のままなら途切れない
-    if (!tracksOn || !tracks || !ctx) return;
-    const k = wantTrack(), quiet = muted || document.hidden, t = ctx.currentTime;
-    for (const j in tracks) {
-      const T = tracks[j], on = j === k; clearTimeout(T.stop);
-      if (on && !quiet) {
-        if (trackNow !== k && k === 'mvt3') { try { T.el.currentTime = 0; } catch (e) {} } // 第3楽章は毎回頭から。第4楽章は戦闘の前の続きから
-        if (T.el.paused) { const pr = T.el.play(); if (pr) pr.catch(() => {}); }
-        T.g.gain.cancelScheduledValues(t); T.g.gain.setTargetAtTime(TRACK_VOL, t, k === 'mvt3' ? 0.06 : 0.35);
-      } else {
-        T.g.gain.cancelScheduledValues(t); T.g.gain.setTargetAtTime(0, t, 0.18);
-        if (quiet) T.el.pause(); else T.stop = setTimeout(() => T.el.pause(), trackNow ? 900 : 60);
-      }
-    }
-    if (!quiet) trackNow = k;
+  function stopTrack(T, fade) {
+    if (!T.node) return;
+    const t = ctx.currentTime, n = T.node; T.node = null;
+    T.pos = T.keep ? (n.from + Math.max(0, t - n.at)) % T.end : 0;
+    n.g.gain.cancelScheduledValues(t); n.g.gain.setTargetAtTime(0, t, fade); n.src.stop(t + fade * 6);
   }
-  document.addEventListener('visibilitychange', () => { try { playTrack(); } catch (e) {} }); // 画面を離れたら止め、戻ったら続きから
+  function playTrack() { // いまの場面の曲へ、なめらかに切り替える。同じ曲のままなら途切れない
+    if (!tracksOn || !ctx) return;
+    const k = wantTrack(), quiet = muted || document.hidden, T = TRACKS[k];
+    for (const j in TRACKS) if (j !== k || quiet) stopTrack(TRACKS[j], quiet ? 0.03 : 0.18);
+    if (quiet || T.node || !T.buf) return;
+    const t = ctx.currentTime + 0.02, src = ctx.createBufferSource(), g = ctx.createGain(), vol = T.battleVol && (cur === 'battle' || cur === 'shiyuu') ? T.battleVol : T.vol;
+    src.buffer = T.buf; src.loop = true; src.loopStart = 0; src.loopEnd = Math.min(T.end, T.buf.duration);
+    g.gain.setValueAtTime(0, t);
+    if (T.pos > 0) g.gain.setTargetAtTime(vol, t, 0.35); else g.gain.linearRampToValueAtTime(vol, t + 0.03); // 途中からのときはふわりと、頭からのときはすぐに
+    src.connect(g); g.connect(master); src.start(t, T.pos);
+    T.node = { src, g, at: t, from: T.pos }; trackNow = k;
+  }
+  document.addEventListener('visibilitychange', () => { try { playTrack(); } catch (e) {} }); // 画面を離れたら止め、戻ったら鳴らす
   function schedule() {
-    if (tracksOn && tracks) return; // 音源ファイルの曲が鳴っている間は、従来の曲は休む
+    if (tracksOn) return; // 音源ファイルの曲が鳴っている間は、従来の曲は休む
     const S = SONGS[cur], stepDur = 60 / S.bpm / 2, spb = S.spb || 8, len = S.len || 64; // spb=1小節のステップ数（6/8拍子の曲は6）、len=曲全体のステップ数
     if (step >= len) step = 0;
     if (nextT < ctx.currentTime - 0.25) nextT = ctx.currentTime + 0.06; // バックグラウンド復帰時の遅延を切り捨て（音符の洪水防止）
@@ -5946,7 +5951,7 @@ const BGM = (() => {
       echoWet = ctx.createGain(); echoWet.gain.value = (SONGS[cur] && SONGS[cur].echo) || 0;
       master.connect(dly); dly.connect(flt); flt.connect(fb); fb.connect(dly); flt.connect(echoWet); echoWet.connect(ctx.destination);
       applySongFx();
-      try { makeTracks(); } catch (e) { tracksOn = false; tracks = null; }
+      try { makeTracks(); } catch (e) { tracksOn = false; }
       step = 0; nextT = ctx.currentTime + 0.06;
       timer = setInterval(schedule, 42);
       ctx.onstatechange = () => { if (ctx && ctx.state !== 'running' && !document.hidden) ctx.resume(); };
