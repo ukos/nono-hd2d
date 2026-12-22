@@ -286,7 +286,7 @@
     <button id="startBtn" type="button">▶ はじめる</button>
     <button id="resumeBtn" type="button">▶ つづける</button>
   </div>
-  <div class="ver">HD-2D lite ver. A.116</div>
+  <div class="ver">HD-2D lite ver. A.117</div>
 </div>
 <div id="errbox" style="display:none; position:fixed; left:8px; right:8px; bottom:8px; z-index:20;
   color:#ffd7d7; background:rgba(80,10,10,.88); font:12px/1.5 monospace; padding:8px 10px;
@@ -662,9 +662,9 @@ function makeRock(scale = 1, rng = Math.random) {
   m.rotation.y = rng() * Math.PI * 2;
   return m;
 }
-function placeRock(parent, colliders, x, z, scale = 1, rng = Math.random, snowy = false) {
+function placeRock(parent, colliders, x, z, scale = 1, rng = Math.random, snowy = false, kind = '') {
   // ローポリ＋質感の岩（粗い多面体に岩肌の質感を貼る）
-  const m = makeRock3D(scale, rng, snowy);
+  const m = makeRock3D(scale, rng, snowy, kind);
   m.position.set(x, 0.24 * scale, z);
   parent.add(m);
   blobShadow(parent, 1.2 * scale, x, z, 0.30);
@@ -693,16 +693,8 @@ function jitterGeo(geo, seed = 0) {
   geo.computeVertexNormals();
   return geo;
 }
-function makeRock3D(scale = 1, rng = Math.random, snowy = false) {
-  const geo = jitterGeo(new THREE.IcosahedronGeometry(0.55, 2), rng() * 20);
-  const mat = new THREE.MeshStandardMaterial({ map: surfTex(snowy ? 'surf_rock_snow.png' : 'surf_rock.png', 2, 2), roughness: 1, flatShading: true });
-  if (snowy) { // 雪の岩も同調させる
-    mat.emissive = new THREE.Color(0xaebadd);
-    mat.emissiveMap = mat.map;
-    mat.emissiveIntensity = 0.26;
-  }
-  if (!snowy && rng() < 0.5) mat.color.set(0xb9c2a6); // 苔むした岩は少し緑に寄せる
-  const m = new THREE.Mesh(geo, mat);
+function makeRock3D(scale = 1, rng = Math.random, snowy = false, kind = '') {
+  const m = new THREE.Mesh(CRAFT.rockGeo((rng() * 6) | 0), CRAFT.rockMat(snowy ? 'snow' : kind || (rng() < 0.55 ? 'moss' : 'stone')));
   m.castShadow = true; m.receiveShadow = true;
   m.scale.setScalar(scale);
   m.rotation.y = rng() * Math.PI * 2;
@@ -935,7 +927,8 @@ function placeWillow(parent, colliders, x, z, s = 1) {
   placeSpriteProp(parent, colliders, x, z, 'tree_willow.png', 747 / 800, 2.9 * s, 0.32 * s + 0.08);
 }
 function placeLavaRock(parent, colliders, x, z, s = 1) {
-  placeSpriteProp(parent, colliders, x, z, 'rock_lava.png', 742 / 724, 1.15 * s, 0.5 * s + 0.12);
+  const m = new THREE.Mesh(CRAFT.rockGeo(Math.abs(Math.round(x * 5)) % 6), CRAFT.rockMat('magma')); m.scale.set(s * 0.95, s * 1.15, s * 0.95); m.rotation.y = x * 2.3; m.position.set(x, 0.3 * s, z); m.castShadow = m.receiveShadow = true; parent.add(m); // 割れ目に熱を残す溶岩石
+  blobShadow(parent, 1.3 * s, x, z, 0.32); colliders.push({ x, z, r: 0.5 * s + 0.12 });
 }
 let pillarTex = null;
 function placePillar(parent, colliders, x, z, s = 1) { // 溝のある石柱（途中で折れている）
@@ -1038,10 +1031,10 @@ function placeShrine(parent, colliders, x, z, scale = 1, rotY = 0, snowy = false
   return g;
 }
 const TUFTS = []; // 横向き画面で手前左右の草を隠すための登録簿
-function placeTuft(parent, x, z, rng = Math.random, s = 1, tex = grassTuftTex) {
+function placeTuft(parent, x, z, rng = Math.random, s = 1, tex = 'green') {
   const w = (1.1 + rng() * 0.5) * s;
-  const m = billboard(parent, tex, w, w * 0.42, x, z);
-  const sh = blobShadow(parent, w * 0.9, x, z, 0.22);
+  const m = new THREE.Mesh(CRAFT.tuftGeo(typeof tex === 'string' ? tex : 'green', (rng() * 5) | 0), CRAFT.tuftMat()); m.position.set(x, 0, z); m.scale.setScalar(w / 1.15); m.receiveShadow = true; parent.add(m); // 立体の草むら
+  const sh = blobShadow(parent, w * 0.9, x, z, 0.26);
   m.userData.tuft = sh.userData.tuft = true;
   TUFTS.push({ m, sh, x, z });
 }
@@ -1063,8 +1056,8 @@ function placeFlower(parent, x, z, rng = Math.random, s = 1) { // 花畑の花�
   parent.add(m);
 }
 function placeDrift(parent, x, z, s = 1, yOff = 0) { // 雪の吹きだまり（雪原専用）
-  const m = new THREE.Mesh(new THREE.SphereGeometry(0.55, 9, 7), snowMat);
-  m.scale.set(s, s * 0.3, s * 0.8);
+  const m = new THREE.Mesh(CRAFT.driftGeo(Math.abs(Math.round(x * 7)) % 4), CRAFT.rockMat('drift'));
+  m.scale.set(s * 0.8, s * 0.2, s * 0.55); m.rotation.y = Math.sin(x * 3) * 0.6;
   m.position.set(x, yOff, z);
   m.receiveShadow = true;
   parent.add(m);
@@ -1402,11 +1395,7 @@ function buildLakeCustom(group) {
   group.add(mountains);
   lakeRefs.mountains = mountains;
   // 対岸の樹林ボード
-  const farTrees = new THREE.Mesh(
-    new THREE.PlaneGeometry(96, 4.6),
-    new THREE.MeshStandardMaterial({ map: farTreesTex, transparent: true, alphaTest: 0.45, roughness: 1 })
-  );
-  farTrees.position.set(0, 0.1, -41); farTrees.scale.y = 0.42; farTrees.userData.noTerrain = true; lakeRefs.farTrees = farTrees;
+  const farTrees = CRAFT.farShore(130, 2.9); farTrees.position.set(0, 1.25, -41); farTrees.userData.noTerrain = true; farTrees.renderOrder = -2; lakeRefs.farTrees = farTrees;
   group.add(farTrees);
   // 夕日（スプライトで確実に見せる）
   const sunGroup = new THREE.Group();
@@ -1421,7 +1410,7 @@ function buildLakeCustom(group) {
     new THREE.CircleGeometry(1.12, 40),
     new THREE.MeshBasicMaterial({ color: 0xffd9a0, fog: false, transparent: true })
   );
-  core.position.z = 0.01;
+  core.position.z = 0.01; core.scale.y = glow.scale.y = 0.74; // 画面の上端で縦に伸びるぶんを戻す
   sunGroup.add(glow); sunGroup.add(core);
   sunGroup.position.set(-11, 0.9, -44); sunGroup.userData.noTerrain = true;
   group.add(sunGroup);
@@ -3225,7 +3214,7 @@ const LANDMARKS = {
       if (q.t === 'obelisk') { const h = q.h; b.box(x, y + 0.1, z, 0.86, 0.5, 0.86, 0.95, a).box(x, y + h / 2 + 0.3, z, 0.5, h, 0.5, 1.08, a, 0.34, 0.34).box(x, y + h + 0.46, z, 0.34, 0.32, 0.34, 1.25, a, 0.02, 0.02); }
       else if (q.t === 'column') { b.box(x, y + 0.02, z, 0.72, 0.24, 0.72, 0.9, a).box(x, y + q.h / 2, z, 0.48, q.h, 0.48, 0.98, a, 0.43, 0.43); if (q.h > 1.3) b.box(x, y + q.h + 0.06, z, 0.68, 0.2, 0.68, 1.12, a); else b.box(x + 0.5 * (rnd() - 0.5), y + 0.1, z + 0.5, 0.42, 0.34, 0.8, 0.86, rnd() * 3); }
       else if (q.t === 'palm') { const t = makeTree3D(q.s, rnd, { palm: true }); t.position.set(x, y - 0.03, z); t.userData.noTerrain = true; group.add(t); }
-      else { const m = makeRock3D(q.s, rnd); m.position.set(x, y + 0.18 * q.s, z); m.userData.noTerrain = true; group.add(m); }
+      else { const m = makeRock3D(q.s, rnd, false, 'sand'); m.position.set(x, y + 0.18 * q.s, z); m.userData.noTerrain = true; group.add(m); }
     }
     group.add(b.mesh(sandstoneMat()));
     // オアシスの水と草
@@ -3934,7 +3923,39 @@ function makeCoral(kind, seed) { // 0=枝珊瑚 1=筒の海綿 2=扇珊瑚。根
   if (kind === 2) grow([0, -0.1, 0], [0.05, 1, 0], 0.4, 0.055, 3, 0); else for (let i = 0; i < 2; i++) { const a = i * 3.0 + r(); grow([0, -0.1, 0], [Math.cos(a) * 0.4, 0.9, Math.sin(a) * 0.4], 0.52, 0.105, 2, 0); } return join(L);
 }
 function makeKelp(seed) { const r = mulberry32(seed), L = []; for (let k = 0; k < 6; k++) { const a = k * 1.05 + r() * 0.5, H = 1.5 + r() * 1.7, x = Math.cos(a) * 0.12, z = Math.sin(a) * 0.12, tw0 = a + 1.57, out = 0.25 + r() * 0.35; L.push(surfGeo(16, 4, (u, v) => { const s = (v - 0.5) * 2, w = 0.105 * Math.pow(Math.sin(Math.min(1, u * 0.93 + 0.07) * 3.05), 0.6) * (0.85 + 0.15 * Math.sin(u * 30)), tw = tw0 + u * 1.5 + 0.35 * Math.sin(u * 5 + k), ru = 0.028 * Math.sin(u * 34 + s * 1.5) * Math.abs(s); return [x * (1 + u * out * 8) + Math.cos(tw) * w * s - Math.sin(tw) * ru, u * H - 0.1, z * (1 + u * out * 8) + Math.sin(tw) * w * s + Math.cos(tw) * ru, (0.42 + 0.75 * u) * (Math.abs(s) < 0.1 ? 1.3 : 1)]; }, false)); } return join(L); }
-/*CRAFT-END*/ return { makeKingsGate, ruinHouse, ruinTower, greatBell, cityMat, xform, makeBrazier, basaltMat, hexColumn, basaltWall, lavaFall, makeMagmaGate, makeCoreGate, ruinColumn, fallenDrum, stoneBlock, ashlar, stoneMat, makeDragonBones, makeGolem, golemHand, golemForearm, fineGear, meshAngle, bearing, craftMat, place, join, GEAR_M, makeRyugu, glacierIce, iceCluster, frozenFall, serac, icicleRow, frozenLake, seeMat, labColumn, labWall, labBanner, labTorch, flameMat, tag, makeTorii, lampStone, makeYashiro, ysGroup, ysMat, makeJizo, makeWindmill, makePier, makeBoat, makeBarrel, makeStoneArch, makeMenhir, makeCoral, makeKelp, stGroup, stMat, pole, cap9 };
+// ---------- 岩・草むら・対岸 ----------
+const _rockG = {}, _rockM = {};
+function rockGeo(seed) { // 割れた平らな面と、風化した丸みを持つ岩
+  if (_rockG[seed]) return _rockG[seed]; const r = mulberry32(seed * 31 + 7), P = Array.from({ length: 11 }, () => { const a = r() * 6.283, y = r() * 1.7 - 0.7, q = Math.sqrt(Math.max(0, 1 - Math.min(1, y * y))); return [Math.cos(a) * q, y, Math.sin(a) * q, 0.74 + r() * 0.3]; }), ph = r() * 9, sx = 0.95 + r() * 0.35, sz = 0.8 + r() * 0.25, sy = 0.68 + r() * 0.22;
+  const one = (x, y, z, k, hi) => surfGeo(hi ? 24 : 10, hi ? 34 : 14, (u, v) => { const t = u * Math.PI, a = v * 6.283185307, nx = Math.sin(t) * Math.cos(a), ny = Math.cos(t), nz = Math.sin(t) * Math.sin(a); let s = 0; for (const [px, py, pz, d] of P) { const c = (nx * px + ny * py + nz * pz) / d; if (c > 0) s += Math.pow(c, 22); } let R = 1 / Math.pow(s + 0.35, 1 / 22); R *= 1 + 0.035 * Math.sin(nx * 7 + ph) * Math.sin(ny * 8 + ph) + 0.022 * Math.sin(nz * 17 + nx * 11 + ph) + 0.014 * Math.sin(ny * 31 + nx * 23); return [x + nx * R * 0.56 * sx * k, y + ny * R * 0.56 * sy * k, z + nz * R * 0.56 * sz * k, 0.62 + 0.42 * Math.min(1, Math.max(0, (ny + 0.9) / 1.3))]; });
+  const L = [one(0, 0, 0, 1, true)]; for (let i = 0; i < 3; i++) { const a = r() * 6.283, d = 0.6 + r() * 0.22, k = 0.14 + r() * 0.16; L.push(one(Math.cos(a) * d * sx, -0.2, Math.sin(a) * d * sz, k, false)); } return (_rockG[seed] = join(L));
+}
+const rockMat = (k) => _rockM[k] || (k === 'magma' ? (_rockM[k] = basaltMat({ magma: 0.75, scale: 0.6 })) : _rockM[k] = craftMat(k === 'drift' ? 'gtex2_snow.png' : 'surf_stone.png', { rough: 0.94, scale: 0.75, bump: 0.05, ...({ stone: { color: 0xb8b4a8, moss: 0.25, mossColor: 0x7a8a50, gain: 1.35 }, moss: { color: 0xaaa89a, moss: 0.85, mossColor: 0x7a9e3e, gain: 1.35 }, snow: { color: 0x9aa4b4, moss: 1.3, mossColor: 0xf0f6ff, gain: 1.35 }, sand: { color: 0xe0b888, moss: 0.35, mossColor: 0xf0d49a, gain: 1.45 }, lava: { color: 0x6a5450, moss: 0.3, mossColor: 0x8a7a74, gain: 1.25 }, drift: { color: 0xc4d0e4, gain: 1.1, bump: 0.008 }, sea: { color: 0x8aa4a8, moss: 0.7, mossColor: 0x5a9a84, gain: 1.35 } })[k] }));
+const TUFT = { green: [0x2c5f18, 0x9ccc48, 0.5], reed: [0x33601c, 0xb4cc58, 0.9], snow: [0x7c745c, 0xf2f6ff, 0.35], sand: [0x7c5c2c, 0xecd088, 0.8], autumn: [0x4c6a20, 0xe0b040, 0.4], ember: [0x2c1c1a, 0xd8602c, 0.2], dusk: [0x34305a, 0xd09ac0, 0.7], ash: [0x4c463c, 0xb8a888, 0.6], sea: [0x14584c, 0x78e0b4, 0], jungle: [0x1c4c18, 0x6cb83c, 0] }, _tuftG = {}; let _tuftM = null;
+function tuftMat() { if (_tuftM) return _tuftM; const m = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide, vertexColors: true }); m.onBeforeCompile = (sh) => { sh.uniforms.uT = waterUniforms.uTime; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', '#include <begin_vertex>\n{ vec3 o = modelMatrix[3].xyz; float g = 0.5 + 0.5 * sin(uT * 0.45 + o.x * 0.35), k = position.y * position.y; transformed.x += (sin(uT * 1.7 + o.x * 1.3 + position.x * 3.0) * 0.16 + g * 0.22) * k; transformed.z += cos(uT * 1.3 + o.z + position.x * 5.0) * 0.08 * k; }'); sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); }; m.customProgramCacheKey = () => 'tuft'; return (_tuftM = m); }
+function tuftGeo(kind, seed) { // 葉を一枚ずつ立てた草むら（幅 約1.2、高さ 約0.5）
+  const key = kind + seed; if (_tuftG[key]) return _tuftG[key]; const [c0, c1, ear] = TUFT[kind], A = new THREE.Color(c0), B = new THREE.Color(c1), K = new THREE.Color(), r = mulberry32(seed * 17 + 3), P = [], N = [], C = [], I = [], n = kind === 'jungle' ? 40 : kind === 'snow' || kind === 'sand' || kind === 'ember' ? 46 : 74;
+  const put = (x, y, z, c, up) => { P.push(x, y, z); N.push(up[0], up[1], up[2]); C.push(c.r, c.g, c.b); };
+  for (let i = 0; i < n; i++) { const cl = i % 3, bx = (cl - 1) * 0.3 + (r() - 0.5) * 0.36, bz = (r() - 0.5) * 0.26, H = (0.2 + Math.pow(r(), 0.8) * 0.4) * (cl === 1 ? 1.12 : 0.9) * (kind === 'reed' ? 1.18 : 1), a = r() * 6.283, out = 0.08 + r() * 0.24 + Math.abs(bx) * 0.12, dx = Math.cos(a) * out + bx * 0.22, dz = Math.sin(a) * out * 0.7, w = (kind === 'jungle' ? 0.036 : 0.021) + r() * 0.015, fx = -dz, fz = dx, fl = Math.hypot(fx, fz) || 1, sx = 0.75 * 1 + 0.25 * fx / fl, sz = 0.45 * fz / fl, sh = 0.8 + r() * 0.4, o = P.length / 3, droop = 0.2 + r() * 0.5;
+    for (let k = 0; k <= 4; k++) { const t = k / 4, q = w * (1 - Math.pow(t, 1.8)) + 0.0015, x = bx + dx * t * t * 1.35, z = bz + dz * t * t * 1.35, y = H * (t - droop * 0.28 * t * t * t) - 0.02; K.copy(A).lerp(B, Math.pow(t, kind === 'snow' ? 2.2 : 1.15)).multiplyScalar(sh * (0.5 + 0.55 * t)); const up = [dx * 0.7, 0.92, 0.32 + dz * 0.5]; put(x - sx * q, y, z - sz * q, K, up); put(x + sx * q, y, z + sz * q, K, up); if (k < 4) { const e = o + k * 2; I.push(e, e + 1, e + 2, e + 1, e + 3, e + 2); } }
+    if (r() < ear * 0.2) { const x = bx + dx * 1.45, z = bz + dz * 1.45, y = H * 0.9; if (kind === 'green') { const pc = new THREE.Color([0xffffff, 0xffe070, 0xf4b8d0][(r() * 3) | 0]), o2 = P.length / 3; put(x, y + 0.012, z, new THREE.Color(0xf0b828), [0, 1, 0.3]); for (let k = 0; k < 10; k++) { const b = k / 10 * 6.283, R = k % 2 ? 0.02 : 0.045; put(x + Math.cos(b) * R, y + (k % 2 ? 0 : 0.012), z + Math.sin(b) * R, pc, [0, 1, 0.3]); I.push(o2, o2 + 1 + k, o2 + 1 + (k + 1) % 10); } } else { const o2 = P.length / 3, ec = new THREE.Color(c1).multiplyScalar(1.12); for (let k = 0; k <= 3; k++) { const t = k / 3, q = 0.021 * Math.sin(0.35 + t * 2.6), xx = x + dx * 0.35 * t, yy = y + 0.13 * t; put(xx - q, yy, z, ec, [0, 0.8, 0.6]); put(xx + q, yy, z, ec, [0, 0.8, 0.6]); if (k < 3) { const e = o2 + k * 2; I.push(e, e + 1, e + 2, e + 1, e + 3, e + 2); } } } } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); return (_tuftG[key] = g);
+}
+function farShore(w, h) { // 湖の対岸：もやに霞む三重の丘と木立。水ぎわは霧に溶ける
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), tN: { value: terrainNoiseTex() }, uT: waterUniforms.uTime, uW: waterUniforms.uWtr || { value: 1 }, uA: { value: w / h } }, vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform sampler2D tN; uniform float uT, uW, uA; uniform vec3 fogColor; varying vec2 vU; float n(float x, float s){ return texture2D(tN, vec2(x, s)).r; }
+    float tree(float x, float s){ float i = floor(x), f = fract(x) - 0.5, h = fract(sin(i * 12.9 + s) * 43758.5), k = 0.45 + 0.55 * h; f += (h - 0.5) * 0.3; float c = h > 0.55 ? max(0.0, 1.0 - abs(f) * 2.7) : sqrt(max(0.0, 1.0 - f * f * 7.0)) * 0.72; return c * k; }
+    void main(){ float x = vU.x * uA, y = vU.y; vec3 haze = mix(mix(vec3(0.050, 0.055, 0.12), vec3(0.52, 0.36, 0.42), uW), fogColor, 0.12), wt = mix(vec3(0.030, 0.050, 0.12), vec3(0.17, 0.20, 0.36), uW), dk = mix(vec3(0.008, 0.014, 0.035), vec3(0.045, 0.075, 0.13), uW); vec4 o = vec4(0.0); float e = 0.012;
+      float h1 = 0.42 + 0.95 * (n(x * 0.021, 0.13) - 0.42) + 0.10 * n(x * 0.13, 0.4); float a1 = smoothstep(e, -e, y - h1); o = mix(o, vec4(mix(haze, dk, 0.30), 1.0), a1);
+      float h2 = 0.28 + 0.62 * (n(x * 0.036, 0.57) - 0.42) + 0.035 * tree(x * 5.5, 3.0) + 0.03 * tree(x * 8.3 + 0.4, 9.0); float a2 = smoothstep(e, -e, y - h2); o = mix(o, vec4(mix(haze, dk, 0.55), 1.0), a2);
+      float h3 = 0.135 + 0.26 * (n(x * 0.055, 0.81) - 0.4) + 0.085 * tree(x * 3.1, 5.0) + 0.07 * tree(x * 4.7 + 0.3, 7.0); float a3 = smoothstep(e, -e, y - h3); o = mix(o, vec4(mix(haze, dk, 0.80) * (0.9 + 0.35 * y / 0.2), 1.0), a3);
+      float mi = smoothstep(0.24, 0.0, y + 0.05 * (n(x * 0.05 + uT * 0.004, 0.3) - 0.5)); o.rgb = mix(o.rgb, wt, mi * 0.85 * o.a); o.a *= smoothstep(0.0, 0.10, y) * smoothstep(0.0, 0.03, vU.x) * smoothstep(1.0, 0.97, vU.x); gl_FragColor = o;\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` });
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), m);
+}
+function driftGeo(seed) { // 風で寄った雪だまり
+  const k = 'd' + seed; if (_rockG[k]) return _rockG[k]; const a = seed * 2.1; return (_rockG[k] = tag(surfGeo(14, 40, (u, v) => { const q = v * 6.283185307, R = u * (1 + 0.14 * Math.sin(q * 2 + a) + 0.07 * Math.sin(q * 5 + a * 2)), h = Math.pow(Math.max(0, 1 - u * u), 1.25) * (1 + 0.28 * Math.cos(q - 0.6) * u) - 0.05 * u; return [Math.cos(q) * R, h, Math.sin(q) * R, 1]; })));
+}
+/*CRAFT-END*/ return { makeKingsGate, ruinHouse, ruinTower, greatBell, cityMat, xform, makeBrazier, basaltMat, hexColumn, basaltWall, lavaFall, makeMagmaGate, makeCoreGate, ruinColumn, fallenDrum, stoneBlock, ashlar, stoneMat, makeDragonBones, makeGolem, golemHand, golemForearm, fineGear, meshAngle, bearing, craftMat, place, join, GEAR_M, makeRyugu, glacierIce, iceCluster, frozenFall, serac, icicleRow, frozenLake, seeMat, labColumn, labWall, labBanner, labTorch, flameMat, tag, makeTorii, lampStone, makeYashiro, ysGroup, ysMat, makeJizo, makeWindmill, makePier, makeBoat, makeBarrel, makeStoneArch, makeMenhir, makeCoral, makeKelp, stGroup, stMat, pole, cap9, rockGeo, rockMat, tuftGeo, tuftMat, farShore, driftGeo };
 })();
 // ---------- 残りの地方の目玉 ----------
 const withColor = (g) => { if (!g.attributes.color) g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3)); return g; };
@@ -4324,7 +4345,7 @@ function buildRegion(id, def) {
     else if (p.t === 'tree') placeTree(group, colliders, p.x, p.z, p.s || 1, r, snowy, def.palm);
     else if (p.t === 'gtree') placeBigTree(group, colliders, p.x, p.z, 'tree_great.png', 644 / 592, 4.3, 1.0);
     else if (p.t === 'wtree') placeBigTree(group, colliders, p.x, p.z, 'tree_wide.png', 532 / 468, 3.1, 0.9);
-    else if (p.t === 'rock') placeRock(group, colliders, p.x, p.z, p.s || 1, r, snowy);
+    else if (p.t === 'rock') placeRock(group, colliders, p.x, p.z, p.s || 1, r, snowy, { shakusa: 'sand', kouren: 'lava', umisoko: 'sea' }[id]);
     else if (p.t === 'driftwood') placeDriftSprite(group, colliders, p.x, p.z, p.rot || 0);
     else if (p.t === 'stump') placeStumpSprite(group, colliders, p.x, p.z);
     else if (p.t === 'signpost') placeSignpost(group, colliders, p.x, p.z, p.rot || 0);
@@ -4332,7 +4353,7 @@ function buildRegion(id, def) {
     else if (p.t === 'shrine') placeShrine(group, colliders, p.x, p.z, p.s || 1, p.rot || 0, snowy);
     else if (p.t === 'house') placeHouse(group, colliders, p.x, p.z, p.s || 1, p.roof || (p.thatch ? 'kaya' : 'kawara'));
     else if (p.t === 'labgate') placeLabGate(group, colliders, p.x, p.z);
-    else if (p.t === 'tuft') placeTuft(group, p.x, p.z, r, p.s || 1, def.lush ? grassLushTex : grassTuftTex);
+    else if (p.t === 'tuft') placeTuft(group, p.x, p.z, r, p.s || 1, ({ hajimari: 'reed', gunjou: 'reed', hakurei: 'snow', hyouga: 'snow', shakusa: 'sand', kasumi: 'autumn', daishinrin: 'autumn', kouren: 'ember', tasogare: 'dusk', shumatsu: 'ash', umisoko: 'sea', jungle: 'jungle' })[id] || 'green');
     else if (p.t === 'drift') placeDrift(group, p.x, p.z, p.s || 1, def.snowDepth || 0);
     else if (p.t === 'flower') placeFlower(group, p.x, p.z, r, p.s || 1);
     else if (p.t === 'pillar') placePillar(group, colliders, p.x, p.z, p.s || 1);
