@@ -286,7 +286,7 @@
     <button id="startBtn" type="button">▶ はじめる</button>
     <button id="resumeBtn" type="button">▶ つづける</button>
   </div>
-  <div class="ver">HD-2D lite ver. A.112</div>
+  <div class="ver">HD-2D lite ver. A.113</div>
 </div>
 <div id="errbox" style="display:none; position:fixed; left:8px; right:8px; bottom:8px; z-index:20;
   color:#ffd7d7; background:rgba(80,10,10,.88); font:12px/1.5 monospace; padding:8px 10px;
@@ -546,6 +546,11 @@ function blobShadow(parent, w, x, z, opacity = 0.36) {
   parent.add(m);
   return m;
 }
+const CHAR_GAIN = 0.8; // 人物の明るさ
+function charLit(mat) { // 一枚絵の人物は、太陽が奥にあると逆光で沈む。地面と同じ上向きの面として光を受け、少し持ち上げる
+  mat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize((viewMatrix * vec4(0.0, 0.86, 0.5, 0.0)).xyz);').replace('#include <map_fragment>', `#include <map_fragment>\ndiffuseColor.rgb *= ${CHAR_GAIN.toFixed(2)};`); };
+  mat.customProgramCacheKey = () => 'charLit'; return mat;
+}
 function billboard(parent, tex, w, h, x, z, opts = {}) {
   const geo = new THREE.PlaneGeometry(w, h);
   geo.translate(0, h / 2, 0);
@@ -560,6 +565,7 @@ function billboard(parent, tex, w, h, x, z, opts = {}) {
       depthPacking: THREE.RGBADepthPacking, map: tex, alphaTest: 0.45,
     });
   }
+  if (!opts.fixed) charLit(mat);
   if (!opts.fixed) m.userData.billboard = true; // fixed: 木などは向きを固定し、カメラで回さない
   parent.add(m);
   return m;
@@ -1144,7 +1150,7 @@ function makeChar(path, h, rows = 3, parent = scene) {
   const mat = new THREE.MeshStandardMaterial({
     map: tex, transparent: true, alphaTest: 0.45, roughness: 1, side: THREE.DoubleSide,
   });
-  const m = new THREE.Mesh(geo, mat);
+  const m = new THREE.Mesh(geo, charLit(mat));
   m.castShadow = true;
   m.customDepthMaterial = new THREE.MeshDepthMaterial({
     depthPacking: THREE.RGBADepthPacking, map: tex, alphaTest: 0.45,
@@ -2562,8 +2568,8 @@ const WILD = {
     h: (x, z) => -0.1 - tStep(-4, -10, z) * 0.6,
     out(x, z, d, r, n1, n2) { const a = 0.3 + 0.7 * tStep(-6, -18, z); let h = tStep(0.05, 0.8, d) * (0.35 + n1 * 0.7) + tStep(1, 8, d) * r * r * 3.6 * a + (n2 - 0.5) * 0.35; const s = 0.5, k = Math.floor(h / s); return Math.max(-0.1, (k + tStep(0.4, 0.85, h / s - k)) * s) * tMix(1, 0.05, (1 - tStep(6, 9, Math.abs(x - 255))) * tStep(-15.5, -17.5, z) * (1 - tStep(-21.5, -24, z))); } },
   // 海の底：珊瑚の小道 → 竜宮の前庭 → 宮殿の扉
-  palace: { cx: 595, hw: 1.25, paths: [[[595, 0.4], [592.8, -4.6], [595, -8.6], [595, -20]]], clears: [{ x: 595, z: -12.0, rx: 8.2, rz: 3.6 }], gate: { x: 595, z: -18.6 },
-    h: (x, z) => -0.1 - tStep(-4, -9, z) * 0.35 + tStep(-14.6, -17.2, z) * 0.8,
+  palace: { cx: 595, hw: 1.25, paths: [[[595, 0.4], [592.8, -4.6], [595, -8.6], [595, -20]]], clears: [{ x: 595, z: -12.0, rx: 8.2, rz: 3.6 }], gate: { x: 595, z: -18.6 }, solids: () => [{ x: 591.5, z: -14.6, r: 0.75 }, { x: 598.5, z: -14.6, r: 0.75 }], // 真珠貝
+    h: (x, z) => -0.1 - tStep(-4, -9, z) * 0.35 + Math.min(1, Math.max(0, (-13.7 - z) / 2.5)) * 0.8 - (1 - tStep(2.2, 2.5, Math.abs(x - 595))) * tStep(-13.4, -13.9, z) * 0.16,
     out(x, z, d, r, n1, n2) { const a = 0.35 + 0.65 * tStep(-6, -18, z), f = 1 - tStep(7, 9.5, Math.abs(x - 595)) * 1; return (tStep(0, 1.4, d) * (0.2 + n1 * 0.7) + tStep(1, 8, d) * r * r * 3.4 * a + (n2 - 0.5) * 0.35) * tMix(1, 0.15, f * tStep(-15.5, -17, z)); } },
 };
 // 群青の海：桟橋 → 灯台の島 → 渡し舟の船着き場
@@ -2597,6 +2603,7 @@ const PATH_EXTRA = { // 小道を描く濃さ
 PATH_EXTRA.volcano = (x, z) => (z < -3.4 ? tStep(0.3, -0.4, magmaD(x, z)) : 0);
 const WALK_HEIGHT = { // 地面とは別の高さを歩く場所（橋の上など）。null = 地面のまま
   lakeside(x, z) { const P = LAKESIDE.pier; if (Math.abs(x - P.x) > 0.9 || z > P.z0 || z < P.z1) return null; return Math.max(0.2, terrainY('hajimari', x, z)); },
+  palace(x, z) { return Math.abs(x - 595) < 2.2 && z < -13.5 ? terrainY('umisoko', x, z) + 0.2 * tStep(-13.5, -13.9, z) : null; }, // 竜宮の石段
   ruins(x, z) { return Math.abs(x - 935) < 2.3 && z < -15.8 ? terrainY('kikai', x, z) + 0.24 * tStep(-15.8, -16.2, z) : null; }, // 門の石段
   cove(x, z) { const w = 0.72; if (onPlank(COVE.pier, x, z, w) || onPlank(COVE.dock, x, z, w)) { const g = terrainY('gunjou', x, z), P = onPlank(COVE.pier, x, z, w) ? COVE.pier : COVE.dock; return Math.max(g, tMix(g, 0.2, tStep(P.z0, P.z0 - 0.7, z))); } return null; },
   castle(x, z) { const C = CASTLE; return Math.abs(x - C.cx) < 0.95 && z < C.z0 && z > C.z1 ? castleBridgeY(z) : null; },
@@ -3387,19 +3394,24 @@ function craftEnv() { // 金属に映りこむ、ごく簡単な空と地面
 }
 function craftMat(tex, o) {
   const t = loadTex('assets/' + tex); t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  const m = new THREE.MeshStandardMaterial({ color: o.color || 0xffffff, roughness: o.rough, metalness: o.metal || 0, vertexColors: true, side: o.side || THREE.FrontSide }); if (o.metal) { m.envMap = craftEnv(); m.envMapIntensity = o.env || 0.7; }
+  const m = new THREE.MeshStandardMaterial({ color: o.color || 0xffffff, roughness: o.rough, metalness: o.metal || 0, vertexColors: true, side: o.side || THREE.FrontSide }); if (o.metal || o.env) { m.envMap = craftEnv(); m.envMapIntensity = o.env || 0.7; }
   const U = { tCr: { value: t }, uCr: { value: new THREE.Vector4(o.scale || 0.5, o.bump || 0.02, o.moss || 0, o.gain || 1) }, uMo: { value: new THREE.Color(o.mossColor || 0x5a7a34) }, uPat: { value: o.pat || 0 } }, RL = o.relief; // relief = 鎧に刻む雷文の帯と継ぎ目 { e, n, y0, y1, g: [継ぎ目の高さ] }
   if (o.magma) U.tMg = { value: terrainNoiseTex() }, U.uTm = waterUniforms.uTime; // 割れ目から熱がもれる
-  if (RL) m.defines = { ...m.defines, USE_UV: '' };
+  if (RL || o.tile) m.defines = { ...m.defines, USE_UV: '' };
+  const TILE = { roof: 'float q = abs(fract(vUv.x) - 0.5) * 2.0; cT0 = sqrt(max(0.0, 1.0 - q * q * 1.25)); float f = fract(vUv.y); cT0 = cT0 * 0.8 + f * 0.2; cS = mix(0.30, 1.0, smoothstep(0.0, 0.55, cT0)) * mix(0.55, 1.0, smoothstep(0.0, 0.10, f));', // 丸瓦
+    scale: 'vec2 g = vUv; float rw = floor(g.y); g.x += 0.5 * mod(rw, 2.0); vec2 f = fract(g) - vec2(0.5, 0.0); float d = length(vec2(f.x * 1.5, f.y - 0.1)); cT0 = smoothstep(1.0, 0.2, d) * (1.0 - f.y * 0.5); cS = mix(0.42, 1.08, smoothstep(0.95, 0.55, d)) * mix(1.0, 0.7, f.y);', // 鱗
+    flute: 'float q = abs(fract(vUv.x) - 0.5) * 2.0; cT0 = smoothstep(0.0, 1.0, q) * vUv.y; cS = mix(1.0, mix(0.62, 1.1, q), vUv.y);' }; // 柱の溝（y = 効かせる量）
   m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, U);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOp, vOn, vWn2;' + (o.magma ? '\nvarying vec3 vWm;' : '')).replace('#include <project_vertex>', '#include <project_vertex>' + (o.magma ? '\n{ vec4 wq = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nwq = instanceMatrix * wq;\n#endif\nvWm = (modelMatrix * wq).xyz; }' : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\nvOp = position; vOn = normal;\n#ifdef USE_INSTANCING\n' + (o.iscale ? 'vOp *= vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));\n' : '') + 'vOp += vec3(instanceMatrix[3].x * 1.7, 0.0, instanceMatrix[3].z);\nvWn2 = mat3(modelMatrix) * mat3(instanceMatrix) * normal;\n#else\nvWn2 = mat3(modelMatrix) * normal;\n#endif');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOp, vOn, vWn2;' + (o.blocks ? '\nvarying vec3 vBk;' : '') + (o.magma ? '\nvarying vec3 vWm;' : '')).replace('#include <project_vertex>', '#include <project_vertex>' + (o.blocks ? '\n{ vec4 bq = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nbq = instanceMatrix * bq;\n#endif\nvBk = (modelMatrix * bq).xyz; }' : '') + (o.magma ? '\n{ vec4 wq = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nwq = instanceMatrix * wq;\n#endif\nvWm = (modelMatrix * wq).xyz; }' : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\nvOp = position; vOn = normal;\n#ifdef USE_INSTANCING\n' + (o.iscale ? 'vOp *= vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));\n' : '') + 'vOp += vec3(instanceMatrix[3].x * 1.7, 0.0, instanceMatrix[3].z);\nvWn2 = mat3(modelMatrix) * mat3(instanceMatrix) * normal;\n#else\nvWn2 = mat3(modelMatrix) * normal;\n#endif');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vOp, vOn, vWn2; uniform sampler2D tCr; uniform vec4 uCr; uniform vec3 uMo; uniform float uPat; float cH; float cMo; float cR = 0.0; ${o.magma ? 'uniform sampler2D tMg; uniform float uTm; varying vec3 vWm;' : ''}
+      varying vec3 vOp, vOn, vWn2; uniform sampler2D tCr; uniform vec4 uCr; uniform vec3 uMo; uniform float uPat; float cH; float cMo; float cR = 0.0; float cT0 = 0.0, cS = 1.0; ${o.blocks ? 'varying vec3 vBk;' : ''} ${o.magma ? 'uniform sampler2D tMg; uniform float uTm; varying vec3 vWm;' : ''}
       ${RL ? `float ln(float a, float w){ return smoothstep(w, w * 0.5, abs(a)); } float bx(float a, float b, float c){ return step(a, c) * step(c, b); }
       float meander(float x, float q){ x = fract(x); float k = max(ln(q - 0.05, 0.05), ln(q - 0.95, 0.05)); k = max(k, ln(x - 0.12, 0.05) * bx(0.22, 0.8, q)); k = max(k, ln(q - 0.78, 0.06) * bx(0.1, 0.88, x)); k = max(k, ln(x - 0.86, 0.05) * bx(0.22, 0.8, q)); k = max(k, ln(q - 0.24, 0.06) * bx(0.34, 0.88, x)); k = max(k, ln(x - 0.36, 0.05) * bx(0.22, 0.56, q)); return max(k, ln(q - 0.52, 0.06) * bx(0.34, 0.64, x)); }` : ''}
       vec3 tri(vec3 p, vec3 n){ vec3 w = pow(abs(n), vec3(4.0)); w /= (w.x + w.y + w.z + 1e-5); return texture2D(tCr, p.zy).rgb * w.x + texture2D(tCr, p.xz).rgb * w.y + texture2D(tCr, p.xy).rgb * w.z; }`)
       .replace('#include <map_fragment>', `vec3 cT = tri(vOp * uCr.x, vOn), cB = texture2D(tCr, (vOp.xz + vOp.yx * vec2(0.6, 0.35)) * uCr.x * 0.23 + 0.31).rgb; cH = dot(cT, vec3(0.33)); float cL = dot(cB, vec3(0.33));
       diffuseColor.rgb *= cT * uCr.w * (0.72 + 0.5 * cL);
+      ${o.tile ? `{ ${TILE[o.tile]} diffuseColor.rgb *= cS; }` : ''}
+      ${o.blocks ? `{ vec3 an = abs(normalize(vWn2)); vec2 g = an.y > 0.6 ? vBk.xz : an.x > an.z ? vBk.zy : vBk.xy; float bw = ${o.blocks.w.toFixed(3)}, bh = ${o.blocks.h.toFixed(3)}; float rw = floor(g.y / bh); float hs = fract(sin(rw * 91.7 + 3.1) * 4375.85); g.x += bw * (0.5 * mod(rw, 2.0) + hs * 0.3); vec2 id = vec2(floor(g.x / bw), rw), f = vec2(fract(g.x / bw) * bw, fract(g.y / bh) * bh); float h1 = fract(sin(dot(id, vec2(127.1, 311.7))) * 43758.5453), h3 = fract(h1 * 57.31); vec2 e2 = min(f, vec2(bw, bh) - f) + (cL - 0.5) * 0.03; float e = min(e2.x, e2.y); cT0 = smoothstep(0.0, ${(o.blocks.r || 0.05).toFixed(3)}, e) * (0.8 + h3 * 0.35) + (f.x / bw - 0.5) * (h1 - 0.5) * 0.35; cS = mix(0.26, 1.0, smoothstep(0.0, 0.028, e)) * (0.74 + h1 * 0.46); diffuseColor.rgb *= cS; }` : ''}
       ${RL ? `{ float cy = vUv.x * 2.0 - 1.0; if (cy > ${RL.y0.toFixed(2)} && cy < ${RL.y1.toFixed(2)}) cR = meander(vUv.y * ${RL.n.toFixed(1)}, (cy - ${RL.y0.toFixed(2)}) / ${(RL.y1 - RL.y0).toFixed(3)}); ${RL.g.map((v) => `cR = max(cR, ln(cy - ${v.toFixed(2)}, 0.022));`).join(' ')} diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.30, 0.40, 0.36), cR * 0.9); }` : ''}
       float worn = smoothstep(1.02, 1.12, vColor.r) * smoothstep(0.2, 0.5, cL) * uPat; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.62, 0.34) * (0.6 + cH * 0.8), worn * 0.7);
       float cav = 1.0 - smoothstep(0.45, 0.92, vColor.r); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.20, 0.36, 0.30) * (0.5 + cH), cav * uPat * smoothstep(0.3, 0.6, cL));
@@ -3407,9 +3419,9 @@ function craftMat(tex, o) {
       .replace('#include <emissivemap_fragment>', o.magma ? `{ vec3 w = pow(abs(normalize(vWn2)), vec3(3.0)); w /= w.x + w.y + w.z; vec3 q = vWm * 0.05; float a = texture2D(tMg, q.zy).b * w.x + texture2D(tMg, q.xz).b * w.y + texture2D(tMg, q.xy).b * w.z, b = texture2D(tMg, q.zy * 2.3 + 0.4).r * w.x + texture2D(tMg, q.xz * 2.3 + 0.4).r * w.y + texture2D(tMg, q.xy * 2.3 + 0.4).r * w.z; float f0 = a - 0.5 + (b - 0.5) * 0.16, ds = abs(f0) * length(fwidth(vWm)) / max(length(vec2(dFdx(f0), dFdy(f0))) * 1.4, 1e-6), l = 1.0 - smoothstep(0.008, 0.04, ds), g = 1.0 - smoothstep(0.0, 0.34, ds); float k = smoothstep(0.50, 0.68, b) * (0.72 + 0.28 * sin(uTm * 1.1 + a * 30.0)) * ${o.magma.toFixed(2)}; totalEmissiveRadiance += vec3(1.0, 0.30, 0.04) * l * k + vec3(0.5, 0.07, 0.01) * g * g * k * 0.5; }` : '#include <emissivemap_fragment>')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(roughness + (0.5 - cH) * 0.35 + cMo * 0.5 - worn * 0.2 + cav * uPat * 0.3, 0.12, 1.0);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness * (1.0 - cMo);')
-      .replace('#include <normal_fragment_maps>', `{ vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float d = dot(sx, r1); float cW = cH * uCr.y - cR * 0.02; vec2 dh = vec2(dFdx(cW), dFdy(cW)); vec3 g = sign(d) * (dh.x * r1 + dh.y * r2); vec3 q = abs(d) * normal - g; if (dot(q, q) > 1e-12) normal = normalize(q); }`);
+      .replace('#include <normal_fragment_maps>', `{ vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float d = dot(sx, r1); float cW = cH * uCr.y - cR * 0.02 + cT0 * ${(o.relief2 || (o.blocks ? 0.05 : 0.045)).toFixed(3)}; vec2 dh = vec2(dFdx(cW), dFdy(cW)); vec3 g = sign(d) * (dh.x * r1 + dh.y * r2); vec3 q = abs(d) * normal - g; if (dot(q, q) > 1e-12) normal = normalize(q); }`);
   };
-  m.customProgramCacheKey = () => 'craft' + (o.magma || 0) + (o.iscale || 0) + JSON.stringify(RL || 0);
+  m.customProgramCacheKey = () => 'craft' + (o.magma || 0) + (o.iscale || 0) + (o.tile || '') + JSON.stringify(o.blocks || 0) + (o.relief2 || 0) + JSON.stringify(RL || 0);
   return m;
 }
 // ===== 竜の骨 =====
@@ -3708,7 +3720,150 @@ function makeKingsGate() { // 砕けた瞬間のまま、時の止まった王�
       float ins = smoothstep(0.02, -0.04, d), edge = smoothstep(0.11, 0.0, abs(d)), gl = exp(-max(d, 0.0) * 2.6) * step(0.0, d) * (1.0 - y * y); vec3 col = sky * ins + vec3(0.95, 0.72, 1.0) * edge * (0.75 + 0.25 * sin(uT * 2.0 + p.y * 3.0)) + vec3(0.42, 0.10, 0.66) * gl * 0.8; float al = max(ins, max(edge * smoothstep(1.0, 0.9, abs(y)), gl * 0.75)); gl_FragColor = vec4(col / max(al, 0.001) * min(al, 1.0), clamp(al, 0.0, 1.0));\n#include <colorspace_fragment>\n}` })); m.position.set(0, 3.05, -0.1); m.renderOrder = 4; g.add(m);
   return g;
 }
-return { makeKingsGate, ruinHouse, ruinTower, greatBell, cityMat, xform, makeBrazier, basaltMat, hexColumn, basaltWall, lavaFall, makeMagmaGate, makeCoreGate, ruinColumn, fallenDrum, stoneBlock, ashlar, stoneMat, makeDragonBones, makeGolem, golemHand, golemForearm, fineGear, meshAngle, bearing, craftMat, place, join, GEAR_M };
+// ===== 竜宮 =====
+const RG = {}; // 材質（はじめて使うときに作る）
+const rgMat = (k) => RG[k] || (RG[k] = { roof: () => craftMat('surf_stone.png', { tile: 'roof', color: 0x2fc0b4, rough: 0.34, env: 0.55, scale: 0.5, bump: 0.006, gain: 1.5 }), red: () => craftMat('surf_stone.png', { color: 0xd8341f, rough: 0.36, env: 0.35, scale: 0.6, bump: 0.004, gain: 1.45 }), gold: () => craftMat('surf_stone.png', { color: 0xffb52e, rough: 0.3, metal: 0.55, env: 1.2, scale: 0.8, bump: 0.004, gain: 1.75 }), wall: () => craftMat('surf_plaster.png', { color: 0xf4fbff, rough: 0.85, scale: 0.3, bump: 0.006, gain: 1.35 }), stone: () => craftMat('surf_stone.png', { color: 0xb8e0e8, rough: 0.8, scale: 0.42, bump: 0.02, moss: 0.35, mossColor: 0x3a8a7a, gain: 1.45 }), dragon: () => craftMat('surf_stone.png', { tile: 'scale', color: 0xffb93a, rough: 0.26, metal: 0.5, env: 1.2, scale: 0.8, bump: 0.003, gain: 1.8, relief2: 0.03 }) }[k]());
+function hipRoof(w, d, h, over, lift, T = 0.17) { // 反りのある寄棟。{ tiles, ridge, eave }
+  const W = w / 2 + over, D = d / 2 + over, rid = Math.max(0.15, W - D * 0.82), tiles = [], gold = [], P = (side, s, t) => { // side 0=前 1=後 2=右 3=左、s=-1..1、t=0軒→1棟
+    const lx = side < 2 ? cMix(W, rid, t) : cMix(D, 0, t), out = side < 2 ? cMix(D, 0, t) : cMix(W, rid, t), y = h * Math.pow(t, 1.55) * 0.82 + h * 0.18 * t + lift * Math.pow(Math.abs(s), 5) * Math.pow(1 - t, 2.2); const q = [s * lx, y, out]; return side === 0 ? q : side === 1 ? [-q[0], y, -q[2]] : side === 2 ? [q[2], y, -q[0]] : [-q[2], y, q[0]]; };
+  for (const side of [0, 1, 2, 3]) { const L = side < 2 ? W : D, n = side < 2 ? 40 : 24, slope = Math.hypot(side < 2 ? D : W - rid, h), g = surfGeo(12, n, (u, v) => { const q = P(side, v * 2 - 1, u); return [q[0], q[1], q[2], 1]; }, false), uv = g.attributes.uv; for (let i = 0; i <= 12; i++) for (let j = 0; j <= n; j++) { const s = j / n * 2 - 1, t = i / 12, lx = side < 2 ? cMix(W, rid, t) : cMix(D, 0, t); uv.setXY(i * (n + 1) + j, s * lx / T + 0.5, t * slope / 0.34); }
+    const nn = g.attributes.normal; if (nn.getY(5 * (n + 1) + (n >> 1)) < 0) { const I = g.index; for (let i = 0; i < I.count; i += 3) { const q = I.getX(i + 1); I.setX(i + 1, I.getX(i + 2)); I.setX(i + 2, q); } for (let i = 0; i < nn.count; i++) nn.setXYZ(i, -nn.getX(i), -nn.getY(i), -nn.getZ(i)); } tiles.push(g);
+    // 軒先の丸瓦と、軒の厚み
+    const m = Math.floor(L * 2 / T); if (side !== 1) for (let i = 0; i <= m; i++) { const s = (i / m) * 2 - 1, q = P(side, s, 0), c = new THREE.CylinderGeometry(T * 0.4, T * 0.4, 0.05, 7); c.rotateX(Math.PI / 2); if (side > 1) c.rotateY(Math.PI / 2); c.translate(q[0], q[1] - 0.01, q[2]); gold.push(tag(c, 1.05)); }
+    if (side !== 1) gold.push(along(Array.from({ length: 15 }, (_, i) => { const q = P(side, i / 7 - 1, 0); return [q[0], q[1] - 0.1, q[2] - (side ? 0 : 0.04)]; }), 28, 6, () => [0.055, 0.9])); }
+  // 隅棟と大棟
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const pts = Array.from({ length: 9 }, (_, i) => { const t = i / 8, q = P(sz > 0 ? 0 : 1, sz > 0 ? sx : -sx, t); return [q[0], q[1] + 0.05, q[2]]; }); pts.unshift([pts[0][0] + sx * 0.2, pts[0][1] + 0.2, pts[0][2] + sz * 0.2]); gold.push(along(pts, 26, 7, (t) => [0.065 * (t < 0.001 ? 0.2 : 1) * (0.7 + 0.3 * cStep(0, 0.15, t)), 1.08])); }
+  gold.push(place(hull(rid + 0.12, 0.13, 0.1, 0.3, { nu: 8, nv: 24 }), 0, h + 0.09, 0), place(hull(rid + 0.2, 0.05, 0.14, 0.3, { nu: 6, nv: 24 }), 0, h + 0.24, 0));
+  for (const s of [-1, 1]) { const x = s * (rid + 0.02); gold.push(along([[x, h + 0.2, 0], [x + s * 0.12, h + 0.42, 0], [x + s * 0.02, h + 0.68, 0], [x - s * 0.16, h + 0.86, 0]], 16, 10, (t, a) => [(0.13 * (1 - t * 0.55)) * (t < 0.001 || t > 0.999 ? 0.1 : 1), 1.1, 0.62])); for (const k of [-1, 0, 1]) gold.push(along([[x - s * 0.14, h + 0.82, 0], [x - s * (0.2 - k * 0.1), h + 1.0, 0], [x - s * (0.26 - k * 0.22), h + 1.16 - Math.abs(k) * 0.05, 0]], 8, 6, (t) => [0.05 * Math.sin(Math.min(1, t * 1.1 + 0.25) * 2.9) + 0.004, 1.12, 0.35])); } // 棟の両端の飾り魚
+  return { tiles, gold, eaveY: 0 };
+}
+const latticeMat = (nx, ny) => new THREE.ShaderMaterial({ uniforms: { uT: waterUniforms.uTime, uN: { value: new THREE.Vector2(nx, ny) } }, vertexShader: 'attribute vec3 color; varying vec2 vU; varying float vK; void main(){ vU = uv; vK = color.r; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'uniform float uT; uniform vec2 uN; varying vec2 vU; varying float vK; void main(){ vec2 g = fract(vU * uN) - 0.5, e = abs(vU - 0.5) * 2.0; float a = min(abs(g.x + g.y), abs(g.x - g.y)), b = min(abs(g.x), abs(g.y)); float bar = max(smoothstep(0.09, 0.05, a), smoothstep(0.055, 0.03, b)); bar = max(bar, step(0.93, max(e.x, e.y))); float gl = 0.72 + 0.28 * (1.0 - length(vU - vec2(0.5, 0.35)) * 1.1); vec3 c = mix(vec3(1.0, 0.78, 0.42), vec3(1.0, 0.92, 0.70), gl) * gl * (0.93 + 0.07 * sin(uT * 0.8 + vK * 40.0)); gl_FragColor = vec4(mix(c, vec3(0.26, 0.03, 0.02), bar), 1.0);\n#include <colorspace_fragment>\n}' });
+function scallop(s, f = 1) { // 帆立貝の殻。蝶番が原点、上へ開く
+  const g = [surfGeo(20, 90, (u, v) => { const a = (v - 0.5) * 2.5, r = Math.pow(u, 0.8), rib = Math.abs(Math.cos(a * 11)), R = r * (1 + 0.05 * rib * u) * (1 - 0.1 * Math.abs(a / 1.25) * u), bow = 0.42 * Math.sin(u * 2.1) ; return [Math.sin(a) * R, Math.cos(a) * R, (-bow + rib * 0.055 * u) * f, 0.72 + 0.34 * rib]; }, false)]; for (const k of [-1, 1]) g.push(place(hull(0.24, 0.09, 0.05, 0.4, { nu: 8, nv: 14 }), k * 0.2, 0.05, -0.05)); return place(join(g), 0, 0, 0, 0, 0, 0, s);
+}
+function coilDragon(R, H, seed) { // 柱に巻きつく龍。{ body, gold }
+  const pts = [], N = 30, turns = 2.35, dir = seed % 2 ? 1 : -1; for (let i = 0; i <= N; i++) { const t = i / N, a = dir * (t * turns * 6.283) + 1.2, q = R + 0.09 + 0.05 * Math.sin(t * 13); pts.push([Math.cos(a) * q, 0.12 + t * H, Math.sin(a) * q]); } const e = pts[N], a = Math.atan2(e[2], e[0]); pts.push([Math.cos(a) * (R + 0.22) + 0.02, e[1] + 0.1, Math.sin(a) * (R + 0.22) + 0.12], [Math.cos(a) * R * 0.7, e[1] + 0.12, R + 0.52]);
+  const b = along(pts, 170, 12, (t) => [0.125 * Math.pow(Math.sin(Math.min(1, t * 1.25 + 0.03) * 1.571), 0.8) * (t > 0.9 ? 1 - (t - 0.9) * 2 : 1), 1]), uv = b.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i) * 7, uv.getX(i) * 88); const G = [], c = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), false, 'centripetal');
+  for (let i = 4; i < 62; i++) { const t = i / 66, p = c.getPointAt(t), o = new THREE.Vector3(p.x, 0, p.z).normalize(), tn = c.getTangentAt(t), k = 0.09 * Math.sin(t * 3); const f = new THREE.ConeGeometry(0.035, 0.12 + k, 4); f.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), o.clone().addScaledVector(tn, -0.9).normalize())); f.translate(p.x + o.x * 0.12, p.y + 0.02, p.z + o.z * 0.12); G.push(tag(f, 1.12)); }
+  // 頭：正面（+z）を向く
+  const h = [], hp = pts[pts.length - 1]; h.push(surfGeo(26, 22, (u, v) => { const an = v * 6.28318, ca = Math.cos(an), sa = Math.sin(an), W = cMix(0.17, 0.1, cStep(0.35, 0.8, u)) + bump1(u, 0.94, 0.06) * 0.03, Hh = cMix(0.15, 0.075, cStep(0.4, 0.75, u)) + bump1(u, 0.92, 0.06) * 0.03, en = Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, (u - 0.88) / 0.12), 2))) * Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, (0.12 - u) / 0.12), 2))), ey = Math.exp(-Math.pow((u - 0.46) / 0.06, 2) - Math.pow((ca - 0.5) / 0.25, 2)); return [sa * W * en * (1 + ey * 0.25), ca * Hh * en + ey * 0.03, u * 0.56 - 0.1, 1 - 0.5 * ey]; })); h.push(place(surfGeo(14, 12, (u, v) => { const an = v * 6.28318, e = Math.sin(Math.min(1, u * 1.05 + 0.05) * 3.0); return [Math.sin(an) * 0.085 * e, Math.cos(an) * 0.035 * e, u * 0.42]; }), 0, -0.1, 0, 0.3)); for (const s of [-1, 1]) { h.push(along([[s * 0.08, 0.1, 0.05], [s * 0.15, 0.24, -0.08], [s * 0.13, 0.38, -0.24], [s * 0.22, 0.46, -0.32]], 14, 7, (t) => [0.028 * (1 - t * 0.8), 1.1])); h.push(along([[s * 0.1, -0.01, 0.42], [s * 0.3, 0.04, 0.5], [s * 0.42, -0.1, 0.4], [s * 0.52, -0.04, 0.24]], 16, 5, (t) => [0.013 * (1 - t * 0.7), 1.12])); for (let i = 0; i < 5; i++) { const q = i * 0.5 - 0.5; h.push(along([[s * 0.12, 0.02 - i * 0.02, 0.0], [s * (0.26 + 0.03 * i), 0.1 - i * 0.07, -0.12], [s * (0.34 + 0.03 * i), 0.14 - i * 0.12, -0.3]], 8, 6, (t) => [0.035 * (1 - t) + 0.002, 1.08, 0.5])); } const o = new THREE.SphereGeometry(0.024, 10, 8); o.translate(s * 0.115, 0.095, 0.17); h.push(tag(o, 0.3)); } G.push(...h.map((g) => place(g, hp[0], hp[1] + 0.02, hp[2], 0.15, 0, 0, 1.05))); return { body: b, gold: G };
+}
+function makeRyugu() { // 原点 = 門の床の中央、手前 = +z
+  const g = new THREE.Group(), r = mulberry32(5), L = { roof: [], red: [], gold: [], wall: [], stone: [], dragon: [] }, WIN = [], FY = 0.0;
+  // 基壇・石段・欄干
+  for (let k = 0; k < 2; k++) for (let i = 0; i < 16; i++) L.stone.push(place(stoneBlock(1.23, 0.42, 0.7, r, { c: 0.1 }), -9.3 + i * 1.24, -0.2 - k * 0.42, 2.35)); for (let i = 0; i < 15; i++) for (let k = 0; k < 3; k++) if (k === 2 || Math.abs(-8.7 + i * 1.24) < 2.6 || k > 0) L.stone.push(place(stoneBlock(1.23, 0.2, 1.22, r, { c: 0.08 }), -8.7 + i * 1.24, -0.1, 0.05 + k * 0.92 - 0.3));
+  for (let i = 0; i < 6; i++) for (const s of [-1, 0, 1]) L.stone.push(place(stoneBlock(1.36, 0.3, 0.56, r, { c: 0.12, warp: (x, y, z) => [x, y - (y > 0 && !s ? 0.02 * Math.cos(x * 2) : 0), z] }), s * 1.37, -0.17 - i * 0.145, 2.92 + i * 0.44)); for (const s of [-1, 1]) L.stone.push(place(stoneBlock(0.42, 0.42, 3.0, r, { c: 0.2 }), s * 2.3, -0.32, 3.95, 0.3));
+  for (let x = -9.2; x <= 9.3; x += 1.15) { if (Math.abs(x) < 2.2) continue; const post = latheY([[0.001, 0], [0.13, 0], [0.13, 0.08], [0.085, 0.12], [0.085, 0.52], [0.12, 0.56], [0.12, 0.62], [0.05, 0.66], [0.001, 0.66]], 14); L.stone.push(place(post, x, FY, 2.45)); const o = new THREE.SphereGeometry(0.1, 14, 10); o.translate(x, FY + 0.75, 2.45); L.gold.push(tag(o, 1.1)); if (Math.abs(x + 1.15) > 2.2 && x + 1.15 < 9.3) { L.stone.push(place(hull(0.56, 0.045, 0.05, 0.3, { nu: 6, nv: 12 }), x + 0.575, FY + 0.5, 2.45), place(hull(0.56, 0.035, 0.04, 0.3, { nu: 6, nv: 12 }), x + 0.575, FY + 0.16, 2.45)); for (const k of [0.3, 0.575, 0.85]) L.stone.push(place(latheY([[0.001, 0], [0.03, 0], [0.055, 0.12], [0.03, 0.26], [0.001, 0.26]], 8), x + k, FY + 0.19, 2.45)); } }
+  // 楼閣。柱・長押・組み物・格子窓・屋根
+  const hall = (cx, cz, y, w, d, h, n, over, rh, lift, o = {}) => { L.wall.push(place(hull(w * 0.47, h / 2, d * 0.4, 0.06, { nu: 6, nv: 20 }), cx, y + h / 2, cz)); const xs = Array.from({ length: n }, (_, i) => cx - w / 2 + w * i / (n - 1)); for (const x of xs) { if (!(o.skip && Math.abs(x - cx) < o.skip)) { L.red.push(place(latheY([[0.001, 0], [0.135, 0], [0.15, h * 0.3], [0.135, h - 0.1], [0.001, h - 0.1]], 18), x, y, cz + d / 2)); L.stone.push(place(latheY([[0.001, 0], [0.24, 0], [0.24, 0.05], [0.18, 0.13], [0.001, 0.13]], 18), x, y, cz + d / 2)); for (const q of [0.2, h * 0.84]) L.gold.push(place(latheY([[0.148, 0], [0.165, 0.02], [0.165, 0.09], [0.148, 0.11]], 18), x, y + q, cz + d / 2)); }
+      for (const [k, ww, zz] of [[0, 0.3, 0.12], [1, 0.52, 0.22], [2, 0.76, 0.32]]) { L.red.push(place(hull(ww / 2, 0.045, 0.06, 0.25, { nu: 6, nv: 10 }), x, y + h + 0.0 + k * 0.105, cz + d / 2 + zz * 0.4)); L.gold.push(place(hull(0.06, 0.04, zz / 2 + 0.06, 0.25, { nu: 6, nv: 10 }), x, y + h + 0.045 + k * 0.105, cz + d / 2 + zz * 0.6)); } }
+    for (const [yy, hh, zz] of [[h * 0.92, 0.09, 0.09], [0.05, 0.05, 0.12]]) L.red.push(place(hull(w / 2 + 0.2, hh, zz, 0.2, { nu: 6, nv: 20 }), cx, y + yy, cz + d / 2)); L.gold.push(place(hull(w / 2 + 0.24, 0.025, 0.11, 0.2, { nu: 6, nv: 20 }), cx, y + h * 0.92 - 0.11, cz + d / 2 + 0.01));
+    for (let i = 0; i < n - 1; i++) { const x = (xs[i] + xs[i + 1]) / 2, ww = w / (n - 1) - 0.42; if (o.skip && Math.abs(x - cx) < o.skip) continue; const p = new THREE.PlaneGeometry(ww, h * 0.6); p.translate(x, y + h * 0.5, cz + d * 0.4 + 0.02); WIN.push(tag(p, r())); L.red.push(place(hull(ww / 2 + 0.06, 0.04, 0.05, 0.2, { nu: 4, nv: 10 }), x, y + h * 0.18, cz + d * 0.4 + 0.03)); }
+    const R = hipRoof(w, d, rh, over, lift); for (const q of R.tiles) L.roof.push(place(q, cx, y + h + 0.36, cz)); for (const q of R.gold) L.gold.push(place(q, cx, y + h + 0.36, cz)); const sof = new THREE.BoxGeometry(w + over * 1.7, 0.05, d + over * 1.7); sof.translate(cx, y + h + 0.33, cz); L.red.push(tag(sof, 0.55)); return { xs, y: y + h, z: cz + d / 2 + over }; };
+  const a = hall(0, -1.1, FY, 9.6, 3.0, 2.55, 7, 1.0, 1.35, 0.5, { skip: 1.65 }); hall(0, -1.5, FY + 3.9, 6.2, 2.2, 1.35, 6, 0.85, 1.05, 0.42); hall(0, -1.7, FY + 6.35, 3.3, 1.6, 1.1, 4, 0.75, 1.15, 0.42);
+  for (const s of [-1, 1]) { hall(s * 7.7, -0.9, FY, 2.7, 2.2, 1.9, 4, 0.7, 0.95, 0.4); hall(s * 7.7, -1.1, FY + 2.9, 1.7, 1.4, 1.0, 3, 0.6, 0.95, 0.36); }
+  // 龍の柱（正面の二本）
+  for (const s of [-1, 1]) { const x = s * 1.62, z = 0.62; L.red.push(place(latheY([[0.001, 0], [0.24, 0], [0.26, 0.9], [0.24, 2.6], [0.001, 2.6]], 24), x, FY, z)); L.stone.push(place(latheY([[0.001, 0], [0.42, 0], [0.44, 0.07], [0.32, 0.2], [0.001, 0.2]], 24), x, FY, z)); L.gold.push(place(latheY([[0.26, 0], [0.34, 0.05], [0.4, 0.2], [0.4, 0.27], [0.001, 0.27]], 24), x, FY + 2.42, z)); const D = coilDragon(0.25, 1.75, s > 0 ? 1 : 2); L.dragon.push(place(D.body, x, FY + 0.12, z)); for (const q of D.gold) L.gold.push(place(q, x, FY + 0.12, z)); }
+  // 円い水の門：波の飾りのある金の輪
+  const CY = 1.2; L.gold.push(place(latheZ([[1.04, 0.04], [1.08, 0.14], [1.2, 0.18], [1.26, 0.12], [1.32, 0.14], [1.36, 0.06], [1.36, -0.2], [1.04, -0.2]], 72), 0, CY, 0.27)); for (let i = 0; i < 26; i++) { const q = i / 26 * 6.2832, w = along([[0, 0, 0], [0.09, 0.03, 0], [0.15, 0.12, 0], [0.1, 0.18, 0], [0.05, 0.14, 0]], 12, 6, (t) => [0.028 * (1 - t * 0.6), 1.12]); L.gold.push(place(w, Math.cos(q) * 1.37, CY + Math.sin(q) * 1.37, 0.31, 0, 0, q - Math.PI / 2)); }
+  { const f = new THREE.Shape(); f.moveTo(-1.45, 0); f.lineTo(1.45, 0); f.lineTo(1.45, 2.6); f.lineTo(-1.45, 2.6); f.closePath(); const q = new THREE.Path(); q.absarc(0, CY, 1.1, 0, Math.PI * 2, true); f.holes.push(q); const e = new THREE.ExtrudeGeometry(f, { depth: 0.16, bevelEnabled: false, curveSegments: 48 }); e.translate(0, 0, 0.1); L.red.push(tag(e)); }
+  // 扁額：波と真珠
+  { const Q = [place(hull(0.6, 0.2, 0.05, 0.2, { nu: 10, nv: 24 }), 0, 0, 0)], o = new THREE.SphereGeometry(0.085, 16, 12); o.translate(0, 0, 0.1); Q.push(tag(o, 1.15)); for (const s of [-1, 1]) for (let i = 0; i < 2; i++) Q.push(place(along([[0, 0, 0], [0.1, 0.07, 0], [0.2, 0.0, 0], [0.16, -0.07, 0], [0.11, -0.02, 0]], 10, 6, (t) => [0.02 * (1 - t * 0.5), 1.12]), s * (0.14 + i * 0.18), 0, 0.09, 0, s > 0 ? 0 : Math.PI, 0)); for (const q of Q) L.gold.push(place(q, 0, 2.66, 0.86, 0.12)); L.red.push(place(hull(0.53, 0.145, 0.05, 0.2, { nu: 8, nv: 20 }), 0, 2.66, 0.885, 0.12)); }
+  // 貝と真珠
+  const shell = [], pearl = new THREE.MeshStandardMaterial({ color: 0xf4fbff, emissive: 0x8fe4f4, emissiveIntensity: 0.22, roughness: 0.12, envMap: craftEnv(), envMapIntensity: 1 }); for (const s of [-1, 1]) { const x = s * 3.75, z = 5.0, y = -0.3; shell.push(place(scallop(1.5), x, y + 0.1, z - 0.6, -0.42, -s * 0.22, 0), place(scallop(1.3, -1), x, y + 0.12, z - 0.62, 1.42, -s * 0.22, 0)); const o = new THREE.Mesh(new THREE.SphereGeometry(0.36, 28, 20), pearl); o.position.set(x + s * 0.02, y + 0.44, z + 0.16); g.add(o); glowBlob(g, x, y + 0.5, z + 0.5, 1.9, 0x9ff0ff, 0.28); }
+  // 軒の吊り灯籠
+  const lan = [], lg = []; for (const x of [-4.4, -3.1, 3.1, 4.4, -7.7, 7.7]) { const y = Math.abs(x) > 6 ? 1.72 : 2.42, z = Math.abs(x) > 6 ? 0.75 : 1.0; lan.push(place(tag(new THREE.CylinderGeometry(0.13, 0.13, 0.3, 6)), x, y - 0.32, z)); lg.push([x, y - 0.32, z]); L.gold.push(place(latheY([[0.001, 0.2], [0.03, 0.16], [0.2, 0.02], [0.2, 0], [0.001, 0]], 6), x, y - 0.17, z), place(latheY([[0.001, 0], [0.16, 0], [0.16, -0.03], [0.05, -0.08], [0.001, -0.08]], 6), x, y - 0.47, z), place(tag(new THREE.CylinderGeometry(0.008, 0.008, 0.36, 4)), x, y + 0.18, z)); L.red.push(place(tag(new THREE.CylinderGeometry(0.035, 0.015, 0.26, 6)), x, y - 0.68, z)); } g.add(new THREE.Mesh(join(lan), new THREE.MeshStandardMaterial({ color: 0xffd8a0, emissive: 0xffa850, emissiveIntensity: 0.9 }))); for (const [x, y, z] of lg) glowBlob(g, x, y, z + 0.2, 1.3, 0xffb060, 0.45);
+  for (const k in L) { const m = new THREE.Mesh(join(L[k]), rgMat(k)); m.receiveShadow = true; m.castShadow = k === 'roof' || k === 'dragon'; g.add(m); }
+  { const m = new THREE.Mesh(join(shell), craftMat('surf_stone.png', { color: 0xffd0c8, rough: 0.4, env: 0.4, scale: 0.5, bump: 0.004, gain: 1.5, side: THREE.DoubleSide })); m.castShadow = true; g.add(m); }
+  g.add(new THREE.Mesh(join(WIN), latticeMat(4, 5)));
+  const wv = new THREE.Mesh(new THREE.CircleGeometry(1.12, 48), new THREE.ShaderMaterial({ uniforms: { uT: waterUniforms.uTime, tN: { value: terrainNoiseTex() } }, vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: `uniform float uT; uniform sampler2D tN; varying vec2 vU; void main(){ vec2 p = (vU - 0.5) * 2.0; float r = length(p), a = atan(p.y, p.x) / 6.28318; float n = texture2D(tN, vec2(a + 0.3 / (r + 0.35) - uT * 0.03, 0.3 / (r + 0.3) + uT * 0.05)).r, c1 = abs(texture2D(tN, p * 0.42 + vec2(uT * 0.02, uT * 0.035)).b - 0.5), c2 = abs(texture2D(tN, p * 0.66 - vec2(uT * 0.03, 0.2)).g - 0.5); float ca = smoothstep(0.05, 0.0, c1) * 0.6 + smoothstep(0.045, 0.0, c2) * 0.5; vec3 c = mix(vec3(0.02, 0.22, 0.42), vec3(0.10, 0.62, 0.78), smoothstep(0.4, 0.66, n)); c = mix(c, vec3(0.70, 0.98, 1.0), exp(-r * 2.2) * 0.85); c += vec3(0.75, 1.0, 1.0) * ca * 0.5; gl_FragColor = vec4(c * (0.86 + 0.3 * smoothstep(0.7, 1.0, r)), 1.0);\n#include <colorspace_fragment>\n}` })); wv.position.set(0, CY, 0.17); g.add(wv);
+  // 棟の宝珠
+  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.34, 28, 20), pearl); orb.position.set(0, FY + 9.4, -1.7); g.add(orb); glowBlob(g, 0, FY + 9.4, -1.3, 3.4, 0x9ff4ff, 0.5);
+  return g;
+}
+// ===== 氷河 =====
+let _gla = null;
+const glacierIce = (see) => { // 氷：縁は明るく、奥は深い青。内側に割れ目と気泡、上には霜
+  const m = new THREE.ShaderMaterial({ fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uT: waterUniforms.uTime, uW: waterUniforms.uWtr || { value: 1 }, tN: { value: terrainNoiseTex() }, uSee: see || { value: new THREE.Vector4() }, uL: { value: new THREE.Vector3(-0.45, 0.8, 0.4).normalize() } },
+    vertexShader: `uniform vec4 uSee; varying vec3 vW, vN, vV, vO; varying float vK;\n#include <fog_pars_vertex>\nvoid main(){ vec4 p = vec4(position, 1.0); vec3 n = normal; vO = position;\n#ifdef USE_INSTANCING\nmat4 M = modelMatrix * instanceMatrix;\n#else\nmat4 M = modelMatrix;\n#endif\n vec4 o = M * vec4(0.0, 0.0, 0.0, 1.0);\n#ifdef USE_INSTANCING\nfloat k = uSee.z * smoothstep(uSee.y + 0.5, uSee.y + 1.5, o.z) * (1.0 - smoothstep(2.0, 3.6, abs(o.x - uSee.x))); p.y *= mix(1.0, 0.16, k);\n#endif\n vec4 w = M * p; vW = w.xyz; vN = normalize(mat3(M) * n); vV = normalize(cameraPosition - w.xyz); vK = fract(sin(dot(o.xz, vec2(12.9, 78.2))) * 43758.5); vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}`,
+    fragmentShader: `uniform sampler2D tN; uniform float uT, uW; uniform vec3 uL; varying vec3 vW, vN, vV, vO; varying float vK;\n#include <common>\n#include <fog_pars_fragment>\nfloat nz(vec3 p, vec3 n){ vec3 a = abs(n); return a.y > 0.7 ? texture2D(tN, p.xz).r : a.x > a.z ? texture2D(tN, p.zy).r : texture2D(tN, p.xy).r; }
+    void main(){ vec3 N = normalize(vN), V = normalize(vV); float f0 = max(dot(N, V), 0.0), fr = pow(1.0 - f0, 2.4); vec3 R = refract(-V, N, 0.76); float acc = 0.0, cr = 0.0, bub = 0.0;
+      for (int i = 1; i <= 3; i++) { vec3 q = vW + R * (0.16 * float(i)); float a = nz(q * 0.33 + float(i) * 0.37 + vK, N), b = nz(q * 0.95 + float(i) * 0.61, N); cr += smoothstep(0.020, 0.0, abs(a - 0.5)) * (1.1 - float(i) * 0.26); acc += b; bub += smoothstep(0.70, 0.78, nz(q * 2.7 + 0.2, N)) * 0.35; } acc /= 3.0;
+      vec3 deep = vec3(0.012, 0.115, 0.27), mid = vec3(0.06, 0.40, 0.66), pale = vec3(0.62, 0.90, 1.0); vec3 c = mix(deep, mid, smoothstep(0.3, 0.68, acc) + 0.12); c = mix(c, pale, cr * 0.42 + bub * 0.18); c = mix(c, pale, fr * 0.85);
+      float df = max(dot(N, uL), 0.0); c *= 0.62 + 0.62 * df; vec3 H = normalize(uL + V); float sp = pow(max(dot(N, H), 0.0), 60.0) + 0.35 * pow(max(dot(N, H), 0.0), 14.0); c += vec3(0.9, 0.97, 1.0) * sp * (0.06 + 0.8 * smoothstep(0.50, 0.68, nz(vW * 1.9 + 0.3, N)));
+      float frost = smoothstep(0.45, 0.85, N.y + (nz(vW * 1.4, N) - 0.5) * 0.9); c = mix(c, vec3(0.52, 0.72, 0.90) * (0.6 + 0.22 * df), frost * 0.78);
+      float tw = nz(vW * 5.3 + 0.1, N); c += vec3(1.0) * smoothstep(0.80, 0.86, tw) * pow(max(0.0, sin(uT * 1.3 + tw * 90.0)), 8.0) * 0.9; c *= mix(vec3(0.15, 0.23, 0.42), vec3(1.0), uW); gl_FragColor = vec4(c, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n#include <fog_fragment>\n}` });
+  return m;
+};
+function shard(r, h, w, k = 6) { // 面の幅も先の角度も不ぞろいな結晶
+  const a = []; let s = 0; for (let i = 0; i < k; i++) { const q = 0.55 + r() * 0.95; a.push(s); s += q; } const A = a.map((q) => q / s * 6.28318), R = A.map(() => w * (0.82 + r() * 0.34)), cap = A.map(() => h * (0.62 + r() * 0.22)), tx = (r() - 0.5) * w * 1.1, tz = (r() - 0.5) * w * 1.1, P = [], I = [], tri = (...q) => { for (const v of q) { I.push(P.length / 3); P.push(...v); } }, B = (i, y, f) => [Math.cos(A[i % k]) * R[i % k] * f, y, Math.sin(A[i % k]) * R[i % k] * f];
+  for (let i = 0; i < k; i++) { const j = (i + 1) % k, b0 = B(i, -0.3, 0.86), b1 = B(j, -0.3, 0.86), t0 = B(i, cap[i], 1), t1 = B(j, cap[j], 1), T = [tx, h, tz], e = 0.06, m0 = [t0[0] * (1 - e) + T[0] * e, t0[1] + (h - t0[1]) * e, t0[2] * (1 - e) + T[2] * e], m1 = [t1[0] * (1 - e) + T[0] * e, t1[1] + (h - t1[1]) * e, t1[2] * (1 - e) + T[2] * e]; tri(b0, t0, t1); tri(b0, t1, b1); tri(t0, m0, m1); tri(t0, m1, t1); tri(m0, T, m1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); g.setIndex(I); g.computeVertexNormals(); return tag(g);
+}
+function iceCluster(seed, n) { // 根元から扇のように伸びる氷晶
+  const r = mulberry32(seed), L = [shard(r, 2.5, 0.3)]; for (let i = 1; i < n; i++) { const a = r() * 6.28, t = 0.16 + r() * 0.62, h = (2.1 - t * 1.6) * (0.55 + r() * 0.6), g = shard(r, h, 0.1 + h * 0.075 + r() * 0.05, 5 + ((r() * 2) | 0)); g.rotateZ(-t); g.rotateY(a); g.translate(Math.cos(a) * (0.12 + t * 0.4), -0.05, -Math.sin(a) * (0.12 + t * 0.4)); L.push(g); } for (let i = 0; i < 6; i++) { const a = r() * 6.28, d = 0.5 + r() * 0.7, g = shard(r, 0.18 + r() * 0.3, 0.07 + r() * 0.05, 5); g.rotateZ((r() - 0.5) * 1.2); g.translate(Math.cos(a) * d, 0, Math.sin(a) * d); L.push(g); } return join(L);
+}
+function frozenFall(W, H, seed) { // 凍りついた滝：太い氷の筋が寄り集まった一枚の幕。段で膨らみ、裾は盛り上がる
+  const r = mulberry32(seed), S = []; for (let k = 0; k < 3; k++) for (let x = -W / 2; x < W / 2;) { const q = (0.2 + r() * 0.3) * (1 - k * 0.12); S.push({ x: x + q, q, a: k ? r() * 0.55 : 0, b: k ? 0.5 + r() * 0.6 : 2, d: k * 0.2 + r() * 0.12, f: r() * 9, w: 0.5 + r() }); x += q * (k ? 2.4 + r() * 3 : 1.45); }
+  const st = [0.3 + r() * 0.1, 0.62 + r() * 0.1], L = [surfGeo(84, Math.round(W * 26), (u, v) => { const x = (v - 0.5) * W, y = H * (1 - u); let z = -0.2; for (const s of S) { if (u < s.a || u > s.b) continue; const e = Math.min(1, (s.b - u) * 5) , e2 = Math.min(1, (u - s.a) * 9 + 0.2), c = s.x + 0.07 * Math.sin(u * 5 * s.w + s.f), R = s.q * Math.pow(e, 0.6) * Math.sqrt(e2) * (0.9 + 0.13 * Math.sin(u * 23 * s.w + s.f) + 0.06 * Math.sin(u * 61 + s.f)), k = (x - c) / Math.max(0.01, R); if (Math.abs(k) < 1) z = Math.max(z, s.d + Math.sqrt(1 - k * k) * R * 1.25); }
+      for (const h of st) z += 0.34 * tStep(h - 0.03, h + 0.09, u + 0.03 * Math.sin(x * 2.1 + seed)); z += 0.75 * Math.pow(Math.max(0, u - 0.8) / 0.2, 2) * (0.8 + 0.3 * Math.sin(x * 2.7 + seed)); const edge = Math.min(1, Math.min(v, 1 - v) * 9); const wob = Math.sign(x) * Math.pow(Math.abs(x) / (W / 2), 4) * (0.5 * Math.sin(u * 5.5 + seed + (x > 0 ? 2 : 0)) + 0.22 * Math.sin(u * 17 + seed * 2 + (x > 0 ? 1 : 0)) - 0.25 + u * 0.5); return [-x * (1 + 0.08 * u) - wob, y - 0.35 * u, (z + 0.35) * edge - 0.35]; }, false)];
+  return join(L);
+}
+function serac(r, w, h, d) { // 切り立った氷塊：割れ口が平らで、頭は傾いた雪の面
+  const k = 6 + ((r() * 3) | 0), A = Array.from({ length: k }, (_, i) => (i + 0.15 + r() * 0.7) / k * 6.2832), sq = (a) => { const c = Math.cos(a), s = Math.sin(a), m = Math.pow(Math.pow(Math.abs(c), 5) + Math.pow(Math.abs(s), 5), -0.2); return [c * m * w / 2, s * m * d / 2]; }, B = A.map((a) => sq(a).map((q) => q * (0.86 + r() * 0.2))), tx = (r() - 0.5) * 0.5, tz = 0.1 + r() * 0.3, lx = (r() - 0.5) * 0.12, P = [], I = [], tri = (...q) => { for (const v of q) { I.push(P.length / 3); P.push(...v); } };
+  const top = B.map(([x, z]) => [x * 0.93 + lx * h, h - x * tx - z * tz, z * 0.9]), mid = B.map(([x, z], i) => { const f = 0.35 + r() * 0.35, o = 1 + (r() - 0.35) * 0.16; return [x * o + lx * h * f, (h - x * tx - z * tz) * f, z * o]; }), bot = B.map(([x, z]) => [x * 1.04, -0.8, z * 1.04]), c = top.reduce((a, q) => a.map((v, i) => v + q[i] / k), [0, 0.06, 0]);
+  for (let i = 0; i < k; i++) { const j = (i + 1) % k; tri(bot[i], mid[i], mid[j]); tri(bot[i], mid[j], bot[j]); tri(mid[i], top[i], top[j]); tri(mid[i], top[j], mid[j]); tri(top[i], c, top[j]); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); g.setIndex(I); g.computeVertexNormals(); return tag(g);
+}
+function icicleRow(w, seed) { const r = mulberry32(seed), L = []; for (let x = -w / 2; x < w / 2; x += 0.08 + r() * 0.13) { const h = 0.18 + Math.pow(r(), 2) * 1.0, q = 0.03 + h * 0.055; L.push(along([[x, 0.08, 0], [x + 0.01, -h * 0.5, 0.01], [x, -h, 0]], 7, 6, (t) => [q * Math.pow(1 - t, 0.8) * (0.9 + 0.1 * Math.sin(t * 19)) + 0.001, 1])); } return join(L); }
+function frozenLake(rx, rz) { // 透きとおった湖の氷。下を大きな影が泳ぐ
+  const m = new THREE.ShaderMaterial({ transparent: true, fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uT: waterUniforms.uTime, uW: waterUniforms.uWtr || { value: 1 }, tN: { value: terrainNoiseTex() } }, vertexShader: 'varying vec3 vW; varying vec2 vU;\n#include <fog_pars_vertex>\nvoid main(){ vU = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
+    fragmentShader: `uniform float uT, uW; uniform sampler2D tN; varying vec3 vW; varying vec2 vU;\n#include <common>\n#include <fog_pars_fragment>\nfloat cell(vec2 p, out float id){ vec2 i = floor(p), f = fract(p); float a = 9.0, b = 9.0; id = 0.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(float(x), float(y)), h = fract(sin(vec2(dot(i + g, vec2(127.1, 311.7)), dot(i + g, vec2(269.5, 183.3)))) * 43758.5453); float d = length(g + h - f); if (d < a) { b = a; a = d; id = h.x; } else if (d < b) b = d; } return b - a; }
+    float whale(vec2 p){ float bend = 0.10 * sin(uT * 0.9 + p.x * 1.6) * smoothstep(0.0, -1.6, p.x); p.y += bend; float b = p.x > 0.0 ? 1.55 : 2.35; float body = length(vec2(p.x / b, p.y / (0.52 * (1.0 - 0.28 * smoothstep(0.0, -2.0, p.x))))) - 1.0; vec2 t = p - vec2(-2.45, 0.0); float fl = max(abs(t.x + 0.28 * abs(t.y)) - 0.17, abs(t.y) - 0.78); vec2 w = vec2(p.x - 0.35 + abs(p.y) * 0.62, abs(p.y) - 0.72); float fin = max(abs(w.x) - 0.2, abs(w.y) - 0.42); return min(body * 0.5, min(fl, fin)); }
+    void main(){ vec3 V = normalize(cameraPosition - vW); vec2 par = V.xz / max(V.y, 0.25); float e = length((vU - 0.5) * 2.0); float id, id2; vec2 wp = (texture2D(tN, vW.xz * 0.06).rg - 0.5) * 1.1; float c1 = cell(vW.xz * 0.42 + wp, id), c2 = cell((vW.xz - par * 0.16) * 0.95 + wp * 1.6 + 4.0, id2); float n = texture2D(tN, (vW.xz - par * 0.5) * 0.07).r, n2 = texture2D(tN, vW.xz * 0.31).b;
+      vec3 c = mix(vec3(0.006, 0.055, 0.13), vec3(0.02, 0.21, 0.36), smoothstep(0.35, 0.7, n)); float a = uT * 0.075; vec2 q = vW.xz - par * 0.75 - vec2(850.0, -16.2) - vec2(cos(a) * 3.6, sin(a) * 1.15); vec2 dr = normalize(vec2(-sin(a) * 3.6, cos(a) * 1.15)); q = vec2(dot(q, dr), dot(q, vec2(-dr.y, dr.x))); float wd = whale(q * 0.92); c = mix(c, vec3(0.002, 0.012, 0.035), smoothstep(0.30, -0.18, wd) * 0.9); c += vec3(0.05, 0.26, 0.34) * smoothstep(0.22, 0.0, abs(wd - 0.12)) * 0.35;
+      float bb = smoothstep(0.62, 0.70, texture2D(tN, (vW.xz - par * 0.3) * 0.72).g) * smoothstep(0.5, 0.65, n2); c = mix(c, vec3(0.62, 0.86, 0.96), bb * 0.34);
+      c = mix(c, vec3(0.50, 0.80, 0.94), smoothstep(0.05, 0.0, c2) * 0.42); c = mix(c, vec3(0.86, 0.97, 1.0), smoothstep(0.028, 0.004, c1) * 0.9 + smoothstep(0.16, 0.0, c1) * 0.22); c += vec3(0.02, 0.05, 0.07) * id;
+      float fr = pow(1.0 - max(V.y, 0.0), 3.0); c = mix(c, vec3(0.40, 0.70, 0.90), fr * 0.4); float sn = smoothstep(0.62, 0.80, texture2D(tN, vW.xz * 0.11 + 0.4).r + smoothstep(0.74, 1.0, e) * 0.42 + (n2 - 0.5) * 0.25); c = mix(c, vec3(0.66, 0.80, 0.92), sn * 0.8); c *= mix(vec3(0.15, 0.23, 0.42), vec3(1.0), uW); gl_FragColor = vec4(c, smoothstep(1.0, 0.9, e + (n2 - 0.5) * 0.08));\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n#include <fog_fragment>\n}` });
+  const o = new THREE.Mesh(new THREE.CircleGeometry(1, 56), m); o.scale.set(rx, rz, 1); o.rotation.x = -Math.PI / 2; return o;
+}
+// ===== 大迷宮 =====
+const seeMat = (m, k) => { const f = m.onBeforeCompile, key = m.customProgramCacheKey(); m.onBeforeCompile = (sh) => { f(sh); seeThruPatch(sh, k); }; m.customProgramCacheKey = () => key + 'see' + k; return m; };
+const mould = (prof, w) => { // 壁に沿う繰形。prof = [z, y] の並び（下から上）
+  const P = [], I = []; for (let i = 0; i < prof.length - 1; i++) { const [z0, y0] = prof[i], [z1, y1] = prof[i + 1], o = P.length / 3; P.push(-w / 2, y0, z0, w / 2, y0, z0, -w / 2, y1, z1, w / 2, y1, z1); I.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); g.setIndex(I); g.computeVertexNormals(); return tag(g); };
+const box3 = (w, h, d, x, y, z, k = 1) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); return tag(g, k); };
+function labColumn() { // 溝を彫った円柱。{ stone, shaft, gold }
+  const S = [box3(0.96, 0.2, 0.96, 0, 0.1, 0), latheY([[0.0, 0.2], [0.45, 0.2], [0.47, 0.245], [0.45, 0.29], [0.385, 0.31], [0.365, 0.35], [0.385, 0.385], [0.41, 0.41], [0.385, 0.45], [0.33, 0.47], [0.0, 0.47]], 16)];
+  const shaft = surfGeo(5, 16, (u, v) => { const a = v * 6.2832, r = 0.315 - 0.045 * u + 0.012 * Math.sin(u * 3.14); return [Math.cos(a) * r, 0.46 + u * 1.92, Math.sin(a) * r]; }), q = shaft.attributes.uv; for (let i = 0; i < q.count; i++) { const u = q.getX(i), v = q.getY(i); q.setXY(i, v * 14, u < 0.02 || u > 0.98 ? 0 : 1); }
+  S.push(latheY([[0, 2.42], [0.27, 2.42], [0.275, 2.55], [0.32, 2.72], [0.42, 2.82], [0, 2.82]], 16), box3(0.92, 0.1, 0.92, 0, 2.87, 0), box3(1.02, 0.09, 1.02, 0, 2.965, 0));
+  for (let k = 0; k < 2; k++) for (let i = 0; i < 8; i++) { const h = k ? 0.38 : 0.24, g = surfGeo(4, 2, (u, v) => { const s = (v - 0.5) * 2, w = (k ? 0.1 : 0.115) * Math.sin(Math.min(1, u * 0.86 + 0.22) * 2.85), c = Math.pow(u, 3); return [s * w, 2.42 + h * (u - 0.35 * c), 0.285 + 0.015 * k + u * 0.05 + c * (k ? 0.17 : 0.1) - Math.abs(s) * 0.025, 0.8 + 0.35 * (1 - Math.abs(s))]; }, false); g.rotateY((i + k * 0.5) * 0.7854); S.push(g); } // 柱頭の葉
+  const ring = (r, y, t) => { const g = new THREE.TorusGeometry(r, t, 5, 16); g.rotateX(1.5708); g.translate(0, y, 0); return tag(g, 1.1); };
+  return { stone: join(S), shaft: join([shaft]), gold: join([ring(0.285, 2.4, 0.026), ring(0.335, 0.49, 0.026)]) };
+}
+function labWall(W) { // 腰の繰形・尖った盲アーチ・軒。{ stone, gold }
+  const S = [mould([[0.15, 0], [0.15, 0.24], [0.11, 0.29], [0.11, 0.33], [0.055, 0.4], [0.0, 0.4]], W), mould([[0, 2.2], [0.05, 2.22], [0.05, 2.3], [0.1, 2.33], [0.13, 2.41], [0.13, 2.46], [0.27, 2.52], [0.27, 2.62], [0.32, 2.66], [0.32, 2.72], [0, 2.75], [-0.1, 2.75], [-0.12, 2.56]], W)], G = [];
+  for (let i = 0; i < 8; i++) S.push(box3(W / 16, 0.075, 0.09, (i + 0.5) / 8 * W - W / 2, 2.47, 0.17, 1.05));
+  for (const c of [-0.25, 0.25]) { const x0 = c * W, w = W * 0.2; { const s = new THREE.Shape(); s.moveTo(-w, 0.45); s.lineTo(w, 0.45); s.lineTo(w, 1.49); for (let i = 1; i <= 5; i++) { const a = i / 5 * 1.06; s.lineTo(-w + 2 * w * Math.cos(a), 1.49 + 2 * w * Math.sin(a) * 0.66); } for (let i = 4; i >= 0; i--) { const a = i / 5 * 1.06; s.lineTo(w - 2 * w * Math.cos(a), 1.49 + 2 * w * Math.sin(a) * 0.66); } const g = new THREE.ShapeGeometry(s); g.translate(x0, 0, 0.012); S.push(tag(g, 0.4)); } for (const s of [-1, 1]) { S.push(tag(new THREE.CylinderGeometry(0.05, 0.05, 1.0, 6).translate(x0 + s * w, 0.95, 0.06), 1.3), box3(0.13, 0.07, 0.12, x0 + s * w, 1.47, 0.05, 1.1), box3(0.13, 0.08, 0.12, x0 + s * w, 0.45, 0.05, 1.05)); S.push(along(Array.from({ length: 5 }, (_, i) => { const t = i / 4, a = t * 1.06; return [x0 + s * (-w + 2 * w * Math.cos(a)), 1.49 + 2 * w * Math.sin(a) * 0.66, 0.05]; }), 7, 5, () => [0.05, 1.35])); } }
+  return { stone: join(S), gold: join([mould([[0.052, 2.24], [0.062, 2.245], [0.062, 2.275], [0.052, 2.28]], W)]) };
+}
+function labBanner() { // 紋章の垂れ幕。{ cloth, gold }
+  const zf = (x, y) => 0.17 + 0.028 * Math.sin(x * 15 + y * 1.2) * (0.5 + 0.5 * (2.1 - y)) + 0.02 * Math.sin(y * 3.1), W = 0.36, T = 2.12, bot = (x) => 0.62 + 0.2 * (1 - Math.abs(x) / W); const cloth = surfGeo(10, 14, (u, v) => { const x = (v - 0.5) * 2 * W, y = cMix(T, bot(x), u); return [x, y, zf(x, y), 0.85 + 0.25 * Math.cos(x * 15 + y * 1.2)]; }, false), G = [];
+  { const n = cloth.attributes.normal; if (n.getZ(80) < 0) { const I = cloth.index.array; for (let i = 0; i < I.length; i += 3) { const q = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = q; } cloth.computeVertexNormals(); } }
+  const strip = (P, w) => { for (let i = 0; i < P.length - 1; i++) { const [a, b] = P[i], [c, d] = P[i + 1], L = Math.hypot(c - a, d - b), g = new THREE.BoxGeometry(L * 1.03, w, 0.012); g.rotateZ(Math.atan2(d - b, c - a)); const mx = (a + c) / 2, my = (b + d) / 2; g.translate(mx, my, zf(mx, my) + 0.008); G.push(tag(g, 1.1)); } };
+  for (const s of [-1, 1]) { strip(Array.from({ length: 6 }, (_, i) => [s * (W - 0.02), cMix(T, bot(W) + 0.02, i / 5)]), 0.035); strip([[s * W, bot(W) + 0.02], [s * W / 2, bot(W / 2) + 0.02], [0, bot(0) + 0.02]], 0.04); }
+  const ring = new THREE.TorusGeometry(0.15, 0.014, 5, 20); ring.translate(0, 1.5, 0.215); G.push(tag(ring, 1.1)); for (let i = 0; i < 12; i++) { const g = new THREE.ConeGeometry(0.018, i % 2 ? 0.06 : 0.1, 4); g.translate(0, i % 2 ? 0.2 : 0.22, 0); g.rotateZ(i / 12 * 6.2832); g.translate(0, 1.5, 0.21); G.push(tag(g, 1.15)); } // 暁の日輪
+  G.push(box3(0.034, 0.44, 0.016, 0, 1.46, 0.222, 1.25), box3(0.16, 0.03, 0.022, 0, 1.63, 0.224, 1.2), box3(0.026, 0.1, 0.02, 0, 1.69, 0.222, 1.0)); // 立つ剣
+  const bar = new THREE.CylinderGeometry(0.022, 0.022, W * 2 + 0.14, 8); bar.rotateZ(1.5708); bar.translate(0, T + 0.01, 0.17); G.push(tag(bar, 1.1)); for (const s of [-1, 1]) { const b = new THREE.SphereGeometry(0.04, 8, 6); b.translate(s * (W + 0.08), T + 0.01, 0.17); G.push(tag(b, 1.2)); } return { cloth: join([cloth]), gold: join(G) };
+}
+function labTorch() { // 壁の鉄籠。火の根元は (0, 1.66, 0.34)
+  const L = [box3(0.15, 0.5, 0.035, 0, 1.36, 0.02), along([[0, 1.2, 0.03], [0, 1.16, 0.18], [0, 1.28, 0.33], [0, 1.42, 0.34]], 10, 6, () => [0.022, 1]), along([[0, 1.5, 0.03], [0, 1.48, 0.12], [0, 1.4, 0.16], [0, 1.36, 0.1], [0, 1.41, 0.08]], 10, 5, (t) => [0.017 * (1.1 - t * 0.5), 1.1]), latheY([[0, 1.42], [0.06, 1.42], [0.13, 1.5], [0.17, 1.6], [0.185, 1.6], [0.185, 1.635], [0.15, 1.635], [0.1, 1.56], [0, 1.56]], 12).translate(0, 0, 0.34)];
+  for (let i = 0; i < 6; i++) { const a = i / 6 * 6.2832, c = Math.cos(a), s = Math.sin(a); L.push(along([[c * 0.17, 1.6, 0.34 + s * 0.17], [c * 0.21, 1.72, 0.34 + s * 0.21], [c * 0.17, 1.84, 0.34 + s * 0.17]], 4, 4, (t) => [0.014 * (1.1 - t * 0.7), 1])); } return join(L);
+}
+function flameMat() { // 点ひとつを炎に描く
+  return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uT: waterUniforms.uTime, tN: { value: terrainNoiseTex() }, uH: { value: 400 } }, vertexShader: 'uniform float uH; varying float vS; void main(){ vS = fract(sin(dot(position.xz, vec2(12.9, 78.2))) * 43758.5); vec4 m = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * m; gl_PointSize = 0.86 * uH * projectionMatrix[1][1] / max(0.1, -m.z); }',
+    fragmentShader: 'uniform float uT; uniform sampler2D tN; varying float vS; void main(){ vec2 p = vec2(gl_PointCoord.x - 0.5, 1.0 - gl_PointCoord.y); float t = uT * 0.55 + vS * 9.0; float n = texture2D(tN, vec2(p.x * 0.35 + vS, p.y * 0.28 - t)).r - 0.5, n2 = texture2D(tN, vec2(p.x * 0.9 + vS, p.y * 0.6 - t * 1.7)).g - 0.5; p.x += (n * 0.42 + n2 * 0.16) * smoothstep(0.12, 0.8, p.y); float y = (p.y - 0.12) / 0.66, w = 0.25 * sqrt(clamp(y * 5.0, 0.0, 1.0)) * pow(clamp(1.0 - y, 0.0, 1.0), 0.75); float d = 1.0 - abs(p.x) / max(w, 0.001); float a = smoothstep(0.0, 0.45, d) * step(0.0, y); float core = smoothstep(0.25, 0.95, d) * (1.0 - y * 0.8); vec3 c = mix(vec3(0.95, 0.20, 0.02), vec3(1.0, 0.58, 0.12), smoothstep(0.0, 0.5, core)); c = mix(c, vec3(1.0, 0.93, 0.62), smoothstep(0.5, 1.0, core)); gl_FragColor = vec4(c * a * 1.25, a);\n#include <colorspace_fragment>\n}' });
+}
+/*CRAFT-END*/ return { makeKingsGate, ruinHouse, ruinTower, greatBell, cityMat, xform, makeBrazier, basaltMat, hexColumn, basaltWall, lavaFall, makeMagmaGate, makeCoreGate, ruinColumn, fallenDrum, stoneBlock, ashlar, stoneMat, makeDragonBones, makeGolem, golemHand, golemForearm, fineGear, meshAngle, bearing, craftMat, place, join, GEAR_M, makeRyugu, glacierIce, iceCluster, frozenFall, serac, icicleRow, frozenLake, seeMat, labColumn, labWall, labBanner, labTorch, flameMat, tag };
 })();
 // ---------- 残りの地方の目玉 ----------
 const withColor = (g) => { if (!g.attributes.color) g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3)); return g; };
@@ -3778,17 +3933,17 @@ Object.assign(LANDMARKS, {
     mist(group, [[1191, 0.9, -19.0, 50, 2.0], [1191, 3.4, -28, 70, 5]], 0xb06a58, 0.26);
   },
   glacier(group, id, T) {
-    const W = WILD.glacier, r = mulberry32(12), L = wildScatter('glacier', 44, 1.6, 0.8, 6, -4.5, -27, 0.55, 1.3, 501);
-    for (let v = 0; v < 3; v++) plantCrowd(group, id, L.filter((t) => t.v === v), [[crystalGeo(5 + v, 60 + v), iceMat(), true]]);
-    // 奥の大結晶
-    const big = [[850, -23.6, 2.6], [845.4, -22.6, 1.8], [854.8, -22.8, 1.95], [841.0, -20.6, 1.35], [859.2, -20.8, 1.45]].map(([x, z, s], i) => ({ x, z, s, ry: i * 1.3 })); plantCrowd(group, id, big, [[crystalGeo(9, 77, 0.5), iceMat(), true]]);
-    glowBlob(group, 850, 3.2, -22.4, 9, 0x6fc8ff, 0.32); glowBlob(group, 855, 2.2, -22, 5, 0x9fe8ff, 0.22);
-    // 凍った湖面
-    const C = W.clears[0], ice = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshStandardMaterial({ color: 0x8fc4dc, map: tTex('assets/gtex2_ice.png'), roughness: 0.16, metalness: 0.25, transparent: true, opacity: 0.8 })); ice.material.map.repeat.set(1, 1); { const u = ice.geometry.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * 5, u.getY(i) * 2.6); }
-    ice.scale.set(C.rx * 0.8, C.rz * 0.76, 1); ice.rotation.x = -Math.PI / 2; ice.position.set(C.x, W.h(C.x, C.z) + 0.045, C.z); ice.receiveShadow = true; ice.userData.noTerrain = true; group.add(ice);
-    // つらら（氷の崖ぎわ）
-    const cone = new THREE.ConeGeometry(0.09, 0.9, 5); cone.rotateX(Math.PI); cone.translate(0, -0.45, 0);
-    mist(group, [[850, 0.9, -20.6, 46, 2.4], [846, 2.2, -25.5, 64, 4.4]], 0xcfeaff, 0.34);
+    const W = WILD.glacier, r = mulberry32(12), L = wildScatter('glacier', 40, 1.7, 0.8, 6, -4.5, -22, 0.5, 1.15, 501), iceI = CRAFT.glacierIce(seeThru), iceS = CRAFT.glacierIce(), Y = (x, z) => terrainY(id, x, z);
+    for (let v = 0; v < 3; v++) plantCrowd(group, id, L.filter((t) => t.v === v), [[CRAFT.iceCluster(60 + v, 7 + v), iceI, false]]);
+    plantCrowd(group, id, [[842.6, -20.4, 1.5], [857.6, -20.3, 1.65], [838.4, -17.6, 1.2], [861.8, -17.8, 1.25]].map(([x, z, s], i) => ({ x, z, s, ry: i * 1.7 })), [[CRAFT.iceCluster(77, 11), iceI, false]]);
+    // 奥の氷の崖と、凍りついた滝
+    { const B = []; for (let k = 0; k < 2; k++) for (let x = 829; x < 872;) { const w = 1.5 + r() * 1.5, c = x + w / 2, z = -22.6 - k * 2.3 - r() * 0.9 + Math.pow((c - 850) / 21, 2) * 3.2, fall = !k && (Math.abs(c - 850) < 3.4 || Math.abs(c - 840.2) < 1.3 || Math.abs(c - 860.6) < 1.4); if (!fall) B.push(CRAFT.place(CRAFT.serac(r, w * 1.12, 3.6 + k * 1.9 + r() * 1.7, 2.3), c, W.h(c, z) - 0.1, z, 0, (r() - 0.5) * 0.3, 0)); x += w; }
+      for (const [x, z, w, h, s] of [[850, -20.75, 6.6, 5.6, 4], [840.2, -21.6, 2.6, 4.9, 7], [860.6, -21.6, 2.8, 5.0, 9]]) B.push(CRAFT.place(CRAFT.frozenFall(w, h, s), x, W.h(x, z) - 0.05, z));
+      for (const [x, z, w, y, s] of [[845.6, -21.7, 1.6, 3.3, 3], [854.6, -21.7, 1.7, 3.5, 5]]) B.push(CRAFT.place(CRAFT.icicleRow(w, s), x, W.h(x, z) + y, z));
+      const m = new THREE.Mesh(CRAFT.join(B), iceS); m.userData.noTerrain = true; m.frustumCulled = false; group.add(m); }
+    glowBlob(group, 850, 2.6, -21.6, 9, 0x6fc8ff, 0.2);
+    { const C = W.clears[0], l = CRAFT.frozenLake(C.rx * 0.84, C.rz * 0.8); l.position.set(C.x, W.h(C.x, C.z) + 0.05, C.z); l.userData.noTerrain = true; group.add(l); } // 凍った湖
+    mist(group, [[850, 0.7, -20.6, 46, 1.8], [846, 3.4, -27.5, 64, 4.4]], 0xcfeaff, 0.3);
   },
   ruins(group, id, T) {
     const Y = (x, z) => terrainY(id, x, z);
@@ -3832,7 +3987,7 @@ Object.assign(LANDMARKS, {
     for (const [x, z, s] of [[342, -21.4, 1.15], [340, -4.7, 0.9]]) { const t = placeTorii(group, [], x, z, s, 0, true); t.position.y = terrainY(id, x, z); Object.assign(t.userData, { noTerrain: true, sy: s, low: 0.06 }); (T.lowObjs = T.lowObjs || []).push(t); }
     { const x = 334.4, z = -10.9, y = terrainY(id, x, z) - 0.05, wood = new BoxBag(0.8); b.box(x, y + 0.1, z, 1.5, 0.4, 1.2, 0.95); wood.box(x, y + 0.75, z, 1.0, 0.95, 0.75, 1.0).box(x, y + 0.75, z + 0.4, 0.5, 0.7, 0.05, 0.7); group.add(wood.mesh(texLambert('surf_planks.png', 0xe0b8a0))); const f = roofGeo(1.15, 0.95, 0.55, 0.3, 0.1, 0.12); f.translate(x, y + 1.2, z); addGeos(group, [f], texLambert('gtex2_snow.png', 0xe8f0ff)); }
     group.add(b.mesh(texBright('gtex2_brick.png', 0xd8dfea, 2.3))); glowWindows(group, win, 0xffb765);
-    plantCrowd(group, id, wildScatter('snowpeak', 9, 3, 1.2, 9, -8, -25, 0.5, 0.95, 505), [[crystalGeo(5, 61), iceMat(), true]]);
+    plantCrowd(group, id, wildScatter('snowpeak', 9, 3, 1.2, 9, -8, -25, 0.5, 0.95, 505), [[CRAFT.iceCluster(61, 7), CRAFT.glacierIce(seeThru), false]]);
     mist(group, [[340, 3.2, -22.5, 56, 3.4], [336, 1.0, -14.5, 40, 1.8]], 0xdde8ff, 0.32);
   },
   summit(group, id, T) {
@@ -3871,18 +4026,8 @@ Object.assign(LANDMARKS, {
     mist(group, [[255, 0.6, -19, 44, 2.2], [255, 2.0, -26, 70, 5]], 0x9a6ab8, 0.34);
   },
   palace(group, id, T) {
-    const W = WILD.palace, cx = 595, z0 = W.gate.z, y = W.h(cx, -18.4), st = new BoxBag(0.5), red = new BoxBag(0.8), wall = new BoxBag(0.4), gold = new BoxBag(0.8), roofs = [], win = [];
-    // 基壇と石段
-    st.box(cx, y - 0.6, z0 - 2.4, 19, 1.5, 6.4, 0.9).box(cx, y + 0.12, z0 - 2.4, 18.4, 0.16, 5.9, 1.1); for (let i = 0; i < 5; i++) st.box(cx, y - 0.72 + i * 0.16, z0 + 3.5 - i * 0.52, 4.2, 0.2, 0.6, 1.0 + i * 0.03);
-    const hall = (x, z, yy, w, d, h, over, rh, cols) => { wall.box(x, yy + h / 2, z, w * 0.86, h, d * 0.8, 1); for (let i = 0; i < cols; i++) { const u = (i / (cols - 1) - 0.5) * w; if (Math.abs(u) < 0.9 && x === cx && yy < y + 0.5) continue; red.box(x + u, yy + h / 2, z + d / 2, 0.26, h, 0.26, 1.15); } red.box(x, yy + h - 0.1, z + d / 2, w + 0.3, 0.2, 0.3, 1.2).box(x, yy + 0.06, z, w + 0.5, 0.12, d + 0.4, 0.9); gold.box(x, yy + h - 0.3, z + d / 2 + 0.05, w + 0.2, 0.07, 0.3, 1.2);
-      for (const a of [0]) { const r = roofGeo(w, d, rh, over, 0.42, 0.22); r.translate(x, yy + h, z); roofs.push(r); } gold.box(x, yy + h + rh + 0.12, z, w * 0.98, 0.2, 0.26, 1.1); for (const s of [-1, 1]) gold.box(x + s * w * 0.5, yy + h + rh + 0.36, z, 0.2, 0.7, 0.24, 1.25, 0, 0.06, 0.1);
-      const n = cols - 1; for (let i = 0; i < n; i++) { const u = ((i + 0.5) / n - 0.5) * w * 0.84; if (Math.abs(u) < 0.95 && x === cx && yy < y + 0.5) continue; win.push([x + u, yy + h * 0.5, z + d * 0.4 + 0.02, 0, w / n * 0.26, h * 0.26]); } };
-    hall(cx, z0 - 2.0, y + 0.18, 9.4, 3.6, 2.5, 0.9, 1.15, 8); hall(cx, z0 - 2.5, y + 3.3, 6.0, 2.6, 1.6, 0.85, 1.0, 6); hall(cx, z0 - 2.8, y + 5.5, 3.2, 1.8, 1.2, 0.75, 1.0, 4);
-    for (const s of [-1, 1]) { hall(cx + s * 7.6, z0 - 1.6, y + 0.18, 2.9, 2.5, 2.1, 0.6, 0.8, 4); hall(cx + s * 7.6, z0 - 1.8, y + 2.9, 1.9, 1.7, 1.2, 0.55, 0.9, 3); }
-    // 扉
-    const dy = y + 0.18; red.box(cx - 1.02, dy + 1.1, z0 - 0.2, 0.3, 2.3, 0.4, 1.3).box(cx + 1.02, dy + 1.1, z0 - 0.2, 0.3, 2.3, 0.4, 1.3); const hole = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 2.1), new THREE.MeshBasicMaterial({ color: 0x0a3a4a })); hole.position.set(cx, dy + 1.05, z0 - 0.5); hole.userData.noTerrain = true; group.add(hole); glowBlob(group, cx, dy + 1.1, z0 + 0.1, 3.6, 0x8ff4ff, 0.6); gold.box(cx, dy + 2.35, z0 - 0.1, 2.5, 0.26, 0.5, 1.25);
-    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.36, 20, 14), new THREE.MeshStandardMaterial({ color: 0xe8fbff, emissive: 0x7fe8ff, emissiveIntensity: 0.8, roughness: 0.15 })); orb.position.set(cx, y + 9.0, z0 - 2.8); orb.userData.noTerrain = true; group.add(orb); glowBlob(group, cx, y + 9.0, z0 - 2.4, 4.6, 0x9ff4ff, 0.55);
-    group.add(st.mesh(texBright('gtex2_brick.png', 0xc8f0f0, 2.4)), red.mesh(texBright('surf_planks.png', 0xff5a4c, 1.9)), wall.mesh(texBright('surf_plaster.png', 0xe8fbff, 1.2)), gold.mesh(new THREE.MeshStandardMaterial({ color: 0xffcf6a, metalness: 0.45, roughness: 0.4, vertexColors: true, emissive: 0x4a3208 }))); addGeos(group, roofs, texBright('surf_roof_kawara.png', 0x58e0d4, 1.9)); steadyGlow(group, win, 0xffd890, 0.85);
+    const W = WILD.palace, cx = 595, y = W.h(cx, -18.4) + 0.16;
+    { const R = CRAFT.makeRyugu(); R.position.set(cx, y, W.gate.z - 0.2); R.scale.setScalar(0.92); R.userData.noTerrain = true; group.add(R); glowBlob(group, cx, y + 1.1, W.gate.z + 0.6, 4.6, 0x8ff4ff, 0.3); }
     // 珊瑚
     const coral = (seed) => { const r = mulberry32(seed), t = []; const grow = (p, a, tilt, L, w, k) => { const q = [p[0] + Math.cos(a) * Math.sin(tilt) * L, p[1] + Math.cos(tilt) * L, p[2] + Math.sin(a) * Math.sin(tilt) * L]; t.push({ path: [[...p, w], [(p[0] + q[0]) / 2 + (r() - 0.5) * 0.08, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2, w * 0.85], [...q, k ? w * 0.7 : w * 0.45]] }); if (k) for (let i = 0; i < 3; i++) grow(q, a + (i - 1) * 1.5 + r(), tilt * 0.6 + 0.25 + r() * 0.35, L * (0.6 + r() * 0.25), w * 0.68, k - 1); }; for (let i = 0; i < 3; i++) grow([0, -0.1, 0], i * 2.1 + r(), 0.25 + r() * 0.3, 0.55, 0.12, 2); return tubesGeo(t, 6, 1); };
     const cmat = new THREE.MeshLambertMaterial({ color: 0xffffff }); const C = wildScatter('palace', 84, 0.8, 0.2, 7, -4.2, -17.5, 0.7, 1.7, 508, 24), tints = [0xff6f7f, 0xffa04a, 0xd87af0]; tints.forEach((c, i) => plantCrowd(group, id, C.filter((t) => t.v === i), [[coral(80 + i), cmat, true]], c));
@@ -4338,27 +4483,25 @@ function buildLabGrandeur(group, data, tiles, w, h, oz) { // 荘厳な柱・壁�
   const inst = (geo, mat, L) => { if (!L.length) return; const m = new THREE.InstancedMesh(geo, mat, L.length); L.forEach(([x, y, z, ry], i) => { M.compose(new THREE.Vector3(x, y, z), Q.setFromAxisAngle(_tUp, ry || 0), new THREE.Vector3(1, 1, 1)); m.setMatrixAt(i, M); }); m.frustumCulled = false; m.receiveShadow = true; group.add(m); };
   const cols = [], trim = [], torch = [], ban = [];
   for (let y = 0; y <= h; y++) for (let x = 0; x <= w; x++) { const n = at(x - 1, y - 1) + at(x, y - 1) + at(x - 1, y) + at(x, y); if (n === 3 || n === 1) cols.push([WX(x), 0, WZ(y)]); } // 部屋と通路の角に柱
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (at(x, y) !== 1) continue; const cx = WX(x + 0.5), cz = WZ(y + 0.5), H = LAB_TILE / 2; if (at(x, y + 1) === 0) { trim.push([cx, 0, cz + H, 0]); ((x * 7 + y * 3) % 4 === 0 ? torch : (x * 5 + y) % 5 === 0 ? ban : []).push([cx, 0, cz + H]); } if (at(x, y - 1) === 0) trim.push([cx, 0, cz - H, Math.PI]); if (at(x + 1, y) === 0) trim.push([cx + H, 0, cz, Math.PI / 2]); if (at(x - 1, y) === 0) trim.push([cx - H, 0, cz, -Math.PI / 2]); }
-  const stone = see(texBright('surf_castle.png', 0xd8dcf0, 1.7), 0.02), gold = see(new THREE.MeshStandardMaterial({ color: 0xc89a50, metalness: 0.5, roughness: 0.42, vertexColors: true }), 0.02);
-  // 柱：台座・溝のある柱身・柱頭
-  const c = new BoxBag(0.5); c.box(0, 0.12, 0, 0.92, 0.24, 0.92, 0.9).box(0, 0.32, 0, 0.76, 0.18, 0.76, 1.05).box(0, 2.72, 0, 0.72, 0.2, 0.72, 1.05, 0, 0.9, 0.9).box(0, 2.93, 0, 0.98, 0.22, 0.98, 1.2); for (let i = 0; i < 4; i++) c.box(0, 1.52, 0, 0.56, 2.24, 0.24, 0.84 + (i % 2) * 0.3, i * Math.PI / 4, 0.5, 0.22);
-  inst(bagGeo(c), stone, cols); const cg = new BoxBag(0.5); cg.box(0, 2.6, 0, 0.64, 0.07, 0.64, 1.2).box(0, 0.45, 0, 0.66, 0.07, 0.66, 1.1); inst(bagGeo(cg), gold, cols);
-  // 壁：腰の張り出し・上の軒・縦の付け柱
-  const q = new BoxBag(0.5); q.box(0, 0.16, 0.04, LAB_TILE, 0.32, 0.2, 0.86).box(0, 2.44, 0.06, LAB_TILE, 0.16, 0.24, 1.1).box(0, 2.62, 0.1, LAB_TILE, 0.18, 0.4, 1.25); for (const s of [-0.42, 0.42]) q.box(s, 1.36, 0.03, 0.16, 2.1, 0.12, 0.98); inst(bagGeo(q), stone, trim); const qg = new BoxBag(0.5); qg.box(0, 2.33, 0.1, LAB_TILE, 0.05, 0.14, 1.1); inst(bagGeo(qg), gold, trim);
-  // 紋章の垂れ幕
-  const bn = new BoxBag(0.6); bn.box(0, 1.35, 0.13, 0.62, 1.5, 0.03, 1).box(0, 2.13, 0.15, 0.78, 0.07, 0.07, 1.6); inst(bagGeo(bn), see(new THREE.MeshLambertMaterial({ color: 0x7a2438, vertexColors: true }), 0.02), ban); const em = new BoxBag(0.6); em.box(0, 1.5, 0.16, 0.24, 0.24, 0.02, 1.2, 0).box(0, 0.68, 0.155, 0.62, 0.05, 0.02, 1.1); inst(bagGeo(em), gold, ban);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (at(x, y) !== 1) continue; const cx = WX(x + 0.5), cz = WZ(y + 0.5), H = LAB_TILE / 2; if (at(x, y + 1) === 0) { trim.push([cx, 0, cz + H, 0]); ((x * 7 + y * 3) % 4 === 0 ? torch : (x * 5 + y) % 3 === 0 ? ban : []).push([cx, 0, cz + H]); } if (at(x, y - 1) === 0) trim.push([cx, 0, cz - H, Math.PI]); if (at(x + 1, y) === 0) trim.push([cx + H, 0, cz, Math.PI / 2]); if (at(x - 1, y) === 0) trim.push([cx - H, 0, cz, -Math.PI / 2]); }
+  const stone = CRAFT.seeMat(CRAFT.craftMat('surf_stone.png', { color: 0xd2d2ea, rough: 0.72, scale: 0.42, bump: 0.02, gain: 1.45 }), 0.02), gold = CRAFT.seeMat(CRAFT.craftMat('surf_stone.png', { color: 0xf0ae3c, rough: 0.32, metal: 0.6, env: 0.95, scale: 0.8, bump: 0.004, gain: 1.6 }), 0.02);
+  const C = CRAFT.labColumn(), F = CRAFT.labWall(LAB_TILE), B = CRAFT.labBanner(); // 溝を彫った円柱・繰形と盲アーチの壁・紋章の垂れ幕
+  inst(C.stone, stone, cols); inst(C.shaft, CRAFT.seeMat(CRAFT.craftMat('surf_stone.png', { tile: 'flute', color: 0xd8d8ee, rough: 0.6, scale: 0.42, bump: 0.012, gain: 1.5 }), 0.02), cols); inst(C.gold, gold, cols);
+  inst(F.stone, stone, trim); inst(F.gold, gold, trim);
+  inst(B.cloth, CRAFT.seeMat(CRAFT.craftMat('surf_plaster.png', { color: 0x9a1c38, rough: 0.9, scale: 1.4, bump: 0.004, gain: 1.3, side: THREE.DoubleSide }), 0.02), ban); inst(B.gold, gold, ban);
   // かがり火
-  const br = new BoxBag(0.6); br.box(0, 1.28, 0.2, 0.09, 0.42, 0.09, 0.7).box(0, 1.52, 0.24, 0.24, 0.16, 0.24, 1.1, 0.785, 0.36, 0.36); inst(bagGeo(br), gold, torch);
-  if (torch.length) { const pts = new Float32Array(torch.length * 3); torch.forEach(([x, , z], i) => pts.set([x, 1.74, z + 0.3], i * 3)); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pts, 3)); for (const [sz, col, op] of [[0.7, 0xffd890, 1], [4.2, 0xff8030, 0.42]]) { const m = new THREE.Points(g, new THREE.PointsMaterial({ map: softGlow, color: col, size: sz, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); m.frustumCulled = false; m.onBeforeRender = () => { const k = waterUniforms.uTime.value; m.material.size = sz * (1 + 0.09 * Math.sin(k * 9) + 0.06 * Math.sin(k * 21)); }; group.add(m); } }
+  inst(CRAFT.labTorch(), CRAFT.seeMat(CRAFT.craftMat('surf_stone.png', { color: 0x6a6474, rough: 0.45, metal: 0.55, env: 0.7, scale: 0.9, bump: 0.01, gain: 1.2 }), 0.02), torch);
+  if (torch.length) { const geo = (dy, dz) => { const pts = new Float32Array(torch.length * 3); torch.forEach(([x, , z], i) => pts.set([x, dy, z + dz], i * 3)); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pts, 3)); return g; };
+    const fm = CRAFT.flameMat(), fl = new THREE.Points(geo(1.92, 0.36), fm); fl.frustumCulled = false; fl.renderOrder = 3; const sz = new THREE.Vector2(); fl.onBeforeRender = (rd) => { const rt = rd.getRenderTarget(); fm.uniforms.uH.value = (rt ? rt.height : rd.getDrawingBufferSize(sz).y) / 2; }; group.add(fl);
+    for (const [s0, col, op] of [[4.0, 0xff8030, 0.36]]) { const m = new THREE.Points(geo(1.8, 0.34), new THREE.PointsMaterial({ map: softGlow, color: col, size: s0, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); m.frustumCulled = false; m.onBeforeRender = () => { const k = waterUniforms.uTime.value; m.material.size = s0 * (1 + 0.09 * Math.sin(k * 9) + 0.06 * Math.sin(k * 21)); }; group.add(m); }
+    const pool = new THREE.PlaneGeometry(4.6, 2.9); const pm = new THREE.MeshBasicMaterial({ map: softGlow, color: 0xff9040, transparent: true, opacity: 0.62, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), fp = new THREE.PlaneGeometry(4.6, 3.4); fp.rotateX(-Math.PI / 2); inst(pool, see(pm, 0.02), torch.map(([x, , z]) => [x, 1.55, z + 0.03])); inst(fp, see(pm, 0.02), torch.map(([x, , z]) => [x, 0.03, z + 1.0])); } // 壁と床に落ちる火の色
 }
 function buildLabyrinth(data) {
   const { w, h, tiles } = data;
   const group = new THREE.Group();
   const colliders = [];
   const oz = -(h * LAB_TILE) / 2;
-  const fTex = loadTex('assets/gtex2_stonefloor_dark.png');
-  fTex.wrapS = fTex.wrapT = THREE.RepeatWrapping; fTex.repeat.set(w, h); fTex.anisotropy = MAX_ANISO;
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(w * LAB_TILE, h * LAB_TILE), new THREE.MeshStandardMaterial({ map: fTex, roughness: 0.62, metalness: 0.12, color: new THREE.Color(1.5, 1.5, 1.75) }));
+  const floor = new THREE.Mesh(CRAFT.tag(new THREE.PlaneGeometry(w * LAB_TILE, h * LAB_TILE)), CRAFT.craftMat('surf_stone.png', { blocks: { w: 1.25, h: 0.833, r: 0.035 }, color: 0xb4b8d8, rough: 0.42, env: 0.35, scale: 0.3, bump: 0.012, gain: 1.15 }));
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(LAB_OX + (w * LAB_TILE) / 2, 0, 0);
   floor.receiveShadow = true;
@@ -4374,7 +4517,7 @@ function buildLabyrinth(data) {
   }
   const wTex = loadTex('assets/gtex2_brick.png');
   wTex.wrapS = wTex.wrapT = THREE.RepeatWrapping;
-  const walls = new THREE.InstancedMesh(new THREE.BoxGeometry(LAB_TILE, 2.6, LAB_TILE), new THREE.MeshStandardMaterial({ map: wTex, color: new THREE.Color(1.5, 1.55, 1.8), roughness: 1 }), wallTiles.length);
+  const walls = new THREE.InstancedMesh(CRAFT.tag(new THREE.BoxGeometry(LAB_TILE, 2.6, LAB_TILE)), CRAFT.craftMat('surf_stone.png', { blocks: { w: 0.833, h: 0.433, r: 0.05 }, color: 0xb8bcdc, rough: 0.85, scale: 0.34, bump: 0.03, gain: 1.35 }), wallTiles.length);
   const dummy = new THREE.Object3D();
   wallTiles.forEach(([x, y], i) => {
     const wx = LAB_OX + (x + 0.5) * LAB_TILE, wz = oz + (y + 0.5) * LAB_TILE;
