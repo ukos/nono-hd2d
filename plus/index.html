@@ -298,7 +298,7 @@
     <button id="resumeBtn" type="button" hidden>つづける</button>
     <button id="titleSnd" type="button">♪ サウンド ON</button>
   </div>
-  <div class="ver">HD-2D Plus ver. A.127</div>
+  <div class="ver">HD-2D Plus ver. A.128</div>
 </div>
 <div id="errbox" style="display:none; position:fixed; left:8px; right:8px; bottom:8px; z-index:20;
   color:#ffd7d7; background:rgba(80,10,10,.88); font:12px/1.5 monospace; padding:8px 10px;
@@ -5577,8 +5577,10 @@ function sfxInit(ac, master, base){
 function sfxLoad(f){
   if(SFX.buf[f] || SFX.loading[f] || !SFX.ac) return;
   SFX.loading[f] = true;
-  fetch(SFX.base + f).then(r=>r.arrayBuffer()).then(a=>new Promise((ok,ng)=>SFX.ac.decodeAudioData(a, ok, ng)))
-    .then(b=>{ SFX.buf[f]=b; }).catch(()=>{}).finally(()=>{ SFX.loading[f]=false; });
+  // Safari はごく短い MP3 を解読できないことがあるので WAV を読む。失敗は黙って受け止め、同じ音を何度も読み直さない
+  fetch(SFX.base + f.replace(/\.mp3$/, ".wav")).then(r=>{ if(!r.ok) throw r.status; return r.arrayBuffer(); })
+    .then(a=>new Promise((ok,ng)=>{ const p=SFX.ac.decodeAudioData(a, ok, ng); if(p && p.catch) p.catch(()=>{}); }))
+    .then(b=>{ SFX.buf[f]=b; SFX.loading[f]=false; }).catch(()=>{});
 }
 function sfx(name, opt){
   const ac=SFX.ac; if(!ac || ac.state!=="running") return;
