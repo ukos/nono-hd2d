@@ -298,7 +298,7 @@
     <button id="resumeBtn" type="button" hidden>つづける</button>
     <button id="titleSnd" type="button">♪ サウンド ON</button>
   </div>
-  <div class="ver">HD-2D Plus ver. A.128</div>
+  <div class="ver">HD-2D Plus ver. A.129</div>
 </div>
 <div id="errbox" style="display:none; position:fixed; left:8px; right:8px; bottom:8px; z-index:20;
   color:#ffd7d7; background:rgba(80,10,10,.88); font:12px/1.5 monospace; padding:8px 10px;
@@ -5571,7 +5571,7 @@ const SFX_SYNTH = {};   // name -> function(ac, out, t, opt)
 function sfxInit(ac, master, base){
   if(SFX.ac || !ac) return;
   SFX.ac = ac; SFX.base = base || "assets/sfx/";
-  SFX.out = ac.createGain(); SFX.out.gain.value = 0.8; SFX.out.connect(master || ac.destination);
+  SFX.out = ac.createGain(); SFX.out.gain.value = 0.55; SFX.out.connect(master || ac.destination);
   for(const k in SFX_FILES) for(const f of SFX_FILES[k]) sfxLoad(f);
 }
 function sfxLoad(f){
@@ -7127,14 +7127,14 @@ function animate() {
       } else pendT = 0;
     }
     walkPhase += moved / STEP_LENS[dirRow];
-    { // 足音（歩行のコマが切り替わるたびに、地面に合った音を鳴らす）
+    { // 足音（足が着くコマ＝4コマのうち0と2だけで、地面に合った音を鳴らす）
       const si = Math.floor(walkPhase);
       if (si !== lastStepInt) {
         lastStepInt = si;
-        if (spd > 0.25) {
-          if (area === 'labyrinth') sfx('step_stone', { vol: 0.3 });
-          else if (isWading(player.position)) sfx('step_sand', { vol: 0.28, rate: 0.8 });
-          else sfx(STEP_BY_AREA[area] || 'step_grass', { vol: 0.3 });
+        if (spd > 0.25 && si % 2 === 0) {
+          if (area === 'labyrinth') sfx('step_stone', { vol: 0.24 });
+          else if (isWading(player.position)) sfx('step_sand', { vol: 0.22, rate: 0.8 });
+          else sfx(STEP_BY_AREA[area] || 'step_grass', { vol: 0.24 });
         }
       }
     }
